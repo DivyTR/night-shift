@@ -34,6 +34,7 @@ var _who_label: Label
 var _taskbar_user: Label
 var _taskbar_apps := {}
 var _sla_tick := 0.0
+var _focus_label: Label
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
@@ -59,6 +60,9 @@ func _process(delta: float) -> void:
 	if _sla_tick >= 0.25:
 		_sla_tick = 0.0
 		incidents.update_sla()
+		_focus_label.text = "Focus %d%%%s" % [int(session.focus), "  (tired)" if session.is_tired() else ""]
+		_focus_label.add_theme_color_override("font_color",
+			Style.RED if session.is_tired() else (Style.AMBER if session.focus < 50 else Style.MUTED))
 
 
 # --- Public API (used by tests) ---------------------------------------------------
@@ -104,7 +108,7 @@ func is_in_room() -> bool:
 
 
 func close_laptop() -> void:
-	room._opening = false
+	room.reset_after_laptop()
 	room.modulate.a = 1.0
 	room.visible = true
 	room.grab_focus()
@@ -198,6 +202,7 @@ func _build() -> void:
 
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	room = OfficeRoom.new()
+	room.setup(session)
 	room.laptop_opened.connect(_on_laptop_opened)
 	_update_wallboard.call_deferred()
 	add_child(room)
@@ -368,6 +373,10 @@ func _build_taskbar() -> Control:
 	h.add_child(_taskbar_user)
 	h.add_child(VSeparator.new())
 	h.add_child(Style.label("Thu 10 Dec", 12, Style.MUTED))
+	_focus_label = Style.label("", 12, Style.MUTED)
+	_focus_label.tooltip_text = "Focus drains through the night. Coffee in the kitchen helps."
+	h.add_child(_focus_label)
+	h.add_child(VSeparator.new())
 	_clock = Style.label("--:--:--", 13, Style.AMBER, true)
 	_clock.add_theme_font_override("font", Style.font("mono_bold"))
 	_clock.tooltip_text = "Shift time (UTC)"

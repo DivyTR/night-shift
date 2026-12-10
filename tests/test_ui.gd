@@ -16,15 +16,38 @@ func test_starts_in_the_office() -> void:
 	await _load_main()
 	check(main.is_in_room(), "the game starts in the office")
 	check(not main.room.near_desk(), "the player starts away from the desk")
-	check(not main.room.interact(), "can't open the laptop from across the room")
-	main.room.player_x = main.room.DESK_X - 40.0
+	check_eq(main.room.interact(), "", "nothing to use from where you start... or at least not the laptop")
+	main.room.player = main.room.spots.laptop.pos
 	check(main.room.near_desk(), "now at the desk")
-	check(main.room.interact(), "laptop opens at the desk")
+	check_eq(main.room.interact(), "laptop", "laptop opens at the desk")
 	await tree.create_timer(0.8).timeout
 	check(not main.is_in_room(), "room fades out after opening the laptop")
 	check(main.login.visible, "sign-in screen behind it")
 	main.close_laptop()
 	check(main.is_in_room(), "closing the laptop returns to the office")
+
+
+func test_office_interactions() -> void:
+	await _load_main("standard", true)
+	main.close_laptop()
+	var room = main.room
+	room.player = room.spots.server.pos
+	check_eq(room.interact(), "server", "server room door")
+	check(room.is_talking(), "a message box is shown")
+	room.close_dialogue()
+	main.session.focus = 40.0
+	var before: float = main.session.clock
+	room.player = room.spots.coffee.pos
+	check_eq(room.interact(), "coffee", "coffee machine")
+	check(main.session.focus > 80.0, "coffee restores focus")
+	check(main.session.clock > before, "and takes shift time")
+	room.close_dialogue()
+	room.player = room.spots.dev.pos
+	check_eq(room.interact(), "dev", "talk to Dev")
+	var options: int = room._dlg_options.get_child_count()
+	check(options >= 3, "Dev has things to say")
+	room.choose_option(options)  # last option ends the conversation
+	check(not room.is_talking(), "conversation ends")
 
 
 func test_starts_at_sign_in_with_clock_stopped() -> void:

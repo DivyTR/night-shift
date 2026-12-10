@@ -1,305 +1,495 @@
 extends Control
-## The SOC office at night, side view. The player walks to their desk and opens the
-## laptop, which reveals the analyst desktop. Everything is drawn in code (original art).
+## The SOC office at night in low-resolution pixel art (original art, drawn in code).
+## Rendered at 320x180 and scaled up with crisp pixels. The office is 640 px wide; the
+## camera follows the player, who walks left/right and up/down on the floor. Things to
+## use: the laptop, the coffee machine, Dev (a colleague), doors, and a few curiosities.
 
 const Style := preload("res://scripts/ui/style.gd")
+const Sprites := preload("res://scripts/room/pixel_sprites.gd")
+const CaseSession := preload("res://scripts/case/case_session.gd")
 
 signal laptop_opened
+signal message(text: String)
 
-const BASE := Vector2(1280, 720)
-const FLOOR_Y := 560.0
-const DESK_X := 905.0  ## Centre of the player's desk.
-const INTERACT_RANGE := 140.0  ## Covers the whole desk (±110) plus a margin.
-const SPEED := 260.0
-const MIN_X := 70.0
-const MAX_X := 1210.0
+const VIEW := Vector2i(320, 180)
+const WORLD_W := 640
+const FLOOR_TOP := 116
+const WALK_MIN := Vector2(10, 126)
+const WALK_MAX := Vector2(628, 172)
+const SPEED := Vector2(78, 46)
+const DESK_X := 310.0  ## Centre of the player's desk (world px).
 
-var player_x := 190.0
+var session: CaseSession
+var player := Vector2(150, 150)
 var facing := 1.0
-var shift_clock := "02:31"
 var open_incidents := 1
 var worst_severity := "Medium"
 var _walk := 0.0
 var _moving := false
 var _time := 0.0
 var _opening := false
-var _windows: Array = []  # skyline window lights: [Rect2, lit: bool, flicker phase]
+var _bg: ImageTexture
+var _dialogue: Control
+var _dlg_name: Label
+var _dlg_text: RichTextLabel
+var _dlg_options: VBoxContainer
+var _talking := false
+
+## Interactable things: id -> {pos (feet, world px), reach, prompt}
+var spots := {
+	"coffee": {"pos": Vector2(36, 132), "reach": Vector2(26, 22), "prompt": "Make a coffee"},
+	"fridge": {"pos": Vector2(78, 132), "reach": Vector2(12, 22), "prompt": "Open the fridge"},
+	"dev": {"pos": Vector2(112, 140), "reach": Vector2(18, 20), "prompt": "Talk to Dev"},
+	"window": {"pos": Vector2(150, 128), "reach": Vector2(30, 8), "prompt": "Look outside"},
+	"laptop": {"pos": Vector2(DESK_X, 132), "reach": Vector2(34, 24), "prompt": "Use laptop"},
+	"wallboard": {"pos": Vector2(392, 128), "reach": Vector2(26, 8), "prompt": "Read the wallboard"},
+	"server": {"pos": Vector2(486, 130), "reach": Vector2(18, 16), "prompt": "Server room"},
+	"plant": {"pos": Vector2(526, 132), "reach": Vector2(10, 14), "prompt": "Check the plant"},
+	"lead": {"pos": Vector2(586, 130), "reach": Vector2(18, 16), "prompt": "Shift lead's office"},
+}
+
+
+func setup(s: CaseSession) -> void:
+	session = s
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var x := 92.0
-	while x < 505.0:
-		var w := rng.randf_range(34, 62)
-		var h := rng.randf_range(90, 230)
-		for wy in range(int(360 - h + 10), 352, 14):
-			for wx in range(int(x + 6), int(x + w - 8), 11):
-				_windows.append([Rect2(wx, wy, 5, 7), rng.randf() < 0.28, rng.randf() * TAU])
-		x += w + rng.randf_range(4, 12)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bg = ImageTexture.create_from_image(_paint_background())
+	_build_dialogue()
+
+
+# --- Public API (also used by tests) -------------------------------------------------
+
+func near(id: String) -> bool:
+	var s: Dictionary = spots[id]
+	var d: Vector2 = (player - s.pos).abs()
+	return d.x <= s.reach.x and d.y <= s.reach.y
 
 
 func near_desk() -> bool:
-	return absf(player_x - DESK_X) <= INTERACT_RANGE
+	return near("laptop")
 
 
-## Opens the laptop if the player is at the desk. Returns true if it opened.
-func interact() -> bool:
-	if not near_desk() or _opening:
-		return false
-	_opening = true
-	laptop_opened.emit()
-	return true
+## The interactable the player is next to, or "".
+func current_spot() -> String:
+	var best := ""
+	var best_d := INF
+	for id: String in spots:
+		if near(id):
+			var d: float = player.distance_to(spots[id].pos)
+			if d < best_d:
+				best_d = d
+				best = id
+	return best
 
+
+## Uses whatever the player is next to. Returns the id used, or "".
+func interact() -> String:
+	if _opening or _talking:
+		return ""
+	var id := current_spot()
+	match id:
+		"laptop":
+			_opening = true
+			laptop_opened.emit()
+		"coffee":
+			var why := session.drink_coffee() if session else ""
+			_say("" if why != "" else "Coffee machine", why if why != "" else
+				"You make a coffee. The machine wheezes like it hates you. (+%d focus, %d min)" % [
+				int(CaseSession.COFFEE_FOCUS), int(CaseSession.COFFEE_MINUTES)])
+		"fridge":
+			_say("", "A yoghurt labelled \"DO NOT EAT. This means you, Tom.\" Three energy drinks. One sad lemon.")
+		"dev":
+			_talk_to_dev()
+		"window":
+			_say("", "The city is mostly asleep. Somewhere out there, someone is opening an email they shouldn't.")
+		"wallboard":
+			_say("", "Open incidents: %d." % open_incidents if open_incidents > 0 else "Open incidents: none. Enjoy it while it lasts.")
+		"server":
+			_say("", "Server room. Badge access only, and your badge isn't on the list yet.")
+		"plant":
+			_say("", "The plant is thriving. Nobody knows who waters it.")
+		"lead":
+			_say("", "Morgan Reyes, SOC Shift Lead. The office is dark: Morgan is on call from home tonight.")
+	return id
+
+
+func reset_after_laptop() -> void:
+	_opening = false
+
+
+func is_talking() -> bool:
+	return _talking
+
+
+# --- Frame loop and input ----------------------------------------------------------
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	var dir := 0.0
-	if not _opening:
+	var dir := Vector2.ZERO
+	if not _opening and not _talking:
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			dir -= 1.0
+			dir.x -= 1
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			dir += 1.0
-	_moving = dir != 0.0
+			dir.x += 1
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			dir.y -= 1
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			dir.y += 1
+	_moving = dir != Vector2.ZERO
 	if _moving:
-		facing = dir
-		player_x = clampf(player_x + dir * SPEED * delta, MIN_X, MAX_X)
-		_walk += delta * 9.0
+		if dir.x != 0:
+			facing = signf(dir.x)
+		player = (player + dir.normalized() * SPEED * delta).clamp(WALK_MIN, WALK_MAX)
+		_walk += delta * 8.0
 	else:
 		_walk = 0.0
 	queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _talking:
+		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode in [KEY_E, KEY_ENTER, KEY_SPACE]:
 		interact()
 		accept_event()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
-		# Clicking the desk walks you there; clicking it again when close opens the laptop.
-		var p := _to_base(event.position)
-		if absf(p.x - DESK_X) < 120.0 and p.y > 400.0 and p.y < FLOOR_Y + 20.0:
-			if near_desk():
-				interact()
-			else:
-				player_x = DESK_X - 60.0
-				facing = 1.0
-
-
-func _to_base(p: Vector2) -> Vector2:
-	return p / (size / BASE)
 
 
 # --- Drawing -----------------------------------------------------------------------
 
+func _cam_x() -> int:
+	return clampi(int(round(player.x)) - VIEW.x / 2, 0, WORLD_W - VIEW.x)
+
+
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, size / BASE)
-	_draw_room()
-	_draw_window()
-	_draw_lights()
-	_draw_wall_items()
-	_draw_furniture()
-	_draw_player()
-	_draw_vignette()
-	_draw_hud()
+	var k := size.x / float(VIEW.x)
+	var cam := _cam_x()
+	draw_set_transform(Vector2(-cam * k, 0), 0.0, Vector2(k, k))
+	draw_texture(_bg, Vector2.ZERO)
+	_draw_dynamic()
+	_draw_people()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_hud(k, cam)
 
 
-func _draw_room() -> void:
-	draw_rect(Rect2(0, 0, 1280, FLOOR_Y), Color("161d29"))
-	for i in 12:  # subtle wall panels
-		draw_line(Vector2(i * 110 + 40, 30), Vector2(i * 110 + 40, FLOOR_Y - 18), Color(1, 1, 1, 0.025), 2)
-	draw_rect(Rect2(0, 0, 1280, 28), Color("10151d"))
-	draw_rect(Rect2(0, FLOOR_Y - 14, 1280, 14), Color("232c3a"))
-	draw_rect(Rect2(0, FLOOR_Y, 1280, 160), Color("0e1218"))
-	for i in 22:  # floor tiles in perspective
-		var x0 := i * 64.0 - 40.0
-		draw_line(Vector2(x0, FLOOR_Y), Vector2(x0 - 60, 720), Color(1, 1, 1, 0.03), 1)
-	draw_line(Vector2(0, FLOOR_Y + 60), Vector2(1280, FLOOR_Y + 60), Color(1, 1, 1, 0.025), 1)
-
-
-func _draw_window() -> void:
-	var r := Rect2(80, 80, 440, 290)
-	draw_rect(r, Color("070b14"))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, 120)), Color("0b1426"))
-	draw_circle(Vector2(450, 135), 22, Color("e8e3c8"))
-	draw_circle(Vector2(442, 129), 21, Color("0b1426"))  # crescent
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var x := 92.0
-	while x < 505.0:
-		var w := rng.randf_range(34, 62)
-		var h := rng.randf_range(90, 230)
-		draw_rect(Rect2(x, 360 - h, w, h), Color("111a2a"))
-		x += w + rng.randf_range(4, 12)
-	for win: Array in _windows:
-		if win[1]:
-			var flicker := 0.75 + 0.25 * sin(_time * 0.7 + win[2])
-			draw_rect(win[0], Color(1.0, 0.82, 0.45, 0.55 * flicker))
-	draw_rect(r, Color("2b3442"), false, 8)
-	draw_line(Vector2(300, 80), Vector2(300, 370), Color("2b3442"), 6)
-	draw_rect(Rect2(70, 368, 460, 12), Color("232c3a"))
-
-
-func _draw_lights() -> void:
-	for lx: float in [330.0, 905.0]:
-		draw_rect(Rect2(lx - 60, 26, 120, 8), Color("2a3240"))
-		var lit := lx == 905.0
-		var cone := PackedVector2Array([Vector2(lx - 55, 34), Vector2(lx + 55, 34), Vector2(lx + 230, FLOOR_Y + 60), Vector2(lx - 230, FLOOR_Y + 60)])
-		draw_colored_polygon(cone, Color(1.0, 0.93, 0.75, 0.07 if lit else 0.025))
-		draw_rect(Rect2(lx - 55, 33, 110, 3), Color(1.0, 0.95, 0.8, 0.9 if lit else 0.25))
-
-
-func _draw_wall_items() -> void:
-	# Wall clock showing the shift time.
-	var c := Vector2(680, 140)
-	draw_circle(c, 38, Color("232c3a"))
-	draw_circle(c, 33, Color("d9dde3"))
-	var parts := shift_clock.split(":")
-	var hh := float(parts[0].to_int() % 12) + parts[1].to_int() / 60.0
-	var mm := float(parts[1].to_int())
-	draw_line(c, c + Vector2.from_angle(hh / 12.0 * TAU - PI / 2) * 17, Color("161d29"), 4)
-	draw_line(c, c + Vector2.from_angle(mm / 60.0 * TAU - PI / 2) * 26, Color("161d29"), 3)
-	draw_circle(c, 3, Color("e5534b"))
-	# Poster.
-	draw_rect(Rect2(1010, 110, 170, 220), Color("1d2635"))
-	draw_rect(Rect2(1010, 110, 170, 220), Color("2f3a4c"), false, 3)
-	var f := Style.font("ui_bold")
-	draw_string(f, Vector2(1028, 160), "SEE SOMETHING", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("3fb68b"))
-	draw_string(f, Vector2(1028, 182), "ODD?", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("3fb68b"))
-	draw_string(Style.font("ui"), Vector2(1028, 214), "Report it to", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
-	draw_string(Style.font("ui"), Vector2(1028, 232), "the SOC.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
-	draw_circle(Vector2(1095, 285), 22, Color("3fb68b", 0.25))
-	draw_circle(Vector2(1095, 285), 8, Color("3fb68b"))
-	# Status screen on the wall (dark, the SOC wallboard).
-	draw_rect(Rect2(570, 230, 230, 130), Color("0a0e13"))
-	draw_rect(Rect2(570, 230, 230, 130), Color("2b3442"), false, 4)
-	draw_string(f, Vector2(584, 256), "OPEN INCIDENTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8b949e"))
-	var sev_color: Color = Style.SEVERITY_COLORS.get(worst_severity, Style.ACCENT) if open_incidents > 0 else Style.ACCENT
-	draw_string(f, Vector2(584, 300), str(open_incidents), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, sev_color)
-	draw_string(Style.font("ui"), Vector2(612, 300), worst_severity if open_incidents > 0 else "All clear",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 14, sev_color)
-	var blink := 0.5 + 0.5 * sin(_time * 3.0)
-	draw_circle(Vector2(780, 250), 5, Color(0.9, 0.33, 0.3, 0.4 + 0.6 * blink))
-	for i in 5:
-		draw_rect(Rect2(584 + i * 40, 340 - (i * 7 % 23), 26, 8 + (i * 7 % 23)), Color("3fb68b", 0.5))
-
-
-func _draw_furniture() -> void:
-	# A colleague's empty desk on the left.
-	_desk(330.0, false)
-	# Plant.
-	draw_rect(Rect2(520, FLOOR_Y - 46, 34, 46), Color("4a3a2c"))
-	for i in 7:
-		var a := -PI / 2 + (i - 3) * 0.32
-		draw_line(Vector2(537, FLOOR_Y - 44), Vector2(537, FLOOR_Y - 44) + Vector2.from_angle(a) * (50 + (i % 3) * 12), Color("2f6b4f"), 7)
-	# Water cooler.
-	draw_rect(Rect2(1150, FLOOR_Y - 120, 50, 120), Color("c9d1d9", 0.85))
-	draw_rect(Rect2(1155, FLOOR_Y - 175, 40, 55), Color("79c0ff", 0.35))
-	draw_rect(Rect2(1163, FLOOR_Y - 85, 10, 8), Color("e5534b"))
-	draw_rect(Rect2(1177, FLOOR_Y - 85, 10, 8), Color("79c0ff"))
-	# The player's desk.
-	_desk(DESK_X, true)
-
-
-func _desk(cx: float, mine: bool) -> void:
-	var top := FLOOR_Y - 92.0
-	# Chair behind the desk.
-	draw_rect(Rect2(cx - 22, top - 58, 44, 60), Color("222a35"))
-	draw_rect(Rect2(cx - 4, top, 8, 60), Color("1a212b"))
-	# Desk.
-	draw_rect(Rect2(cx - 110, top, 220, 12), Color("3a4453"))
-	draw_rect(Rect2(cx - 104, top + 12, 10, 80), Color("2a3240"))
-	draw_rect(Rect2(cx + 94, top + 12, 10, 80), Color("2a3240"))
-	draw_rect(Rect2(cx + 30, top + 12, 64, 46), Color("2f3846"))
-	if mine:
-		# Closed laptop with a breathing power LED, and a mug.
-		var glow := 0.5 + 0.5 * sin(_time * 2.2)
-		if near_desk() and not _opening:
-			draw_rect(Rect2(cx - 52, top - 14, 104, 12), Color("3fb68b", 0.25 + 0.2 * glow))
-		draw_rect(Rect2(cx - 48, top - 9, 96, 9), Color("525c6b"))
-		draw_rect(Rect2(cx - 48, top - 11, 96, 3), Color("6b7685"))
-		draw_circle(Vector2(cx + 40, top - 5), 2, Color(0.25, 0.71, 0.55, 0.4 + 0.6 * glow))
-		draw_rect(Rect2(cx + 62, top - 22, 18, 22), Color("d9dde3"))
-		draw_arc(Vector2(cx + 82, top - 12), 6, -PI / 2, PI / 2, 8, Color("d9dde3"), 3)
-		# Steam.
-		for i in 3:
-			var sx := cx + 66 + i * 5 + sin(_time * 2 + i) * 3
-			draw_line(Vector2(sx, top - 26 - i * 2), Vector2(sx + 2, top - 40 - i * 3), Color(1, 1, 1, 0.12), 2)
+func _draw_dynamic() -> void:
+	# Lit windows in the skyline flicker slowly.
+	for i in 14:
+		var x := 108 + (i * 37) % 70
+		var y := 34 + (i * 13) % 40
+		if sin(_time * 0.6 + i * 1.7) > 0.2:
+			draw_rect(Rect2(x, y, 2, 2), Color("f2c66d"))
+	# Coffee machine LED, laptop LED/screen, server keypad.
+	draw_rect(Rect2(30, 84, 1, 1), Color("3fb68b") if sin(_time * 3.0) > 0 else Color("1f4a3b"))
+	if session and session.analyst != "analyst":
+		draw_rect(Rect2(DESK_X - 9, 87, 18, 10), Color("1d2a36"))
+		draw_rect(Rect2(DESK_X - 8, 88, 16, 8), Color("2f7d6a") if sin(_time * 1.5) > -0.6 else Color("2a6f5e"))
 	else:
-		draw_rect(Rect2(cx - 40, top - 62, 80, 54), Color("0a0e13"))
-		draw_rect(Rect2(cx - 40, top - 62, 80, 54), Color("2b3442"), false, 3)
-		draw_rect(Rect2(cx - 6, top - 8, 12, 8), Color("2b3442"))
+		draw_rect(Rect2(DESK_X + 7, 96, 1, 1), Color("3fb68b") if sin(_time * 2.2) > 0 else Color("1f4a3b"))
+	draw_rect(Rect2(497, 84, 2, 1), Color("e5534b") if sin(_time * 4.0) > 0 else Color("6e2a26"))
+	# Steam from your mug.
+	for i in 3:
+		var sy := 88 - int(fmod(_time * 6.0 + i * 3.0, 9.0))
+		draw_rect(Rect2(DESK_X + 20 + (i % 2), sy, 1, 1), Color(1, 1, 1, 0.35))
+	# Wallboard count and the wall clock's digits.
+	var sev: Color = Style.SEVERITY_COLORS.get(worst_severity, Style.ACCENT) if open_incidents > 0 else Style.ACCENT
+	Sprites.text(self, "OPEN", Vector2(372, 42), Color("8b949e"))
+	Sprites.text(self, str(open_incidents), Vector2(372, 52), sev, 2)
+	Sprites.text(self, worst_severity.to_upper() if open_incidents > 0 else "CLEAR", Vector2(386, 56), sev)
+	var t := session.clock if session else 9060.0
+	Sprites.text(self, CaseSession.format_clock(t).left(5), Vector2(245, 34), Color("e0a43a"))
 
 
-func _draw_player() -> void:
-	var x := player_x
-	var feet := FLOOR_Y + 2.0
-	var swing := sin(_walk) * 10.0 if _moving else 0.0
-	var bob := absf(sin(_walk)) * 3.0 if _moving else 0.0
-	var f := facing
-	# Shadow.
-	draw_colored_polygon(_ellipse(Vector2(x, feet + 4), Vector2(30, 6)), Color(0, 0, 0, 0.35))
-	# Legs (dark trousers) and shoes.
-	for side in [-1.0, 1.0]:
-		var off: float = side * swing
-		var hip := Vector2(x + side * 7, feet - 52 - bob)
-		var foot := Vector2(x + side * 7 + off, feet - 4)
-		draw_line(hip, foot, Color("1f2633"), 11)
-		draw_rect(Rect2(foot.x - 7 + f * 3, foot.y - 2, 16, 6), Color("0b0e12"))
-	# Torso: teal hoodie.
-	var body := Rect2(x - 19, feet - 108 - bob, 38, 60)
-	draw_rect(body, Color("2a6f64"))
-	draw_rect(Rect2(x - 19, feet - 56 - bob, 38, 6), Color("225a52"))
-	# Lanyard and badge.
-	draw_line(Vector2(x - 8, feet - 106 - bob), Vector2(x, feet - 78 - bob), Color("e0a43a"), 2)
-	draw_line(Vector2(x + 8, feet - 106 - bob), Vector2(x, feet - 78 - bob), Color("e0a43a"), 2)
-	draw_rect(Rect2(x - 6, feet - 79 - bob, 12, 15), Color("d9dde3"))
-	draw_rect(Rect2(x - 4, feet - 76 - bob, 8, 3), Color("3fb68b"))
-	# Arm (the near one), swinging opposite the legs.
-	var shoulder := Vector2(x + f * 4, feet - 100 - bob)
-	draw_line(shoulder, shoulder + Vector2(-swing * 0.8 + f * 4, 40), Color("2a6f64"), 10)
-	draw_circle(shoulder + Vector2(-swing * 0.8 + f * 4, 42), 5, Color("c68a62"))
-	# Head, hair, eye.
-	var head := Vector2(x + f * 2, feet - 124 - bob)
-	draw_circle(head, 16, Color("c68a62"))
-	draw_colored_polygon(PackedVector2Array([head + Vector2(-17, -2), head + Vector2(-14, -14), head + Vector2(0, -19),
-		head + Vector2(14, -14), head + Vector2(17, -3), head + Vector2(-f * 4, -8)]), Color("2a1d17"))
-	draw_circle(head + Vector2(f * 8, -1), 2.2, Color("161d29"))
-	# Headphones around the neck.
-	draw_arc(Vector2(x, feet - 108 - bob), 13, PI * 0.1, PI * 0.9, 10, Color("161d29"), 4)
+func _draw_people() -> void:
+	var dev_pos: Vector2 = spots.dev.pos
+	var people := [[dev_pos, "dev"], [player, "player"]]
+	people.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+	for p: Array in people:
+		var pos: Vector2 = p[0]
+		var feet := Vector2i(int(round(pos.x)), int(round(pos.y)))
+		draw_rect(Rect2(feet.x - 6, feet.y - 1, 12, 2), Color(0, 0, 0, 0.3))  # shadow
+		if p[1] == "player":
+			var frame := 0 if not _moving else (1 + int(_walk) % 2)
+			Sprites.draw_sprite(self, Sprites.player_frame(frame), feet - Vector2i(6, 24), facing < 0)
+		else:
+			var bob := 1 if fmod(_time, 3.0) < 0.15 else 0  # an occasional blink-nod
+			Sprites.draw_sprite(self, Sprites.DEV, feet - Vector2i(6, 25 - bob), player.x < pos.x)
 
 
-func _draw_vignette() -> void:
-	for i in 6:
-		var a := 0.05 * (6 - i) / 6.0
-		draw_rect(Rect2(i * 12, i * 12, 1280 - i * 24, 720 - i * 24), Color(0, 0, 0, a), false, 12)
-
-
-func _draw_hud() -> void:
-	var f := Style.font("ui")
-	var fb := Style.font("ui_bold")
-	draw_string(fb, Vector2(28, 662), "02:31  ·  Night shift", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("e0a43a"))
-	draw_string(f, Vector2(28, 686), "A / D or ← / → to walk    ·    E to use", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
-	if near_desk() and not _opening:
-		var label := "E  Open laptop"
-		var w := fb.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24
-		var r := Rect2(DESK_X - w / 2, FLOOR_Y - 190, w, 32)
+func _draw_hud(k: float, cam: int) -> void:
+	var f := Style.font("ui_bold")
+	var fm := Style.font("mono_bold")
+	# Prompt above the thing you can use.
+	var id := current_spot()
+	if id != "" and not _opening and not _talking:
+		var s: Dictionary = spots[id]
+		var label := "E  " + str(s.prompt)
+		var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 22
+		var anchor := Vector2((s.pos.x - cam) * k, (s.pos.y - 44) * k)
+		var r := Rect2(anchor.x - w / 2, anchor.y - 34, w, 30)
+		r.position.x = clampf(r.position.x, 8, size.x - w - 8)
 		draw_rect(r, Color("161b22", 0.95))
 		draw_rect(r, Color("3fb68b"), false, 2)
-		draw_string(fb, r.position + Vector2(12, 21), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
-	elif player_x < 500.0:
-		draw_string(f, Vector2(DESK_X - 70, FLOOR_Y - 150), "your desk  →", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.55, 0.58, 0.62, 0.6 + 0.4 * sin(_time * 2.0)))
+		draw_string(f, r.position + Vector2(11, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
+	# Clock and focus, bottom-left.
+	var o := Vector2(16, size.y - 96)
+	var clock := CaseSession.format_clock(session.clock) if session else "02:31:00"
+	draw_rect(Rect2(o, Vector2(250, 54)), Color("0d1117", 0.82))
+	draw_string(fm, o + Vector2(12, 26), clock.left(5), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("e0a43a"))
+	draw_string(f, o + Vector2(80, 24), "Night shift", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
+	var focus := session.focus if session else 100.0
+	var tired := session != null and session.is_tired()
+	draw_string(f, o + Vector2(12, 46), "Focus", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8b949e"))
+	draw_rect(Rect2(o + Vector2(60, 37), Vector2(150, 9)), Color("2a313b"))
+	draw_rect(Rect2(o + Vector2(60, 37), Vector2(150 * focus / 100.0, 9)), Color("e5534b") if tired else (Color("e0a43a") if focus < 50 else Color("3fb68b")))
+	if tired:
+		draw_string(f, o + Vector2(216, 46), "tired", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e5534b"))
+	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "WASD / arrows to move   ·   E to use",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.78, 0.82, 0.8))
 
 
-static func _ellipse(c: Vector2, r: Vector2) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 16:
-		var a := i / 16.0 * TAU
-		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
-	return pts
+# --- Dialogue ------------------------------------------------------------------------
+
+func _build_dialogue() -> void:
+	_dialogue = PanelContainer.new()
+	_dialogue.add_theme_stylebox_override("panel", Style.box(Color("0d1117", 0.95), Style.ACCENT, 6, 16))
+	_dialogue.visible = false
+	add_child(_dialogue)
+	var v := Style.vbox(8)
+	_dialogue.add_child(v)
+	_dlg_name = Style.label("", 14, Style.ACCENT, true)
+	v.add_child(_dlg_name)
+	_dlg_text = Style.rich("", false)
+	_dlg_text.add_theme_font_size_override("normal_font_size", 16)
+	# A fixed width so the text wraps (and measures its height) correctly.
+	_dlg_text.custom_minimum_size = Vector2(728, 0)
+	v.add_child(_dlg_text)
+	_dlg_options = Style.vbox(4)
+	v.add_child(_dlg_options)
+
+
+func _show_dialogue(speaker: String, text: String, options: Array) -> void:
+	_talking = true
+	_dlg_name.text = speaker
+	_dlg_name.visible = speaker != ""
+	_dlg_text.text = Style.esc(text)
+	for c in _dlg_options.get_children():
+		c.queue_free()
+	for i in options.size():
+		var b := Style.button("%d.  %s" % [i + 1, options[i][0]])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var cb: Callable = options[i][1]
+		b.pressed.connect(cb)
+		_dlg_options.add_child(b)
+	_dialogue.visible = true
+	_dialogue.reset_size()
+	_dialogue.position = Vector2((size.x - _dialogue.size.x) / 2.0, size.y - _dialogue.size.y - 44)
+
+
+func _say(speaker: String, text: String) -> void:
+	_show_dialogue(speaker, text, [["OK", close_dialogue]])
+	message.emit(text)
+
+
+func close_dialogue() -> void:
+	_dialogue.visible = false
+	_talking = false
+	grab_focus()
+
+
+## Chooses dialogue option n (1-based); used by number keys and tests.
+func choose_option(n: int) -> void:
+	var buttons := _dlg_options.get_children()
+	if n >= 1 and n <= buttons.size():
+		(buttons[n - 1] as Button).pressed.emit()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _talking and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+			choose_option(event.keycode - KEY_0)
+			get_viewport().set_input_as_handled()
+		elif event.keycode in [KEY_ESCAPE, KEY_E] and _dlg_options.get_child_count() == 1:
+			close_dialogue()
+			get_viewport().set_input_as_handled()
+
+
+func _talk_to_dev() -> void:
+	var late := session != null and session.arrived_indices().size() > 1
+	var opts: Array = [
+		["First night shift?", func() -> void: _show_dialogue("Dev Chauhan", "Ha, no, I'm warehouse. Night supervisor. But you're the new SOC person, right? It's quiet until it isn't.", [["Back", _talk_to_dev]])],
+		["Seen anything odd tonight?", func() -> void: _show_dialogue("Dev Chauhan", "Tom's old phone keeps buzzing at him about his email password. He's asleep, so it'll keep at it till morning.", [["Back", _talk_to_dev]])],
+		["How's the coffee?", func() -> void: _show_dialogue("Dev Chauhan", "Terrible. Press the big button twice, it's moody. Don't drink more than three, trust me.", [["Back", _talk_to_dev]])],
+	]
+	if late:
+		opts.insert(0, ["Anything about Finance?", func() -> void: _show_dialogue("Dev Chauhan", "Funny you ask. Aisha was moaning yesterday that Northgate Freight sent an invoice she didn't recognise. Something about it looking 'a bit off'. Did they change suppliers?", [["Back", _talk_to_dev]])])
+	opts.append(["See you later.", close_dialogue])
+	_show_dialogue("Dev Chauhan", "Alright? Grabbing a coffee before the 4 am trucks come in." if not late else "Still here? Busy night up there, huh.", opts)
+
+
+# --- Background painting (once) ------------------------------------------------------
+
+func _paint_background() -> Image:
+	var img := Image.create(WORLD_W, VIEW.y, false, Image.FORMAT_RGBA8)
+	var P := Sprites.PAL
+	img.fill(P.wall)
+	# Wall panels and trim.
+	for x in range(0, WORLD_W, 40):
+		img.fill_rect(Rect2i(x, 10, 1, FLOOR_TOP - 14), P.wall_dark)
+	img.fill_rect(Rect2i(0, 0, WORLD_W, 8), P.ceiling)
+	img.fill_rect(Rect2i(0, FLOOR_TOP - 4, WORLD_W, 4), P.trim)
+	# Floor: wooden planks; kitchen tiles on the left.
+	img.fill_rect(Rect2i(0, FLOOR_TOP, WORLD_W, VIEW.y - FLOOR_TOP), P.floor)
+	for y in range(FLOOR_TOP + 6, VIEW.y, 8):
+		img.fill_rect(Rect2i(0, y, WORLD_W, 1), P.floor_line)
+		var off := (y / 8) % 2 * 24
+		for x in range(off, WORLD_W, 48):
+			img.fill_rect(Rect2i(x, y - 7, 1, 7), P.floor_line)
+	for ty in range(FLOOR_TOP, VIEW.y, 8):
+		for tx in range(0, 96, 8):
+			img.fill_rect(Rect2i(tx, ty, 8, 8), P.tile_a if ((tx + ty) / 8) % 2 == 0 else P.tile_b)
+	_paint_kitchen(img)
+	_paint_window(img)
+	_paint_desk(img, 220, false)
+	_paint_desk(img, int(DESK_X), true)
+	_paint_wall_items(img)
+	_paint_doors(img)
+	# Light: the lamp over your desk and the kitchen strip light, dithered onto the floor.
+	_light_cone(img, Vector2i(int(DESK_X), 8), 70, Color("ffd98a"), 0.16)
+	_light_cone(img, Vector2i(40, 8), 46, Color("cfe8ff"), 0.10)
+	# Moonlight from the window onto the floor.
+	for y in range(FLOOR_TOP, VIEW.y):
+		var spread := (y - FLOOR_TOP) / 2
+		for x in range(124 + spread, 196 + spread):
+			if (x + y) % 2 == 0 and x < WORLD_W:
+				img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color("9db4e0"), 0.12))
+	return img
+
+
+func _light_cone(img: Image, top: Vector2i, half_width_at_floor: int, color: Color, strength: float) -> void:
+	img.fill_rect(Rect2i(top.x - 10, top.y, 20, 2), color)
+	for y in range(top.y + 2, VIEW.y):
+		var t := float(y - top.y) / float(VIEW.y - top.y)
+		var half := int(lerpf(9.0, float(half_width_at_floor), t))
+		for x in range(top.x - half, top.x + half):
+			if x < 0 or x >= WORLD_W:
+				continue
+			var edge := absf(float(x - top.x)) / float(half)
+			var a := strength * (1.0 - edge * 0.6)
+			if edge > 0.75 and (x + y) % 2 == 1:
+				continue  # dithered edge
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(color, a))
+
+
+func _paint_kitchen(img: Image) -> void:
+	var P := Sprites.PAL
+	img.fill_rect(Rect2i(2, 26, 60, 16), P.cabinet)                       # upper cabinets
+	img.fill_rect(Rect2i(31, 26, 1, 16), P.cabinet_dark)
+	img.fill_rect(Rect2i(2, 92, 62, 3), P.counter_top)                   # counter
+	img.fill_rect(Rect2i(2, 95, 62, FLOOR_TOP - 95 + 6), P.cabinet)
+	for x in [4, 24, 44]:
+		img.fill_rect(Rect2i(x, 98, 18, 20), P.cabinet_dark)
+		img.fill_rect(Rect2i(x + 8, 106, 2, 1), P.metal)
+	img.fill_rect(Rect2i(24, 74, 14, 18), P.machine)                     # coffee machine
+	img.fill_rect(Rect2i(26, 77, 10, 5), P.machine_dark)
+	img.fill_rect(Rect2i(28, 86, 6, 6), P.mug)
+	img.fill_rect(Rect2i(46, 86, 5, 6), Color("e5534b"))                   # someone's red mug
+	img.fill_rect(Rect2i(66, 54, 24, FLOOR_TOP - 54 + 6), P.fridge)      # fridge
+	img.fill_rect(Rect2i(66, 76, 24, 1), P.fridge_dark)
+	img.fill_rect(Rect2i(86, 60, 1, 12), P.metal)
+	img.fill_rect(Rect2i(86, 80, 1, 16), P.metal)
+	Sprites.text_img(img, "KITCHEN", Vector2i(10, 16), P.sign)
+
+
+func _paint_window(img: Image) -> void:
+	var P := Sprites.PAL
+	img.fill_rect(Rect2i(104, 20, 92, 64), P.frame)
+	img.fill_rect(Rect2i(107, 23, 86, 58), P.sky)
+	img.fill_rect(Rect2i(107, 23, 86, 18), P.sky_high)
+	var heights := [30, 44, 22, 38, 50, 26, 34, 42, 28]
+	var x := 107
+	for i in heights.size():
+		var w := 8 + (i * 5) % 6
+		var h: int = heights[i]
+		img.fill_rect(Rect2i(x, 81 - h, w, h), P.building)
+		for wy in range(81 - h + 3, 79, 5):
+			for wx in range(x + 2, x + w - 2, 3):
+				if (wx * 7 + wy * 3 + i) % 5 == 0:
+					img.fill_rect(Rect2i(wx, wy, 1, 2), P.window_lit)
+		x += w + 1
+		if x > 190:
+			break
+	img.fill_rect(Rect2i(176, 28, 5, 5), P.moon)
+	img.fill_rect(Rect2i(178, 28, 3, 3), P.sky_high)
+	img.fill_rect(Rect2i(149, 20, 2, 64), P.frame)
+	img.fill_rect(Rect2i(102, 84, 96, 3), P.trim)
+
+
+func _paint_desk(img: Image, cx: int, mine: bool) -> void:
+	var P := Sprites.PAL
+	img.fill_rect(Rect2i(cx - 8, 82, 16, 18), P.chair)                    # chair back
+	img.fill_rect(Rect2i(cx - 1, 100, 2, 18), P.chair_dark)
+	img.fill_rect(Rect2i(cx - 34, 98, 68, 4), P.desk_top)                 # desk
+	img.fill_rect(Rect2i(cx - 32, 102, 3, 18), P.desk_leg)
+	img.fill_rect(Rect2i(cx + 29, 102, 3, 18), P.desk_leg)
+	img.fill_rect(Rect2i(cx + 8, 102, 21, 13), P.desk_leg)
+	img.fill_rect(Rect2i(cx + 17, 107, 3, 1), P.metal)
+	if mine:
+		img.fill_rect(Rect2i(cx - 10, 96, 20, 2), P.laptop)                # laptop (closed)
+		img.fill_rect(Rect2i(cx + 18, 92, 4, 6), P.mug)                    # mug
+		img.fill_rect(Rect2i(cx - 30, 92, 4, 6), P.plant_pot)              # tiny plant
+		img.fill_rect(Rect2i(cx - 31, 87, 6, 5), P.leaf)
+		img.fill_rect(Rect2i(cx + 24, 70, 2, 28), P.lamp)                  # desk lamp
+		img.fill_rect(Rect2i(cx + 20, 68, 10, 4), P.lamp)
+	else:
+		img.fill_rect(Rect2i(cx - 12, 80, 24, 16), P.monitor)              # colleague's monitor, off
+		img.fill_rect(Rect2i(cx - 10, 82, 20, 12), P.screen_off)
+		img.fill_rect(Rect2i(cx - 2, 96, 4, 2), P.monitor)
+		img.fill_rect(Rect2i(cx + 14, 94, 8, 4), P.paper)
+
+
+func _paint_wall_items(img: Image) -> void:
+	var P := Sprites.PAL
+	# Digital wall clock (digits drawn live).
+	img.fill_rect(Rect2i(241, 30, 25, 11), P.frame)
+	img.fill_rect(Rect2i(243, 32, 21, 7), P.screen_off)
+	# Wallboard.
+	img.fill_rect(Rect2i(366, 36, 52, 32), P.frame)
+	img.fill_rect(Rect2i(368, 38, 48, 28), P.screen_off)
+	for i in 5:
+		img.fill_rect(Rect2i(370 + i * 9, 64 - (i * 3) % 7 - 2, 6, (i * 3) % 7 + 2), Color("2a6f5e"))
+	# Poster.
+	img.fill_rect(Rect2i(430, 40, 24, 32), P.poster)
+	Sprites.text_img(img, "SEE", Vector2i(434, 44), P.sign_green)
+	Sprites.text_img(img, "IT?", Vector2i(434, 51), P.sign_green)
+	Sprites.text_img(img, "SAY", Vector2i(434, 60), P.sign_green)
+	Sprites.text_img(img, "IT.", Vector2i(434, 67 - 1), P.sign_green)
+	# Water cooler and plant.
+	img.fill_rect(Rect2i(454, 84, 12, FLOOR_TOP - 84 + 6), P.cooler)
+	img.fill_rect(Rect2i(455, 70, 10, 14), P.water)
+	img.fill_rect(Rect2i(518, 104, 14, 14), P.plant_pot)
+	for i in 5:
+		img.fill_rect(Rect2i(516 + i * 4, 86 + (i % 2) * 4, 3, 18 - (i % 2) * 4), P.leaf)
+
+
+func _paint_doors(img: Image) -> void:
+	var P := Sprites.PAL
+	for door: Array in [[474, "SERVERS", true], [574, "M.REYES", false]]:
+		var x: int = door[0]
+		img.fill_rect(Rect2i(x - 2, 46, 28, FLOOR_TOP - 46), P.frame)
+		img.fill_rect(Rect2i(x, 48, 24, FLOOR_TOP - 48), P.door)
+		img.fill_rect(Rect2i(x + 3, 52, 18, 24), P.door_panel)
+		img.fill_rect(Rect2i(x + 3, 80, 18, 28), P.door_panel)
+		img.fill_rect(Rect2i(x + 19, 84, 2, 3), P.metal)
+		Sprites.text_img(img, door[1], Vector2i(x - 1, 38), P.sign)
+		if door[2]:
+			img.fill_rect(Rect2i(x + 22, 82, 4, 6), P.keypad)

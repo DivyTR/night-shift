@@ -261,3 +261,34 @@ func test_username_rules() -> void:
 	check_eq(Session.clean_username("a".repeat(40)).length(), 20, "capped at 20")
 	check_eq(Session.initials_of("jane.doe"), "JD", "initials from two parts")
 	check_eq(Session.initials_of("sam"), "SA", "initials from one part")
+
+
+func test_focus_drains_and_coffee_restores() -> void:
+	var s = _session()
+	s.start("standard", true)
+	check_eq(s.focus, 100.0, "fresh at the start")
+	check(s.drink_coffee() != "", "no coffee when already alert")
+	s.advance(60.0 * 60.0 / Session.TIME_SCALE)  # one game hour
+	check(absf(s.focus - (100.0 - 60.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE)) < 0.5, "drains per game minute")
+	var before: float = s.clock
+	check_eq(s.drink_coffee(), "", "coffee when tired enough")
+	check(s.focus > 80.0, "coffee restores focus")
+	check_eq(s.clock - before, Session.COFFEE_MINUTES * 60.0, "coffee costs shift time")
+
+
+func test_tired_time_runs_faster() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.focus = 10.0
+	check(s.is_tired(), "tired below the threshold")
+	var before: float = s.clock
+	s.advance(10.0)
+	check_eq(s.clock - before, 10.0 * Session.TIME_SCALE * Session.TIRED_TIME_FACTOR, "time runs faster when tired")
+
+
+func test_relaxed_mode_keeps_focus() -> void:
+	var s = _session()
+	s.start("standard", false)
+	s.advance(10000.0)
+	check_eq(s.focus, 100.0, "no drain when the clock is paused")
+	check(not s.is_tired(), "never tired when relaxed")

@@ -35,6 +35,13 @@ const MODES := ["guided", "standard", "expert"]
 const MODE_LABELS := {"guided": "Guided", "standard": "Standard", "expert": "Expert"}
 ## Game seconds per real second while the shift clock runs.
 const TIME_SCALE := 4.0
+## Focus: drains as shift time passes; coffee restores it but costs shift time.
+const FOCUS_DRAIN_PER_GAME_MINUTE := 0.9
+const FOCUS_TIRED := 25.0  ## Below this, time passes faster (you're slower).
+const TIRED_TIME_FACTOR := 1.5
+const COFFEE_FOCUS := 45.0
+const COFFEE_MINUTES := 3.0
+const COFFEE_MAX_FOCUS := 85.0  ## Above this you're too buzzed for another cup.
 ## Results shown to the player are capped.
 const DISPLAY_ROW_LIMIT := 200
 
@@ -42,6 +49,7 @@ signal pins_changed
 signal assigned(incident_id: String)
 signal incident_arrived(incident_id: String)
 signal active_changed
+signal focus_changed
 
 var data: Dictionary = {}
 var tables: Dictionary = {}
@@ -52,6 +60,8 @@ var timed := true  ## false = relaxed: the clock is paused and SLAs are not trac
 var clock := 0.0  ## Game time, in seconds since midnight UTC on the shift day.
 var active := 0  ## Index of the incident being worked on; new pins go to it.
 var analyst := "analyst"  ## The player's username, chosen at sign-in.
+var focus := 100.0  ## 0-100; see FOCUS_* constants.
+var coffees := 0
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
 var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
@@ -140,10 +150,37 @@ func analyst_email() -> String:
 
 
 ## Advances the shift clock by a real-time delta (no-op when relaxed).
+## When tired, game time passes faster: you get less done per real second.
 func advance(real_seconds: float) -> void:
 	if timed and not all_closed():
-		clock += real_seconds * TIME_SCALE
-		_check_arrivals()
+		var game_seconds := real_seconds * TIME_SCALE * (TIRED_TIME_FACTOR if is_tired() else 1.0)
+		_pass_time(game_seconds)
+
+
+func _pass_time(game_seconds: float) -> void:
+	clock += game_seconds
+	var before := focus
+	focus = maxf(0.0, focus - game_seconds / 60.0 * FOCUS_DRAIN_PER_GAME_MINUTE)
+	if int(before) != int(focus):
+		focus_changed.emit()
+	_check_arrivals()
+
+
+func is_tired() -> bool:
+	return timed and focus < FOCUS_TIRED
+
+
+## Drinks a coffee if you're not already buzzing. Costs COFFEE_MINUTES of shift time
+## (only when the clock is running). Returns "" on success or a reason it didn't happen.
+func drink_coffee() -> String:
+	if focus > COFFEE_MAX_FOCUS:
+		return "You're buzzing already. Maybe later."
+	if timed and not all_closed():
+		_pass_time(COFFEE_MINUTES * 60.0)
+	focus = minf(100.0, focus + COFFEE_FOCUS)
+	coffees += 1
+	focus_changed.emit()
+	return ""
 
 
 func _check_arrivals() -> void:
