@@ -3,12 +3,14 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      GODOT_VERSION: "4.7.2"
     steps:
       - uses: actions/checkout@v4
 
@@ -29,3 +31,59 @@ jobs:
 
       - name: Run tests
         run: godot --headless --path . -s res://tests/run_tests.gd
+
+  # Builds the web version and publishes it to GitHub Pages.
+  # Runs only for pushes to main on a public repository (free GitHub Pages needs a public repo).
+  deploy-web:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot (headless)
+        run: |
+          curl -sSL -o godot.zip "https://downloads.godotengine.org/?version=${GODOT_VERSION}&flavor=stable&slug=linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+
+      # The full template archive is about 1 GB; keep only the web template and cache it.
+      - name: Cache web export template
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-web-template-${{ env.GODOT_VERSION }}
+
+      - name: Download web export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o templates.tpz "https://downloads.godotengine.org/?version=${GODOT_VERSION}&flavor=stable&slug=export_templates.tpz&platform=templates"
+          unzip -q templates.tpz 'templates/web_nothreads_release.zip' 'templates/version.txt'
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          rm templates.tpz
+
+      - name: Export web build
+        run: |
+          godot --headless --path . --import
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" build/web/index.html
+          test -f build/web/index.wasm
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4

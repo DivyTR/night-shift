@@ -9,9 +9,14 @@ found or missed.
 **Status:** milestone 0, a desk-mode prototype with one case. No 3D, NPCs or save
 games yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Run it
+## Play it
 
-Requires [Godot 4.7](https://godotengine.org/download) (standard build, not .NET).
+**In your browser:** https://divytr.github.io/night-shift/ (rebuilt automatically on every
+push to `main`; use a desktop browser).
+
+**In Godot:** requires [Godot 4.7](https://godotengine.org/download) (standard build, not .NET).
+
+Then:
 
 1. Open Godot, choose **Import**, and select `project.godot`.
 2. Press **F5** (Run Project).
