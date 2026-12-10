@@ -30,7 +30,7 @@ jobs:
         run: godot --headless --path . --import
 
       - name: Run tests
-        run: godot --headless --path . -s res://tests/run_tests.gd
+        run: tests/run.sh
 
   # Builds the web version and publishes it to GitHub Pages.
   # Runs only for pushes to main on a public repository (free GitHub Pages needs a public repo).

@@ -22,6 +22,11 @@ func _run() -> void:
 	var failed := 0
 	for f in files:
 		var script: GDScript = load(TEST_DIR.path_join(f))
+		# A file with a parse error must fail loudly, not be skipped.
+		if script == null or not script.can_instantiate():
+			failed += 1
+			print("  FAIL  %s (could not load: parse error?)" % f)
+			continue
 		for m in script.get_script_method_list():
 			var name: String = m.name
 			if not name.begins_with("test_"):
