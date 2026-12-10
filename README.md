@@ -23,12 +23,31 @@ Then:
 
 ## How to play case 1
 
-1. Read the alert and the handover note on the left.
-2. Write queries in the query box and press **Ctrl+Enter** (Cmd+Enter on a Mac). The suggested-query
-   buttons fill the box for you if you are new to it.
-3. When you are confident, press **Close case…** and pick a classification.
+You are the night-shift analyst, sitting at a desktop with the **Nightjar SIEM** open
+(a fictional product).
 
-Evidence only counts as found if a query actually showed you that row.
+1. **Incidents:** open ALR-10442 from the queue. Read the description, the entities and
+   the evening shift's handover comment.
+2. **Logs:** query the data. Click an entity to look it up, or write your own query.
+   Suggestions appear as you type (Ctrl+Space shows them on demand); press
+   **Ctrl+Enter** (Cmd+Enter on a Mac) to run.
+3. **Pin evidence:** select a result row and press **P** (or *Pin row as evidence*).
+   Each incident has investigation **tasks**; a task ticks off when you pin evidence
+   that supports it.
+4. **Close the incident:** choose True Positive, Benign Positive or False Positive and
+   add a closing comment.
+
+### Scoring
+
+The shift report gives up to three stars:
+
+| Star | How to earn it |
+|---|---|
+| Right call | The classification matches the ground truth (50 points) |
+| Thorough | Every task is backed by pinned evidence (10 points per task) |
+| Clean | You pinned evidence and none of it was known noise (−10 points per noise row) |
+
+Missed tasks come with the query that would have found them.
 
 ## The query language (NQL)
 
@@ -58,15 +77,17 @@ Combine conditions with `and`, `or`, `not` and parentheses. Text needs quotes.
 Table and column names ignore case (`signinlogs | where country == "PT"` works);
 values compared with `==` do not.
 
-In the results table, click a cell and press Ctrl+C to copy it, or double-click a
-cell to add `| where Column == value` to the query.
+In the results table, click a cell and press Ctrl+C to copy it, double-click a cell to
+add `| where Column == value` to the query, or press P to pin the row as evidence.
 
 ## Project layout
 
 ```
-scenes/main.tscn            Main scene (the UI is built in scripts/main.gd)
-scripts/query/              NQL lexer, parser and executor
-scripts/case/case_session.gd  Case loading, evidence tracking and scoring
+scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
+scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, style
+scripts/query/              NQL lexer, parser, executor and autocomplete
+scripts/case/case_session.gd  Case loading, pinned evidence, tasks and scoring
+assets/fonts/               Inter and JetBrains Mono NL (SIL Open Font License)
 data/cases/case01.json      Case 1, generated: do not edit by hand
 tools/build_case01.py       Seeded generator for case 1
 tests/                      Headless tests (no addon needed)
@@ -76,12 +97,13 @@ tests/                      Headless tests (no addon needed)
 
 ```bash
 godot --headless --path . --import
-godot --headless --path . -s res://tests/run_tests.gd
+tests/run.sh
 ```
 
-Tests cover the query language, a consistency check of the case file (every
-evidence row exists and is reachable through the suggested queries), scoring,
-and a UI smoke test that plays case 1 end to end. CI runs them on every push and
+Tests cover the query language and autocomplete, a consistency check of the case
+file (every task's evidence exists and its hint query finds it; decoys never overlap
+evidence), scoring and stars, and UI tests that play case 1 end to end. `tests/run.sh`
+also fails if the engine logs any script error, which GDScript otherwise swallows. CI runs them on every push and
 also checks that `data/cases/` matches the output of its generator.
 
 ## Changing case 1
@@ -96,5 +118,5 @@ python3 tools/build_case01.py
 
 All data is synthetic. The people, company and domain (`haldenrowe.example`) are
 fictional, and IP addresses come from the documentation ranges in RFC 5737.
-"Halden & Rowe" is a placeholder name that still needs checking against real
-companies.
+"Halden & Rowe" and "Nightjar SIEM" are placeholder names that still need checking
+against real companies and products.

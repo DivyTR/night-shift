@@ -175,34 +175,56 @@ def main():
         tr["_id"] = f"tr-{i + 1:03d}"
     lena_travel_row = "tr-002"
 
+    lena_gb_rows = [r["_id"] for r in signins
+                    if r["UserPrincipalName"] == upn("lena.marsh") and r["Country"] == "GB"]
+    tom_failures = [r["_id"] for r in signins if r["UserPrincipalName"] == upn("tom.bryce") and r["ResultType"] != 0]
+    jon_device_row = next(d["_id"] for d in devices if d["Owner"] == upn("jon.hale"))
+    lena_upn = upn("lena.marsh")
+
     case = {
-        "format_version": 1,
+        "format_version": 2,
         "id": "case01",
         "title": "Late-night sign-in from abroad",
         "company": "Halden & Rowe (placeholder name)",
         "shift_clock": "2026-12-10T02:31:00Z",
+        "analyst": "j.doe",
         "alert": {
             "id": "ALR-10442",
             "rule": "Sign-in from a country not seen for this user in 30 days",
             "severity": "Medium",
             "time": story_times["alert"],
-            "user": upn("lena.marsh"),
+            "user": lena_upn,
             "host": lena_dev[0],
             "summary": "Successful sign-in to Outlook from Lisbon, Portugal (PT). "
                        "This user's sign-ins in the last 30 days were all from Great Britain (GB).",
+            "entities": [
+                {"type": "Account", "value": lena_upn,
+                 "query": "SigninLogs | where UserPrincipalName == \"%s\" | order by TimeGenerated desc" % lena_upn},
+                {"type": "Host", "value": lena_dev[0],
+                 "query": "Devices | where DeviceName == \"%s\"" % lena_dev[0]},
+                {"type": "IP", "value": lisbon_ip,
+                 "query": "SigninLogs | where IPAddress == \"%s\"" % lisbon_ip},
+            ],
         },
-        "handover": (
-            "Handover from Priya (evening shift):\n"
-            "- Quiet evening. One open alert came in just after 02:00; it's yours.\n"
-            "- Known noise: Tom Bryce's old phone keeps retrying an expired password through "
-            "a VPN exit in Amsterdam. IT ticket INC-5521 is open; ignore unless it succeeds.\n"
-            "- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n"
-            "- Travel requests are in the TravelRequests table if you need them."
-        ),
-        "suggested_queries": [
-            "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc",
-            "Devices | where DeviceName == \"%s\"" % lena_dev[0],
-            "TravelRequests | where Employee contains \"lena\"",
+        # Incidents already handled earlier tonight; shown in the queue for context only.
+        "queue": [
+            {"id": "ALR-10440", "title": "Malware detected: EICAR test file", "severity": "Low",
+             "status": "Closed", "owner": "Priya Shah", "created": "2026-12-09T23:52:10Z",
+             "classification": "BenignPositive", "note": "IT testing the antivirus on KIOSK-WH01."},
+            {"id": "ALR-10439", "title": "Multiple failed sign-ins: tom.bryce", "severity": "Low",
+             "status": "Closed", "owner": "Priya Shah", "created": "2026-12-09T22:35:41Z",
+             "classification": "BenignPositive", "note": "Old phone retrying an expired password. Tracked in INC-5521."},
+            {"id": "ALR-10437", "title": "Mass download from SharePoint", "severity": "Medium",
+             "status": "Closed", "owner": "Priya Shah", "created": "2026-12-09T19:20:03Z",
+             "classification": "BenignPositive", "note": "Quarter-end export by Finance, confirmed with Aisha Karim."},
+        ],
+        "comments": [
+            {"author": "Priya Shah (evening shift)", "time": "2026-12-10T02:28:00Z", "text": (
+                "Handing over. Quiet evening; this alert came in just after 02:00 and it's yours.\n"
+                "- Known noise: Tom Bryce's old phone keeps retrying an expired password through a VPN exit "
+                "in Amsterdam. IT ticket INC-5521 is open; ignore it unless it succeeds.\n"
+                "- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n"
+                "- Travel requests are in the TravelRequests table if you need them.")},
         ],
         "tables": {
             "SigninLogs": {
@@ -210,16 +232,19 @@ def main():
                 "columns": ["TimeGenerated", "UserPrincipalName", "AppDisplayName", "IPAddress", "City",
                             "Country", "DeviceName", "DeviceId", "ResultType", "ResultDescription", "MfaDetail"],
                 "rows": signins,
+                "summary_columns": ["TimeGenerated", "UserPrincipalName", "City", "Country", "DeviceName", "ResultDescription"],
             },
             "Devices": {
                 "description": "Company-managed devices and their compliance state.",
                 "columns": ["DeviceId", "DeviceName", "Owner", "OS", "Compliant", "EnrolledOn"],
                 "rows": devices,
+                "summary_columns": ["DeviceName", "Owner", "Compliant", "OS"],
             },
             "TravelRequests": {
                 "description": "Business travel requests from the HR system.",
                 "columns": ["RequestId", "Employee", "Destination", "DepartDate", "ReturnDate", "Status", "ApprovedBy"],
                 "rows": travel,
+                "summary_columns": ["RequestId", "Employee", "Destination", "DepartDate", "ReturnDate", "Status"],
             },
         },
         "truth": {
@@ -239,32 +264,54 @@ def main():
                 {"time": story_times["portal"], "text": "Opens the Warehouse Portal from the same laptop."},
             ],
         },
-        "evidence": [
-            {"id": "ev_device", "label": "The Lisbon sign-in came from Lena's own registered, compliant laptop",
-             "row_ids": [lena_device_row],
-             "why": "Same DeviceId as her enrolled laptop in the Devices table. A stolen password alone "
-                    "does not give an attacker her managed device."},
-            {"id": "ev_travel", "label": "Lena has approved travel to Lisbon for these dates",
-             "row_ids": [lena_travel_row],
-             "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager."},
-            {"id": "ev_history", "label": "Her earlier sign-ins were from Manchester on the same laptop",
-             "row_ids": [story_ids["last_uk_1"], story_ids["last_uk_2"]],
+        # Investigation tasks. "task" is shown while playing; "finding" and "why" only in the debrief.
+        # A task is done when the player pins any row listed in row_ids. "how" is a query that finds one.
+        "checkpoints": [
+            {"id": "cp_alert", "task": "Find the sign-in that triggered the alert",
+             "finding": "The alerting sign-in: Outlook from Lisbon on LAPTOP-LM01, MFA completed",
+             "row_ids": [story_ids["alert"]],
+             "why": "Always start from the raw event behind the alert, not the alert's summary.",
+             "how": "SigninLogs | where UserPrincipalName == \"%s\" and Country == \"PT\"" % lena_upn},
+            {"id": "cp_history", "task": "Review the user's sign-in history before the alert",
+             "finding": "Her earlier sign-ins were from Manchester on the same laptop",
+             "row_ids": lena_gb_rows,
              "why": "Last UK sign-in at 16:02, roughly ten hours before the alert: enough time for a "
-                    "flight, so there is no impossible travel."},
-            {"id": "ev_typo", "label": "The failed attempt at 02:12 was a single wrong password",
+                    "flight, so there is no impossible travel.",
+             "how": "SigninLogs | where UserPrincipalName == \"%s\" | order by TimeGenerated desc" % lena_upn},
+            {"id": "cp_failed", "task": "Explain the failed sign-in just before the alert",
+             "finding": "The failed attempt at 02:12 was a single wrong password",
              "row_ids": [story_ids["typo"]],
              "why": "One failure followed by a success on the same device looks like a typo, "
-                    "not password guessing, which shows many failures."},
+                    "not password guessing, which shows many failures.",
+             "how": "SigninLogs | where UserPrincipalName == \"%s\" and ResultType != 0" % lena_upn},
+            {"id": "cp_device", "task": "Verify the device used for the sign-in",
+             "finding": "The Lisbon sign-in came from Lena's own registered, compliant laptop",
+             "row_ids": [lena_device_row],
+             "why": "Same DeviceId as her enrolled laptop in the Devices table. A stolen password alone "
+                    "does not give an attacker her managed device.",
+             "how": "Devices | where DeviceName == \"%s\"" % lena_dev[0]},
+            {"id": "cp_reason", "task": "Look for a business reason for the location",
+             "finding": "Lena has approved travel to Lisbon for these dates",
+             "row_ids": [lena_travel_row],
+             "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager.",
+             "how": "TravelRequests | where Employee contains \"lena\""},
+        ],
+        # Rows that look interesting but are unrelated. Pinning them costs points.
+        "decoys": [
+            {"label": "Tom Bryce's failed sign-ins from Amsterdam", "row_ids": tom_failures,
+             "why": "Known noise from the handover (INC-5521), unrelated to Lena's alert."},
+            {"label": "Jon Hale's non-compliant laptop", "row_ids": [jon_device_row],
+             "why": "A real hygiene issue, but nothing to do with this alert."},
         ],
         "feedback": {
             "TruePositive": "Nothing here points to compromise: own managed laptop, approved travel, MFA "
                             "completed, and a believable gap since the last UK sign-in. Escalating would "
                             "wake the shift lead and could lock a travelling colleague out.",
-            "BenignPositive": "Correct. The activity really happened and the rule matched it, but it was "
+            "BenignPositive": "The activity really happened and the rule matched it, but it was "
                               "legitimate business travel.",
-            "FalsePositive": "Not quite. False Positive is for when the rule fires on activity that did not "
-                             "happen or does not match the rule. Here the sign-in really came from a new "
-                             "country, so the rule worked; the activity was simply legitimate: Benign Positive.",
+            "FalsePositive": "False Positive is for when the rule fires on activity that did not happen "
+                             "or does not match the rule. Here the sign-in really came from a new country, "
+                             "so the rule worked; the activity was simply legitimate: Benign Positive.",
         },
     }
 

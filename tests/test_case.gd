@@ -12,6 +12,13 @@ func _session() -> RefCounted:
 	return s
 
 
+func _first_row(s: RefCounted, cp_id: String) -> String:
+	for cp: Dictionary in s.data.checkpoints:
+		if cp.id == cp_id:
+			return cp.row_ids[0]
+	return ""
+
+
 func test_case_file_is_consistent() -> void:
 	var s = _session()
 	var ids := {}
@@ -26,27 +33,38 @@ func test_case_file_is_consistent() -> void:
 	check(s.data.truth.classification in Session.CLASSIFICATIONS, "truth is a known classification")
 	for c: String in Session.CLASSIFICATIONS:
 		check(s.data.feedback.has(c), "feedback exists for %s" % c)
-	for ev: Dictionary in s.data.evidence:
-		check(not ev.row_ids.is_empty(), "%s lists rows" % ev.id)
-		for id: String in ev.row_ids:
-			check(ids.has(id), "evidence %s points at existing row %s" % [ev.id, id])
+	var task_rows := {}
+	for cp: Dictionary in s.data.checkpoints:
+		check(not cp.row_ids.is_empty(), "%s lists rows" % cp.id)
+		for key: String in ["task", "finding", "why", "how"]:
+			check(cp.has(key) and str(cp[key]) != "", "%s has %s" % [cp.id, key])
+		for id: String in cp.row_ids:
+			check(ids.has(id), "task %s points at existing row %s" % [cp.id, id])
+			task_rows[id] = true
+	for decoy: Dictionary in s.data.decoys:
+		for id: String in decoy.row_ids:
+			check(ids.has(id), "decoy row %s exists" % id)
+			check(not task_rows.has(id), "decoy row %s is not also task evidence" % id)
 
 
-func test_suggested_queries_run() -> void:
+func test_every_task_is_solvable_with_its_hint_query() -> void:
+	# Solvability: each task's "how" query runs and shows at least one row that completes it.
 	var s = _session()
-	for q: String in s.data.suggested_queries:
-		var r: Dictionary = s.run_query(q)
-		check(r.ok, "suggested query runs: %s (%s)" % [q, r.error])
-		check(r.total > 0, "suggested query returns rows: %s" % q)
+	for cp: Dictionary in s.data.checkpoints:
+		var r: Dictionary = s.run_query(cp.how)
+		check(r.ok, "%s hint query runs: %s" % [cp.id, r.error])
+		var hit := false
+		for id: String in r.row_ids:
+			if cp.row_ids.has(id):
+				hit = true
+		check(hit, "%s hint query shows a row that completes it" % cp.id)
 
 
-func test_every_evidence_item_is_reachable_by_suggested_queries() -> void:
-	# Solvability check: following the guided path reveals all key evidence.
+func test_entity_queries_run() -> void:
 	var s = _session()
-	for q: String in s.data.suggested_queries:
-		s.run_query(q)
-	for ev: Dictionary in s.evidence_status():
-		check(ev.found, "evidence %s reachable via suggested queries" % ev.id)
+	for e: Dictionary in s.data.alert.entities:
+		var r: Dictionary = s.run_query(e.query)
+		check(r.ok and r.total > 0, "entity query for %s returns rows" % e.value)
 
 
 func test_alert_row_matches_alert() -> void:
@@ -58,26 +76,64 @@ func test_alert_row_matches_alert() -> void:
 		check_eq(r.rows[0], ["PT", 0, a.host], "alert row is a successful PT sign-in from the alerted host")
 
 
-func test_scoring_correct_with_no_evidence() -> void:
+func test_pinning() -> void:
+	var s = _session()
+	var row := _first_row(s, "cp_device")
+	check(s.pin(row), "pin works")
+	check(not s.pin(row), "pinning twice is refused")
+	check(not s.pin("no-such-row"), "unknown row refused")
+	check(s.is_pinned(row), "is_pinned")
+	check_eq(s.pinned_evidence().size(), 1, "one pinned item")
+	check_eq(s.pinned_evidence()[0].table, "Devices", "pinned item knows its table")
+	var done: Array = s.task_status().filter(func(t): return t.done).map(func(t): return t.id)
+	check_eq(done, ["cp_device"], "only the device task is done")
+	s.unpin(row)
+	check_eq(s.pinned_evidence().size(), 0, "unpinned")
+
+
+func test_perfect_run_gets_three_stars() -> void:
+	var s = _session()
+	for cp: Dictionary in s.data.checkpoints:
+		s.pin(cp.row_ids[0])
+	var d: Dictionary = s.close_case("BenignPositive", "Travel confirmed")
+	check(d.correct, "correct")
+	check_eq(d.star_count, 3, "three stars")
+	check_eq(d.points, d.max_points, "full points")
+	check_eq(d.comment, "Travel confirmed", "comment kept")
+
+
+func test_right_call_without_evidence_gets_one_star() -> void:
 	var s = _session()
 	var d: Dictionary = s.close_case("BenignPositive")
-	check(d.correct, "BenignPositive is correct")
-	check_eq(d.score, Session.SCORE_CORRECT_CLASSIFICATION, "no evidence seen -> classification points only")
+	check_eq(d.stars, {"verdict": true, "thorough": false, "clean": false}, "only the verdict star")
+	check_eq(d.points, Session.POINTS_VERDICT, "verdict points only")
 
 
-func test_scoring_wrong_with_all_evidence() -> void:
+func test_noise_costs_points_and_the_clean_star() -> void:
 	var s = _session()
-	for q: String in s.data.suggested_queries:
-		s.run_query(q)
+	for cp: Dictionary in s.data.checkpoints:
+		s.pin(cp.row_ids[0])
+	s.pin(s.data.decoys[0].row_ids[0])
+	var d: Dictionary = s.close_case("BenignPositive")
+	check_eq(d.noise_count, 1, "one noise pin")
+	check(not d.stars.clean, "no clean star")
+	check(d.stars.thorough, "still thorough")
+	check_eq(d.points, d.max_points - Session.PENALTY_PER_NOISE_PIN, "penalty applied")
+
+
+func test_wrong_call_keeps_investigation_credit() -> void:
+	var s = _session()
+	for cp: Dictionary in s.data.checkpoints:
+		s.pin(cp.row_ids[0])
 	var d: Dictionary = s.close_case("TruePositive")
-	check(not d.correct, "TruePositive is wrong")
-	check_eq(d.score, Session.SCORE_PER_EVIDENCE * s.data.evidence.size(), "evidence points only")
-	check_eq(d.evidence_found, s.data.evidence.size(), "all evidence counted")
+	check(not d.correct, "wrong call")
+	check_eq(d.points, Session.POINTS_PER_TASK * s.data.checkpoints.size(), "task points only")
+	check_eq(d.star_count, 2, "thorough and clean stars")
 
 
-func test_derived_results_do_not_count_as_evidence() -> void:
+func test_points_never_negative() -> void:
 	var s = _session()
-	s.run_query("TravelRequests | count")
-	s.run_query("Devices | distinct Owner")
-	for ev: Dictionary in s.evidence_status():
-		check(not ev.found, "%s not found via count/distinct" % ev.id)
+	for id: String in s.data.decoys[0].row_ids:
+		s.pin(id)
+	var d: Dictionary = s.close_case("FalsePositive")
+	check_eq(d.points, 0, "floored at zero")

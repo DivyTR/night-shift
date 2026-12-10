@@ -12,9 +12,20 @@ We build in small steps and decide the next one after playing the last.
 - [x] Headless tests and CI
 - [ ] Playtest: someone plays for 10 minutes without help and understands the goal
 
-## Candidates for milestone 1 (to discuss)
+## Milestone 1: feels like a real SOC (current)
 
-- Evidence board: pin rows from results, as the "build the timeline" step
+- [x] Analyst desktop with a fictional SIEM: incident queue, incident page, Logs page
+- [x] Entities that pivot into Logs; handover as an incident comment
+- [x] Query autocomplete (tables, operators, columns; prefix then substring match)
+- [x] Pin result rows as evidence; investigation tasks tick off from pinned evidence
+- [x] Close-incident dialog with closing comment
+- [x] Shift report: three stars (right call, thorough, clean), points, hint queries for misses
+- [x] Bundled fonts (Inter, JetBrains Mono NL)
+- [ ] Playtest
+
+## Candidates for milestone 2 (to discuss)
+
+- Evidence board view: arrange pinned evidence on a timeline
 - Severity and response choice (isolate host, disable account, escalate), not just classification
 - Report editor with structured fields
 - Case 2, "The invoice email" (True Positive, phishing) and a mail table
