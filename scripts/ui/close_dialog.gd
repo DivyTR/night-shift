@@ -91,8 +91,12 @@ func open() -> void:
 	var tasks := session.task_status()
 	var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()
 	var pins := session.pinned_evidence().size()
-	var text := "[color=#%s]Evidence pinned: %d   ·   Tasks done: %d of %d[/color]" % [Style.hex(Style.MUTED), pins, done, tasks.size()]
-	if done < tasks.size():
+	var text := "[color=#%s]Evidence pinned: %d[/color]" % [Style.hex(Style.MUTED), pins]
+	if session.mode == "guided":
+		text = "[color=#%s]Evidence pinned: %d   ·   Tasks done: %d of %d[/color]" % [Style.hex(Style.MUTED), pins, done, tasks.size()]
+	if not session.is_assigned():
+		text += "\n[color=#%s]Closing assigns the incident to you.[/color]" % Style.hex(Style.MUTED)
+	if session.mode == "guided" and done < tasks.size():
 		text += "\n[color=#%s]⚠ %d task%s still %s no evidence. You can close anyway.[/color]" % [
 			Style.hex(Style.AMBER), tasks.size() - done, "" if tasks.size() - done == 1 else "s",
 			"has" if tasks.size() - done == 1 else "have"]

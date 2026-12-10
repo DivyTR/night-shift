@@ -23,31 +23,44 @@ Then:
 
 ## How to play case 1
 
-You are the night-shift analyst, sitting at a desktop with the **Nightjar SIEM** open
-(a fictional product).
+You are the night-shift analyst at a desktop with the **Nightjar SIEM** open (a
+fictional product).
 
-1. **Incidents:** open ALR-10442 from the queue. Read the description, the entities and
-   the evening shift's handover comment.
-2. **Logs:** query the data. Click an entity to look it up, or write your own query.
-   Suggestions appear as you type (Ctrl+Space shows them on demand); press
-   **Ctrl+Enter** (Cmd+Enter on a Mac) to run.
-3. **Pin evidence:** select a result row and press **P** (or *Pin row as evidence*).
-   Each incident has investigation **tasks**; a task ticks off when you pin evidence
-   that supports it.
-4. **Close the incident:** choose True Positive, Benign Positive or False Positive and
-   add a closing comment.
+1. **Sign in:** choose a difficulty and whether the shift clock runs.
+2. **Incidents:** open ALR-10442 from the queue and **assign it to yourself**. That
+   acknowledges it for the SLA.
+3. **Investigate:** query data in **Logs** (suggestions appear as you type; Ctrl+Enter
+   runs) and read the inbox in **Mail** (taskbar). Entities on the incident open a card
+   with the value to copy or insert into your query.
+4. **Pin evidence:** select a result row and press **P**, or use *Pin as evidence* on an
+   email.
+5. **Close the incident** with a classification and a closing comment.
+
+### Difficulty
+
+| Mode | What you get |
+|---|---|
+| Guided | Case-specific tasks that tick off live; entity cards offer a ready-made lookup |
+| Standard (default) | A generic triage playbook you tick yourself; results only in the debrief |
+| Expert | No playbook |
+
+### Shift clock and SLA
+
+With the clock running, game time moves 4× faster than real time. Each incident has
+an SLA: acknowledge (assign) within 30 minutes and resolve within 120 minutes of the
+alert, for Medium severity. Each breach costs 10 points. Relaxed mode pauses the
+clock and does not track SLAs.
 
 ### Scoring
-
-The shift report gives up to three stars:
 
 | Star | How to earn it |
 |---|---|
 | Right call | The classification matches the ground truth (50 points) |
 | Thorough | Every task is backed by pinned evidence (10 points per task) |
-| Clean | You pinned evidence and none of it was known noise (−10 points per noise row) |
+| Clean | No known noise pinned (−10 points per noise item), and evidence for at least half the tasks |
 
-Missed tasks come with the query that would have found them.
+The debrief shows what really happened and, for every missed task, a query (or other
+source) that would have found it.
 
 ## The query language (NQL)
 

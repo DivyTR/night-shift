@@ -75,6 +75,12 @@ func editor() -> CodeEdit:
 	return _editor
 
 
+## Inserts text where the cursor is (used by entity cards) and focuses the editor.
+func insert_at_caret(text: String) -> void:
+	_editor.insert_text_at_caret(text)
+	_editor.grab_focus()
+
+
 ## Selects result row `index` (0-based) and pins it. Returns true if pinned.
 func pin_result_row(index: int) -> bool:
 	var root := _results.get_root()
@@ -100,10 +106,12 @@ func pin_selected() -> bool:
 		return false
 	var before := _done_task_ids()
 	session.pin(id)
+	# Only Guided mode confirms tasks as you go; other modes reveal results in the debrief.
 	var newly: Array = []
-	for t: Dictionary in session.task_status():
-		if t.done and not before.has(t.id):
-			newly.append(t.task)
+	if session.mode == "guided":
+		for t: Dictionary in session.task_status():
+			if t.done and not before.has(t.id):
+				newly.append(t.task)
 	if newly.is_empty():
 		toast_requested.emit("Pinned to %s as evidence" % session.data.alert.id)
 	else:
@@ -181,7 +189,7 @@ func _build_main() -> Control:
 		_editor.focus_entered.connect(func() -> void: DisplayServer.clipboard_get())
 	v.add_child(_editor)
 
-	_status = Style.label("Write a query and press Ctrl+Enter. Start from the incident's entities if you're not sure where to begin.", 13, Style.MUTED)
+	_status = Style.label("Write a query and press Ctrl+Enter. Pick a table on the left to see what data you have.", 13, Style.MUTED)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status)
 

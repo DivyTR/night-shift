@@ -182,7 +182,7 @@ def main():
     lena_upn = upn("lena.marsh")
 
     case = {
-        "format_version": 2,
+        "format_version": 3,
         "id": "case01",
         "title": "Late-night sign-in from abroad",
         "company": "Halden & Rowe (placeholder name)",
@@ -219,13 +219,55 @@ def main():
              "classification": "BenignPositive", "note": "Quarter-end export by Finance, confirmed with Aisha Karim."},
         ],
         "comments": [
-            {"author": "Priya Shah (evening shift)", "time": "2026-12-10T02:28:00Z", "text": (
-                "Handing over. Quiet evening; this alert came in just after 02:00 and it's yours.\n"
-                "- Known noise: Tom Bryce's old phone keeps retrying an expired password through a VPN exit "
-                "in Amsterdam. IT ticket INC-5521 is open; ignore it unless it succeeds.\n"
-                "- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n"
-                "- Travel requests are in the TravelRequests table if you need them.")},
+            {"author": "Priya Shah (evening shift)", "time": "2026-12-10T02:28:00Z",
+             "text": "Came in just after 02:00 and I didn't get to it before handover. My handover notes are in your mail."},
         ],
+        # The analyst's inbox. Context lives here, mixed with ordinary company mail.
+        "mail": [
+            {"id": "m-01", "from": "Ravi Menon", "to": "All staff", "time": "2026-12-08T09:12:00Z",
+             "subject": "Halden & Rowe at the Lisbon Logistics Expo",
+             "body": "Hi all,\n\nA quick note that Lena Marsh is representing us at the Lisbon Logistics Expo "
+                     "this week. She flies out on Tuesday 9 December and is back on Friday. While she's away, "
+                     "Jon Hale is covering her key accounts.\n\nGood luck, Lena!\nRavi"},
+            {"id": "m-02", "from": "Security Awareness", "to": "All staff", "time": "2026-12-08T08:00:00Z",
+             "subject": "Reminder: report suspicious emails",
+             "body": "If an email asks you to log in, pay an invoice or open an attachment you didn't expect, "
+                     "use the Report button. The SOC would rather check ten safe emails than miss one bad one."},
+            {"id": "m-03", "from": "Warehouse Systems", "to": "All staff", "time": "2026-12-09T11:30:00Z",
+             "subject": "Warehouse Portal maintenance, Sat 13 Dec 02:00-04:00",
+             "body": "The Warehouse Portal will be unavailable during planned maintenance on Saturday "
+                     "13 December between 02:00 and 04:00 UTC. Night shift: please use the paper fallback."},
+            {"id": "m-04", "from": "Facilities", "to": "All staff", "time": "2026-12-09T16:00:00Z",
+             "subject": "Night canteen closed this week",
+             "body": "The night canteen is closed until Friday for repairs. Vending machines on floor 2 are stocked."},
+            {"id": "m-05", "from": "IT Service Desk", "to": "SOC team", "time": "2026-12-09T21:40:00Z",
+             "subject": "INC-5521: repeated sign-in failures for tom.bryce",
+             "body": "Tom's old phone is still trying to sync mail with an expired password through his VPN "
+                     "app (exit node in Amsterdam). We've asked him to remove the account from the phone. "
+                     "Expect failures from 198.51.100.200 until he does. Ticket stays open until then."},
+            {"id": "m-06", "from": "Priya Shah", "to": "SOC team", "time": "2026-12-10T02:28:00Z",
+             "subject": "Shift handover, 10 Dec",
+             "body": "Evening, night shift!\n\n"
+                     "- Quiet evening. One open alert (ALR-10442) came in just after 02:00; I didn't get to it.\n"
+                     "- Known noise: Tom Bryce's old phone keeps failing sign-ins from Amsterdam. IT has it "
+                     "under INC-5521; ignore it unless a sign-in succeeds.\n"
+                     "- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n\n"
+                     "Have a good one,\nPriya"},
+        ],
+        # Response-time targets for this severity. The clock starts when the alert is created.
+        "sla": {"name": "Medium severity", "acknowledge_minutes": 30, "resolve_minutes": 120},
+        # Generic triage steps for this alert type (Standard mode). They teach the method,
+        # not the answer; the player can tick them as personal notes, and they are not scored.
+        "playbook": {
+            "name": "Suspicious sign-in triage",
+            "steps": [
+                {"id": "pb1", "text": "Find the raw sign-in event behind the alert."},
+                {"id": "pb2", "text": "Compare it with the user's normal sign-in pattern."},
+                {"id": "pb3", "text": "Check whether the device is known and trusted."},
+                {"id": "pb4", "text": "Look for a legitimate reason for the activity."},
+                {"id": "pb5", "text": "Look for signs of password guessing or attacker follow-up."},
+            ],
+        },
         "tables": {
             "SigninLogs": {
                 "description": "One row per sign-in attempt to company apps.",
@@ -292,9 +334,11 @@ def main():
              "how": "Devices | where DeviceName == \"%s\"" % lena_dev[0]},
             {"id": "cp_reason", "task": "Look for a business reason for the location",
              "finding": "Lena has approved travel to Lisbon for these dates",
-             "row_ids": [lena_travel_row],
-             "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager.",
-             "how": "TravelRequests | where Employee contains \"lena\""},
+             "row_ids": [lena_travel_row, "m-01"],
+             "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager, and "
+                    "an all-staff email announced the trip.",
+             "how": "TravelRequests | where Employee contains \"lena\"",
+             "how_alt": "Or: the all-staff email from Ravi Menon about the Lisbon Logistics Expo, in Mail."},
         ],
         # Rows that look interesting but are unrelated. Pinning them costs points.
         "decoys": [
@@ -302,6 +346,8 @@ def main():
              "why": "Known noise from the handover (INC-5521), unrelated to Lena's alert."},
             {"label": "Jon Hale's non-compliant laptop", "row_ids": [jon_device_row],
              "why": "A real hygiene issue, but nothing to do with this alert."},
+            {"label": "The IT ticket about Tom's phone (INC-5521)", "row_ids": ["m-05"],
+             "why": "Explains known noise for a different user; not evidence about Lena."},
         ],
         "feedback": {
             "TruePositive": "Nothing here points to compromise: own managed laptop, approved travel, MFA "

@@ -23,10 +23,23 @@ We build in small steps and decide the next one after playing the last.
 - [x] Bundled fonts (Inter, JetBrains Mono NL)
 - [ ] Playtest
 
-## Candidates for milestone 2 (to discuss)
+## Milestone 2: make the player earn it (current)
+
+- [x] Sign-in screen: difficulty (Guided, Standard, Expert) and clock (running or relaxed)
+- [x] Standard: generic playbook instead of case-specific tasks; no live ticks
+- [x] Entity cards (copy, insert into query) instead of pre-written queries
+- [x] Handover moved to Mail without hints; context discovered in the inbox
+- [x] Mail app; emails can be pinned as evidence
+- [x] SLA: assign to acknowledge, acknowledge and resolve targets, breaches cost points
+- [x] Clean star requires real evidence (closes a guess-and-pin-one exploit)
+- [ ] Playtest
+
+## Candidates for milestone 3 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline
-- Severity and response choice (isolate host, disable account, escalate), not just classification
+- Response actions with consequences (reset password, revoke sessions, disable account, isolate host, escalate)
+- Contact people (user, manager, shift lead) with reply delays and trust costs
+- New alerts arriving during the shift
 - Report editor with structured fields
 - Case 2, "The invoice email" (True Positive, phishing) and a mail table
 - Hints that cost score

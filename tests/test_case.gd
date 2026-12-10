@@ -30,6 +30,13 @@ func test_case_file_is_consistent() -> void:
 			ids[row._id] = true
 			for c: String in t.columns:
 				check(row.has(c), "%s row %s has column %s" % [name, row._id, c])
+	for m: Dictionary in s.data.mail:
+		check(not ids.has(m.id), "mail id %s is unique" % m.id)
+		ids[m.id] = true
+		for key: String in ["from", "to", "time", "subject", "body"]:
+			check(m.has(key), "mail %s has %s" % [m.id, key])
+	check(s.data.has("playbook") and s.data.playbook.steps.size() > 0, "case has a playbook")
+	check(s.data.has("sla"), "case has an SLA policy")
 	check(s.data.truth.classification in Session.CLASSIFICATIONS, "truth is a known classification")
 	for c: String in Session.CLASSIFICATIONS:
 		check(s.data.feedback.has(c), "feedback exists for %s" % c)
@@ -137,3 +144,94 @@ func test_points_never_negative() -> void:
 		s.pin(id)
 	var d: Dictionary = s.close_case("FalsePositive")
 	check_eq(d.points, 0, "floored at zero")
+
+
+func test_handover_does_not_name_tables() -> void:
+	# Context should be discovered, not handed over: no table names in comments or mail.
+	var s = _session()
+	var texts: Array = []
+	for c: Dictionary in s.data.comments:
+		texts.append(c.text)
+	for m: Dictionary in s.data.mail:
+		texts.append(m.subject + " " + m.body)
+	for t: String in texts:
+		for name: String in s.tables:
+			check(not t.contains(name), "no table name '%s' in: %s" % [name, t.left(40)])
+
+
+func test_mail_can_be_evidence() -> void:
+	var s = _session()
+	check(s.pin("m-01"), "mail pins")
+	var done: Array = s.task_status().filter(func(t): return t.done).map(func(t): return t.id)
+	check_eq(done, ["cp_reason"], "the expo email supports the business-reason task")
+	check_eq(s.pinned_evidence()[0].table, "Mail", "pinned as Mail")
+	check_eq(s.evidence_summary(s.pinned_evidence()[0])[1], "Ravi Menon", "summary shows the sender")
+
+
+func test_sla_met() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.advance(10)
+	s.assign()
+	s.advance(60)
+	var d: Dictionary = s.close_case("BenignPositive")
+	check_eq(d.sla_breaches, 0, "no breaches")
+	check(d.sla.ack_remaining > 0 and d.sla.resolve_remaining > 0, "time to spare")
+
+
+func test_sla_acknowledge_breach_costs_points() -> void:
+	var s = _session()
+	s.start("standard", true)
+	# Alert at 02:14:37, shift starts 02:31:00, acknowledge target 30 min -> due 02:44:37.
+	s.advance((14 * 60) / Session.TIME_SCALE)
+	check(s.sla().ack_breached, "acknowledge deadline passed without assignment")
+	s.assign()
+	var d: Dictionary = s.close_case("BenignPositive")
+	check(d.sla.ack_breached and not d.sla.resolve_breached, "only acknowledge breached")
+	check_eq(d.points, Session.POINTS_VERDICT - Session.PENALTY_PER_SLA_BREACH, "one breach penalty")
+
+
+func test_resolve_breach() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.assign()
+	s.advance((2 * 3600) / Session.TIME_SCALE)
+	var d: Dictionary = s.close_case("BenignPositive")
+	check(d.sla.resolve_breached, "resolve deadline passed")
+	check(not d.sla.ack_breached, "acknowledged in time")
+
+
+func test_relaxed_mode_never_breaches() -> void:
+	var s = _session()
+	s.start("standard", false)
+	var before: float = s.clock
+	s.advance(100000)
+	check_eq(s.clock, before, "clock paused")
+	var d: Dictionary = s.close_case("BenignPositive")
+	check_eq(d.sla_breaches, 0, "no breaches when relaxed")
+	check(not d.sla.tracked, "SLA marked as not tracked")
+
+
+func test_closing_unassigned_assigns_first() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.advance(5)
+	check(not s.is_assigned(), "not assigned yet")
+	s.close_case("BenignPositive")
+	check(s.is_assigned(), "closing assigns")
+	check_eq(s.assigned_at, s.closed_at, "assigned at close time")
+
+
+func test_clock_formatting() -> void:
+	check_eq(Session.format_clock(2 * 3600 + 31 * 60 + 5), "02:31:05", "clock")
+	check_eq(Session.format_duration(754), "12:34", "minutes")
+	check_eq(Session.format_duration(-65), "-1:05", "overdue")
+	check_eq(Session.format_duration(3725), "1:02:05", "hours")
+
+
+func test_one_pin_and_a_guess_is_not_clean() -> void:
+	var s = _session()
+	s.pin("m-01")
+	var d: Dictionary = s.close_case("BenignPositive")
+	check(not d.stars.clean, "one relevant pin is not enough for the clean star")
+	check_eq(d.star_count, 1, "only the verdict star")

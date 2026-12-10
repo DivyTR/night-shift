@@ -8,6 +8,9 @@ const IncidentsPage := preload("res://scripts/ui/incidents_page.gd")
 const LogsPage := preload("res://scripts/ui/logs_page.gd")
 const CloseDialog := preload("res://scripts/ui/close_dialog.gd")
 const DebriefView := preload("res://scripts/ui/debrief_view.gd")
+const LoginScreen := preload("res://scripts/ui/login_screen.gd")
+const MailApp := preload("res://scripts/ui/mail_app.gd")
+const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const CASE_PATH := "res://data/cases/case01.json"
 const APP_NAME := "Nightjar SIEM"
 
@@ -16,11 +19,17 @@ var incidents: IncidentsPage
 var logs: LogsPage
 var close_dialog: CloseDialog
 var debrief: DebriefView
+var login: LoginScreen
+var mail: MailApp
+var entity_card: EntityCard
+var started := false
 
 var _nav := {}
 var _clock: Label
-var _clock_start := 0
-var _elapsed := 0.0
+var _siem: Control
+var _title_label: Label
+var _taskbar_apps := {}
+var _sla_tick := 0.0
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
@@ -32,16 +41,20 @@ func _ready() -> void:
 	if err != "":
 		_show_fatal(err)
 		return
-	_clock_start = _seconds_of_day(session.data.get("shift_clock", "T02:31:00"))
 	_build()
 	show_page("incidents")
+	show_app("siem")
 
 
 func _process(delta: float) -> void:
-	_elapsed += delta
-	if _clock:
-		var t := (_clock_start + int(_elapsed)) % 86400
-		_clock.text = "%02d:%02d:%02d" % [t / 3600, (t / 60) % 60, t % 60]
+	if not started:
+		return
+	session.advance(delta)
+	_clock.text = CaseSession.format_clock(session.clock)
+	_sla_tick += delta
+	if _sla_tick >= 0.25:
+		_sla_tick = 0.0
+		incidents.update_sla()
 
 
 # --- Public API (used by tests) ---------------------------------------------------
@@ -57,6 +70,29 @@ func show_page(name: String) -> void:
 
 func current_page() -> String:
 	return "logs" if logs.visible else "incidents"
+
+
+func start_shift(mode: String, timed: bool) -> void:
+	session.start(mode, timed)
+	incidents.apply_mode()
+	started = true
+	_clock.text = CaseSession.format_clock(session.clock)
+	if not timed:
+		_clock.tooltip_text = "Shift time (UTC), paused: relaxed mode"
+		_clock.add_theme_color_override("font_color", Style.MUTED)
+
+
+func show_app(name: String) -> void:
+	_siem.visible = name == "siem"
+	mail.visible = name == "mail"
+	_title_label.text = ("%s  —  Halden & Rowe Security Operations" % APP_NAME) if name == "siem" else "Mail  —  j.doe@haldenrowe.example"
+	for key: String in _taskbar_apps:
+		var b: Button = _taskbar_apps[key]
+		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Style.ACCENT_DIM if key == name else Color.TRANSPARENT, 4, 4))
+
+
+func current_app() -> String:
+	return "mail" if mail.visible else "siem"
 
 
 func run_query(text: String) -> Dictionary:
@@ -105,6 +141,16 @@ func _build() -> void:
 	desk.add_child(_build_window())
 	col.add_child(_build_taskbar())
 
+	entity_card = EntityCard.new()
+	entity_card.setup()
+	entity_card.insert_requested.connect(func(text: String) -> void:
+		show_app("siem")
+		show_page("logs")
+		logs.insert_at_caret(text))
+	entity_card.lookup_requested.connect(func(q: String) -> void: _on_investigate(q))
+	entity_card.copied.connect(func(v: String) -> void: toast("Copied: %s" % v))
+	add_child(entity_card)
+
 	close_dialog = CloseDialog.new()
 	close_dialog.setup(session)
 	close_dialog.confirmed.connect(_on_close_confirmed)
@@ -114,6 +160,11 @@ func _build() -> void:
 	debrief.replay_requested.connect(func() -> void: get_tree().reload_current_scene())
 	add_child(debrief)
 	_build_toast()
+
+	login = LoginScreen.new()
+	login.setup(session)
+	login.started.connect(start_shift)
+	add_child(login)
 
 
 func _build_window() -> Control:
@@ -136,15 +187,25 @@ func _build_window() -> Control:
 	title.add_theme_stylebox_override("panel", tsb)
 	var th := Style.hbox(10)
 	th.add_child(_window_dots())
-	th.add_child(Style.label("%s  —  Halden & Rowe Security Operations" % APP_NAME, 13, Style.MUTED))
+	_title_label = Style.label("", 13, Style.MUTED)
+	th.add_child(_title_label)
 	th.add_child(Style.spacer())
 	th.add_child(Style.label("%s  ·  Tier 1 analyst" % session.data.get("analyst", "analyst"), 12, Style.FAINT))
 	title.add_child(th)
 	v.add_child(title)
 
+	var apps := Control.new()
+	apps.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(apps)
 	var app := Style.hbox(0)
-	app.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(app)
+	app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	apps.add_child(app)
+	_siem = app
+	mail = MailApp.new()
+	mail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mail.setup(session)
+	mail.toast_requested.connect(toast)
+	apps.add_child(mail)
 	app.add_child(_build_nav())
 
 	var content := MarginContainer.new()
@@ -160,6 +221,7 @@ func _build_window() -> Control:
 	incidents.setup(session)
 	incidents.investigate_requested.connect(_on_investigate)
 	incidents.close_requested.connect(func() -> void: close_dialog.open())
+	incidents.entity_selected.connect(func(e: Dictionary) -> void: entity_card.open(e, session.mode == "guided"))
 	stack.add_child(incidents)
 
 	logs = LogsPage.new()
@@ -239,17 +301,23 @@ func _build_taskbar() -> Control:
 	bar.add_child(h)
 	h.add_child(Style.label("H&R", 13, Style.ACCENT, true))
 	h.add_child(VSeparator.new())
-	var app := Style.button(APP_NAME)
-	app.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2, Style.ACCENT_DIM, 4, 4))
-	app.add_theme_font_size_override("font_size", 12)
-	h.add_child(app)
-	for name: String in ["Mail", "Chat"]:
-		var b := Style.button(name)
-		b.disabled = true
-		b.tooltip_text = "Offline"
+	for entry: Array in [["siem", APP_NAME], ["mail", "Mail"]]:
+		var b := Style.button(entry[1])
 		b.add_theme_font_size_override("font_size", 12)
-		b.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 4, 4))
+		b.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Style.BORDER, 4, 4))
+		var key: String = entry[0]
+		b.pressed.connect(func() -> void: show_app(key))
+		_taskbar_apps[key] = b
 		h.add_child(b)
+	mail.unread_changed.connect(func(n: int) -> void:
+		_taskbar_apps["mail"].text = "Mail (%d)" % n if n > 0 else "Mail")
+	_taskbar_apps["mail"].text = "Mail (%d)" % mail.unread_count()
+	var chat := Style.button("Chat")
+	chat.disabled = true
+	chat.tooltip_text = "Offline"
+	chat.add_theme_font_size_override("font_size", 12)
+	chat.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 4, 4))
+	h.add_child(chat)
 	h.add_child(Style.spacer())
 	h.add_child(Style.label("●", 10, Style.ACCENT))
 	h.add_child(Style.label("VPN connected", 12, Style.MUTED))
@@ -300,8 +368,7 @@ func toast(text: String) -> void:
 
 
 func _on_investigate(query: String) -> void:
-	if not incidents.opened:
-		incidents.open_incident()
+	show_app("siem")
 	show_page("logs")
 	if query != "":
 		logs.set_query(query, true)
@@ -320,13 +387,3 @@ func _show_fatal(msg: String) -> void:
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(l)
 	push_error(msg)
-
-
-static func _seconds_of_day(iso: String) -> int:
-	var t := iso.find("T")
-	if t == -1:
-		return 0
-	var hms := iso.substr(t + 1, 8).split(":")
-	if hms.size() < 3:
-		return 0
-	return hms[0].to_int() * 3600 + hms[1].to_int() * 60 + hms[2].to_int()

@@ -89,11 +89,14 @@ func show_report(d: Dictionary) -> void:
 	var clean_text := "No known noise in your evidence."
 	if d.pins == 0:
 		clean_text = "You pinned no evidence."
+	elif d.noise_count == 0 and d.tasks_done * 2 < d.tasks.size():
+		clean_text = "No noise, but too little evidence: needs at least half the tasks backed."
 	elif d.noise_count > 0:
 		clean_text = "%d pinned row%s %s unrelated noise (−%d points each)." % [
 			d.noise_count, "" if d.noise_count == 1 else "s", "was" if d.noise_count == 1 else "were",
 			CaseSession.PENALTY_PER_NOISE_PIN]
 	_add_criterion(d.stars.clean, "Clean", clean_text)
+	_add_sla_row(d)
 
 	var muted := Style.hex(Style.MUTED)
 	var good := Style.hex(Style.ACCENT)
@@ -112,17 +115,48 @@ func show_report(d: Dictionary) -> void:
 			t += "[color=#%s]✗[/color]  [b]%s[/b]  [color=#%s](missed: %s)[/color]\n" % [
 				bad, Style.esc(task.finding), muted, Style.esc(task.task)]
 			t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.why)]
-			t += "[color=#%s]How to find it:[/color] [font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]\n\n" % [
+			t += "[color=#%s]How to find it:[/color] [font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]\n" % [
 				muted, Style.esc(task.how)]
+			if task.has("how_alt"):
+				t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.how_alt)]
+			t += "\n"
 	if not d.noise.is_empty():
 		t += "[b]Noise you pinned[/b]\n"
 		for n: Dictionary in d.noise:
 			t += "[color=#%s]●[/color]  %s\n[color=#%s]%s[/color]\n\n" % [Style.hex(Style.AMBER), Style.esc(n.label), muted, Style.esc(n.why)]
 	if d.comment != "":
 		t += "[b]Your closing comment[/b]\n[color=#%s]%s[/color]\n\n" % [muted, Style.esc(d.comment)]
-	t += "[color=#%s]%d %s run.[/color]" % [muted, d.queries_run, "query" if d.queries_run == 1 else "queries"]
+	t += "[color=#%s]%s mode · %d %s run.[/color]" % [muted, CaseSession.MODE_LABELS.get(d.mode, d.mode),
+		d.queries_run, "query" if d.queries_run == 1 else "queries"]
 	_body.text = t
 	visible = true
+
+
+## SLA is reported next to the stars but is not one: it costs points, not a star.
+func _add_sla_row(d: Dictionary) -> void:
+	var s: Dictionary = d.sla
+	var row := Style.hbox(8)
+	var ok: bool = d.sla_breaches == 0
+	var mark := Style.label("●", 12, Style.MUTED if not s.tracked else (Style.ACCENT if ok else Style.RED))
+	mark.custom_minimum_size = Vector2(22, 0)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(mark)
+	row.add_child(Style.label("SLA", 14, Style.TEXT, true))
+	var text := "Not tracked (relaxed clock)."
+	if s.tracked:
+		text = "Acknowledged %s (due %s), resolved %s (due %s)." % [
+			CaseSession.format_clock(s.ack_due - s.ack_remaining),
+			CaseSession.format_clock(s.ack_due),
+			CaseSession.format_clock(s.resolve_due - s.resolve_remaining),
+			CaseSession.format_clock(s.resolve_due)]
+		if d.sla_breaches > 0:
+			text += "  %d breach%s: −%d points." % [d.sla_breaches, "" if d.sla_breaches == 1 else "es",
+				d.sla_breaches * CaseSession.PENALTY_PER_SLA_BREACH]
+	var l := Style.label(text, 13, Style.MUTED if ok else Style.RED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	_criteria.add_child(row)
 
 
 func _add_criterion(ok: bool, title: String, detail: String) -> void:

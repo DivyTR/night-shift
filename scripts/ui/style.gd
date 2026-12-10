@@ -92,6 +92,11 @@ static func make_theme() -> Theme:
 	th.set_stylebox("focus", "Tree", StyleBoxEmpty.new())
 	th.set_stylebox("selected", "Tree", box(ACCENT_DIM, Color.TRANSPARENT, 2, 2))
 	th.set_stylebox("selected_focus", "Tree", box(ACCENT_DIM, ACCENT, 2, 2))
+	# Row under the mouse: a faint lift, so text stays readable.
+	th.set_stylebox("hovered", "Tree", box(Color(1, 1, 1, 0.04), Color.TRANSPARENT, 2, 2))
+	th.set_stylebox("hovered_dimmed", "Tree", box(Color(1, 1, 1, 0.03), Color.TRANSPARENT, 2, 2))
+	th.set_stylebox("hovered_selected", "Tree", box(ACCENT_DIM, Color.TRANSPARENT, 2, 2))
+	th.set_stylebox("hovered_selected_focus", "Tree", box(ACCENT_DIM, ACCENT, 2, 2))
 	th.set_stylebox("title_button_normal", "Tree", box(BG_SURFACE_2, Color.TRANSPARENT, 0, 6))
 	th.set_stylebox("title_button_hover", "Tree", box(BG_SURFACE_2, Color.TRANSPARENT, 0, 6))
 	th.set_stylebox("title_button_pressed", "Tree", box(BG_SURFACE_2, Color.TRANSPARENT, 0, 6))
@@ -114,6 +119,8 @@ static func make_theme() -> Theme:
 
 	th.set_icon("radio_unchecked", "CheckBox", _radio_icon(false))
 	th.set_icon("radio_checked", "CheckBox", _radio_icon(true))
+	th.set_icon("unchecked", "CheckBox", _check_icon(false))
+	th.set_icon("checked", "CheckBox", _check_icon(true))
 	th.set_constant("h_separation", "CheckBox", 8)
 
 	th.set_color("font_color", "TooltipLabel", TEXT)
@@ -139,6 +146,40 @@ static func _radio_icon(checked: bool) -> ImageTexture:
 				if dot_a > 0.0:
 					col = Color(ACCENT, maxf(dot_a, col.a))
 			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+## Draws a checkbox icon: a rounded square outline, filled with a tick when checked.
+static func _check_icon(checked: bool) -> ImageTexture:
+	var size := 18
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var lo := 2.0
+	var hi := 16.0
+	for y in size:
+		for x in size:
+			var p := Vector2(x + 0.5, y + 0.5)
+			# Distance outside a rounded rectangle (radius 3) -> anti-aliased outline.
+			var q := Vector2(maxf(absf(p.x - 9.0) - (7.0 - 3.0), 0.0), maxf(absf(p.y - 9.0) - (7.0 - 3.0), 0.0))
+			var d := q.length() - 3.0
+			var col := Color(0, 0, 0, 0)
+			if checked:
+				var fill_a := clampf(0.5 - d, 0.0, 1.0)
+				col = Color(ACCENT, fill_a)
+			else:
+				var ring_a := clampf(1.0 - absf(d + 0.5) / 1.0, 0.0, 1.0)
+				col = Color(MUTED, ring_a)
+			img.set_pixel(x, y, col)
+	if checked:
+		# Tick: two strokes from (5,9) to (8,12) to (13,6).
+		for i in 40:
+			var t := i / 39.0
+			for pt: Vector2 in [Vector2(5, 9).lerp(Vector2(8, 12), t), Vector2(8, 12).lerp(Vector2(13, 6), t)]:
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var px: int = int(pt.x) + dx
+						var py: int = int(pt.y) + dy
+						if px >= 0 and py >= 0 and px < size and py < size and absi(dx) + absi(dy) <= 1:
+							img.set_pixel(px, py, Color("0d1117"))
 	return ImageTexture.create_from_image(img)
 
 
