@@ -308,11 +308,20 @@ func _fill_results(result: Dictionary) -> void:
 	_results.clear()
 	var cols: Array = result.columns
 	_results.columns = maxi(cols.size(), 1)
+	# Size each column to its longest value (capped) so timestamps and IDs stay readable;
+	# the table scrolls horizontally when the columns are wider than the panel.
+	var font := _results.get_theme_font("font")
+	var font_size := _results.get_theme_font_size("font_size")
+	var title_font := _results.get_theme_font("title_button_font")
 	for i in cols.size():
+		var widest := title_font.get_string_size(str(cols[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		for values: Array in result.rows:
+			var w := font.get_string_size(str(values[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			widest = maxf(widest, w)
 		_results.set_column_title(i, cols[i])
 		_results.set_column_title_alignment(i, HORIZONTAL_ALIGNMENT_LEFT)
-		_results.set_column_expand(i, true)
-		_results.set_column_clip_content(i, false)
+		_results.set_column_expand(i, false)
+		_results.set_column_custom_minimum_width(i, int(clampf(widest + 28, 60, 460)))
 	var root := _results.create_item()
 	for values: Array in result.rows:
 		var item := _results.create_item(root)
@@ -355,7 +364,7 @@ func _render_debrief(d: Dictionary) -> void:
 		t += "[color=#%s]%s[/color]  %s\n" % [muted, _esc(step.time), _esc(step.text)]
 	t += "\n[b]Key evidence[/b]\n"
 	for ev: Dictionary in d.evidence:
-		var mark := "[color=#%s]✔ found[/color]" % good if ev.found else "[color=#%s]✘ missed[/color]" % bad
+		var mark := "[color=#%s]FOUND[/color]" % good if ev.found else "[color=#%s]MISSED[/color]" % bad
 		t += "%s  %s\n[color=#%s]%s[/color]\n\n" % [mark, _esc(ev.label), muted, _esc(ev.why)]
 	_debrief_text.text = t
 
