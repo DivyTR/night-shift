@@ -11,6 +11,7 @@ const DebriefView := preload("res://scripts/ui/debrief_view.gd")
 const LoginScreen := preload("res://scripts/ui/login_screen.gd")
 const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
+const OfficeRoom := preload("res://scripts/room/office_room.gd")
 const CASE_PATH := "res://data/cases/case01.json"
 const APP_NAME := "Nightjar SIEM"
 
@@ -22,6 +23,7 @@ var debrief: DebriefView
 var login: LoginScreen
 var mail: MailApp
 var entity_card: EntityCard
+var room: OfficeRoom
 var started := false
 
 var _nav := {}
@@ -89,6 +91,23 @@ func show_app(name: String) -> void:
 	for key: String in _taskbar_apps:
 		var b: Button = _taskbar_apps[key]
 		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Style.ACCENT_DIM if key == name else Color.TRANSPARENT, 4, 4))
+
+
+func is_in_room() -> bool:
+	return room.visible
+
+
+func close_laptop() -> void:
+	room._opening = false
+	room.modulate.a = 1.0
+	room.visible = true
+	room.grab_focus()
+
+
+func _on_laptop_opened() -> void:
+	var tw := create_tween()
+	tw.tween_property(room, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func() -> void: room.visible = false)
 
 
 func current_app() -> String:
@@ -165,6 +184,12 @@ func _build() -> void:
 	login.setup(session)
 	login.started.connect(start_shift)
 	add_child(login)
+
+	# The office comes first: walk to the desk and open the laptop to reach the desktop.
+	room = OfficeRoom.new()
+	room.laptop_opened.connect(_on_laptop_opened)
+	add_child(room)
+	room.grab_focus.call_deferred()
 
 
 func _build_window() -> Control:
@@ -299,7 +324,11 @@ func _build_taskbar() -> Control:
 	bar.add_theme_stylebox_override("panel", sb)
 	var h := Style.hbox(10)
 	bar.add_child(h)
-	h.add_child(Style.label("H&R", 13, Style.ACCENT, true))
+	var leave := Style.button("Close laptop")
+	leave.add_theme_font_size_override("font_size", 12)
+	leave.tooltip_text = "Back to the office"
+	leave.pressed.connect(close_laptop)
+	h.add_child(leave)
 	h.add_child(VSeparator.new())
 	for entry: Array in [["siem", APP_NAME], ["mail", "Mail"]]:
 		var b := Style.button(entry[1])

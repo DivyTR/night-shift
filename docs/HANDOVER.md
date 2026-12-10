@@ -1,6 +1,6 @@
 # Handover: project state and memory
 
-Last updated: 10 Dec 2026, end of milestone 2 (start of the 2D room work).
+Last updated: 10 Dec 2026, after the 2D office room.
 
 ## What this is
 
@@ -43,6 +43,9 @@ incident as True Positive, Benign Positive or False Positive. A debrief scores i
 scenes/main.tscn                Root Control; scripts/main.gd builds everything in code
 scripts/main.gd                 Desktop: wallpaper, window chrome, taskbar (SIEM/Mail/Chat),
                                 ticking clock, toast, wires pages; public test API
+scripts/room/office_room.gd     2D side-view office drawn in code (_draw); walk A/D/arrows,
+                                E/Enter/Space or click desk to open laptop -> laptop_opened;
+                                main fades it out; taskbar 'Close laptop' returns to it
 scripts/ui/style.gd             Colours, fonts, Theme, widget helpers, drawn radio/check icons
 scripts/ui/login_screen.gd      Sign-in: difficulty + clock mode -> started(mode, timed)
 scripts/ui/incidents_page.gd    Queue (with SLA column) and incident view: description,
@@ -124,6 +127,9 @@ from 02:31; relaxed mode pauses it. Medium SLA: acknowledge (assign) 30 min, res
 - Inter lacks ▾ ▸; JetBrains Mono lacks ★ ☆. Check glyphs before using symbols.
 - Pages: upload and deploy must be separate jobs; same-job deploy raced, and re-running
   then found duplicate artifacts. A failed same-run re-run cannot succeed; push anew.
+- Room interaction range must cover the whole desk (±140), or a player standing at
+  the desk edge gets no prompt.
+- Headless frames run uncapped: wait on `tree.create_timer()` for tweens in tests.
 - Export only after tests pass; the web build is ~38 MB wasm (too big for artifacts).
 
 ## Playtest feedback so far (from the owner)
@@ -138,8 +144,9 @@ from 02:31; relaxed mode pauses it. Medium SLA: acknowledge (assign) 30 min, res
 
 ## Next steps
 
-- In progress: 2D room (original art drawn in code; walk with A/D or arrows, E to
-  interact at the desk, laptop opens into the existing desktop UI).
+- Done: 2D office room (original art drawn in code). Ideas to extend it: colleagues,
+  the shift lead's office, a coffee machine as a break, the room reacting to incidents
+  (wallboard, phone ringing), footstep and ambient sound.
 - Milestone 3 candidates: response actions with consequences; contacting people with
   delays/trust cost; alerts arriving during the shift; case 2 (phishing, True Positive).
 - Later: sound, career progression (greyed-out nav items unlock), more inbox noise, the

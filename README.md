@@ -26,15 +26,17 @@ Then:
 You are the night-shift analyst at a desktop with the **Nightjar SIEM** open (a
 fictional product).
 
-1. **Sign in:** choose a difficulty and whether the shift clock runs.
-2. **Incidents:** open ALR-10442 from the queue and **assign it to yourself**. That
+1. **The office:** walk to your desk (A/D or ←/→) and press **E** to open the laptop.
+   *Close laptop* on the taskbar takes you back.
+2. **Sign in:** choose a difficulty and whether the shift clock runs.
+3. **Incidents:** open ALR-10442 from the queue and **assign it to yourself**. That
    acknowledges it for the SLA.
-3. **Investigate:** query data in **Logs** (suggestions appear as you type; Ctrl+Enter
+4. **Investigate:** query data in **Logs** (suggestions appear as you type; Ctrl+Enter
    runs) and read the inbox in **Mail** (taskbar). Entities on the incident open a card
    with the value to copy or insert into your query.
-4. **Pin evidence:** select a result row and press **P**, or use *Pin as evidence* on an
+5. **Pin evidence:** select a result row and press **P**, or use *Pin as evidence* on an
    email.
-5. **Close the incident** with a classification and a closing comment.
+6. **Close the incident** with a classification and a closing comment.
 
 ### Difficulty
 
@@ -97,6 +99,7 @@ add `| where Column == value` to the query, or press P to pin the row as evidenc
 
 ```
 scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
+scripts/room/office_room.gd  2D office: walk to the desk, open the laptop
 scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, style
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  Case loading, pinned evidence, tasks and scoring

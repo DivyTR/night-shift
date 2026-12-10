@@ -12,6 +12,21 @@ func _load_main(mode := "", timed := true) -> void:
 		main.login.start_with(mode, timed)
 
 
+func test_starts_in_the_office() -> void:
+	await _load_main()
+	check(main.is_in_room(), "the game starts in the office")
+	check(not main.room.near_desk(), "the player starts away from the desk")
+	check(not main.room.interact(), "can't open the laptop from across the room")
+	main.room.player_x = main.room.DESK_X - 40.0
+	check(main.room.near_desk(), "now at the desk")
+	check(main.room.interact(), "laptop opens at the desk")
+	await tree.create_timer(0.8).timeout
+	check(not main.is_in_room(), "room fades out after opening the laptop")
+	check(main.login.visible, "sign-in screen behind it")
+	main.close_laptop()
+	check(main.is_in_room(), "closing the laptop returns to the office")
+
+
 func test_starts_at_sign_in_with_clock_stopped() -> void:
 	await _load_main()
 	check(main.login.visible, "sign-in screen shown first")
