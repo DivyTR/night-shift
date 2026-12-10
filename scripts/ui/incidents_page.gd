@@ -227,7 +227,7 @@ func _status_text(i := -1) -> String:
 
 
 func _owner_text(i := -1) -> String:
-	return session.data.get("analyst", "you") if session.is_assigned(i) else "Unassigned"
+	return session.analyst if session.is_assigned(i) else "Unassigned"
 
 
 func _on_queue_selected() -> void:

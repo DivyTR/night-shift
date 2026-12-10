@@ -252,3 +252,12 @@ func test_clock_formatting() -> void:
 	check_eq(Session.format_duration(754), "12:34", "minutes")
 	check_eq(Session.format_duration(-65), "-1:05", "overdue")
 	check_eq(Session.format_duration(3725), "1:02:05", "hours")
+
+
+func test_username_rules() -> void:
+	check_eq(Session.clean_username("Jane Doe"), "jane.doe", "space becomes a dot")
+	check_eq(Session.clean_username("x"), "", "too short")
+	check_eq(Session.clean_username("<script>"), "script", "symbols dropped")
+	check_eq(Session.clean_username("a".repeat(40)).length(), 20, "capped at 20")
+	check_eq(Session.initials_of("jane.doe"), "JD", "initials from two parts")
+	check_eq(Session.initials_of("sam"), "SA", "initials from one part")

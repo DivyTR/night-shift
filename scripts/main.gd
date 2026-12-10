@@ -30,6 +30,8 @@ var _nav := {}
 var _clock: Label
 var _siem: Control
 var _title_label: Label
+var _who_label: Label
+var _taskbar_user: Label
 var _taskbar_apps := {}
 var _sla_tick := 0.0
 var _toast: PanelContainer
@@ -74,8 +76,12 @@ func current_page() -> String:
 	return "logs" if logs.visible else "incidents"
 
 
-func start_shift(mode: String, timed: bool) -> void:
-	session.start(mode, timed)
+func start_shift(mode: String, timed: bool, username := "") -> void:
+	session.start(mode, timed, username)
+	_who_label.text = "%s  ·  Tier 1 analyst" % session.analyst
+	_taskbar_user.text = session.analyst
+	mail.update_account()
+	show_app(current_app())
 	incidents.apply_mode()
 	started = true
 	_clock.text = CaseSession.format_clock(session.clock)
@@ -87,7 +93,7 @@ func start_shift(mode: String, timed: bool) -> void:
 func show_app(name: String) -> void:
 	_siem.visible = name == "siem"
 	mail.visible = name == "mail"
-	_title_label.text = ("%s  —  Halden & Rowe Security Operations" % APP_NAME) if name == "siem" else "Mail  —  j.doe@haldenrowe.example"
+	_title_label.text = ("%s  —  Halden & Rowe Security Operations" % APP_NAME) if name == "siem" else "Mail  —  " + session.analyst_email()
 	for key: String in _taskbar_apps:
 		var b: Button = _taskbar_apps[key]
 		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Style.ACCENT_DIM if key == name else Color.TRANSPARENT, 4, 4))
@@ -107,7 +113,10 @@ func close_laptop() -> void:
 func _on_laptop_opened() -> void:
 	var tw := create_tween()
 	tw.tween_property(room, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(func() -> void: room.visible = false)
+	tw.tween_callback(func() -> void:
+		room.visible = false
+		if not started:
+			login.focus_name())
 
 
 func current_app() -> String:
@@ -218,7 +227,8 @@ func _build_window() -> Control:
 	_title_label = Style.label("", 13, Style.MUTED)
 	th.add_child(_title_label)
 	th.add_child(Style.spacer())
-	th.add_child(Style.label("%s  ·  Tier 1 analyst" % session.data.get("analyst", "analyst"), 12, Style.FAINT))
+	_who_label = Style.label("Not signed in", 12, Style.FAINT)
+	th.add_child(_who_label)
 	title.add_child(th)
 	v.add_child(title)
 
@@ -354,7 +364,8 @@ func _build_taskbar() -> Control:
 	h.add_child(Style.label("●", 10, Style.ACCENT))
 	h.add_child(Style.label("VPN connected", 12, Style.MUTED))
 	h.add_child(VSeparator.new())
-	h.add_child(Style.label(session.data.get("analyst", "analyst"), 12, Style.MUTED))
+	_taskbar_user = Style.label("—", 12, Style.MUTED)
+	h.add_child(_taskbar_user)
 	h.add_child(VSeparator.new())
 	h.add_child(Style.label("Thu 10 Dec", 12, Style.MUTED))
 	_clock = Style.label("--:--:--", 13, Style.AMBER, true)

@@ -4,7 +4,7 @@ extends Control
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
-signal started(mode: String, timed: bool)
+signal started(mode: String, timed: bool, username: String)
 
 const MODE_TEXT := {
 	"guided": "Case-specific tasks that tick off as you find evidence. Good for a first shift.",
@@ -17,6 +17,9 @@ var _clock_group := ButtonGroup.new()
 var _modes := {}
 var _timed: CheckBox
 var _relaxed: CheckBox
+var _name: LineEdit
+var _initials: Label
+var _error: Label
 
 
 func setup(session: CaseSession) -> void:
@@ -33,7 +36,7 @@ func setup(session: CaseSession) -> void:
 	var card := Style.surface(26)
 	card.custom_minimum_size = Vector2(520, 0)
 	center.add_child(card)
-	var v := Style.vbox(10)
+	var v := Style.vbox(8)
 	card.add_child(v)
 
 	var brand := Style.label("HALDEN & ROWE", 13, Style.ACCENT, true)
@@ -47,17 +50,31 @@ func setup(session: CaseSession) -> void:
 	var avatar := PanelContainer.new()
 	avatar.custom_minimum_size = Vector2(64, 64)
 	avatar.add_theme_stylebox_override("panel", Style.box(Style.ACCENT_DIM, Style.ACCENT, 32, 0))
-	var initials := Style.label("JD", 22, Color.WHITE, true)
-	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	avatar.add_child(initials)
+	_initials = Style.label("?", 22, Color.WHITE, true)
+	_initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	avatar.add_child(_initials)
 	avatar_row.add_child(avatar)
 	v.add_child(avatar_row)
 
-	var who := Style.label("%s  ·  Tier 1 analyst" % session.data.get("analyst", "analyst"), 16, Style.TEXT, true)
-	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(who)
-	var shift := Style.label("Night shift  ·  Thu 10 Dec  ·  02:30–08:30 UTC", 12, Style.MUTED)
+	var name_row := CenterContainer.new()
+	var name_box := Style.vbox(4)
+	name_box.custom_minimum_size = Vector2(300, 0)
+	name_box.add_child(Style.heading("Username"))
+	_name = LineEdit.new()
+	_name.placeholder_text = "e.g. jane.doe"
+	_name.max_length = 20
+	_name.add_theme_font_size_override("font_size", 16)
+	_name.add_theme_stylebox_override("normal", Style.box(Style.BG_INPUT, Style.BORDER, 5, 8))
+	_name.add_theme_stylebox_override("focus", Style.box(Style.BG_INPUT, Color(Style.ACCENT, 0.7), 5, 8))
+	_name.text_changed.connect(_on_name_changed)
+	_name.text_submitted.connect(func(_t: String) -> void: _on_start())
+	name_box.add_child(_name)
+	_error = Style.label("", 12, Style.RED)
+	name_box.add_child(_error)
+	name_row.add_child(name_box)
+	v.add_child(name_row)
+	var shift := Style.label("Tier 1 analyst  ·  Night shift  ·  Thu 10 Dec  ·  02:30–08:30 UTC", 12, Style.MUTED)
 	shift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(shift)
 	v.add_child(HSeparator.new())
@@ -95,17 +112,34 @@ func setup(session: CaseSession) -> void:
 	v.add_child(start)
 
 
+## Focuses the username box (when the laptop opens).
+func focus_name() -> void:
+	_name.grab_focus()
+
+
+func _on_name_changed(text: String) -> void:
+	var clean := CaseSession.clean_username(text)
+	_initials.text = CaseSession.initials_of(clean) if clean != "" else "?"
+	_error.text = ""
+
+
 func _on_start() -> void:
+	var username := CaseSession.clean_username(_name.text)
+	if username == "":
+		_error.text = "Enter a username (at least 2 letters or digits)."
+		_name.grab_focus()
+		return
 	var mode := "standard"
 	for m: String in _modes:
 		if _modes[m].button_pressed:
 			mode = m
 	visible = false
-	started.emit(mode, _timed.button_pressed)
+	started.emit(mode, _timed.button_pressed, username)
 
 
 ## For tests: start without clicking.
-func start_with(mode: String, timed: bool) -> void:
+func start_with(mode: String, timed: bool, username := "test.analyst") -> void:
+	_name.text = username
 	_modes[mode].button_pressed = true
 	_timed.button_pressed = timed
 	_relaxed.button_pressed = not timed

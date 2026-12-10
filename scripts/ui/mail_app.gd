@@ -18,6 +18,7 @@ var _reader: Control
 var _empty: Label
 var _read := {}
 var _current := ""
+var _account: Label
 
 
 func setup(s: CaseSession) -> void:
@@ -28,6 +29,11 @@ func setup(s: CaseSession) -> void:
 	add_child(_build_reader())
 	session.pins_changed.connect(_refresh_pin)
 	_fill_list()
+
+
+## Shows the signed-in analyst's address.
+func update_account() -> void:
+	_account.text = session.analyst_email()
 
 
 func unread_count() -> int:
@@ -62,7 +68,8 @@ func _build_folders() -> Control:
 	var v := Style.vbox(6)
 	panel.add_child(v)
 	v.add_child(Style.label("Mail", 18, Style.TEXT, true))
-	v.add_child(Style.label("j.doe@haldenrowe.example", 11, Style.FAINT))
+	_account = Style.label("", 11, Style.FAINT)
+	v.add_child(_account)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
 	v.add_child(gap)

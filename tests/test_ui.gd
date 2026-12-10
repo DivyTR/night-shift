@@ -201,3 +201,17 @@ func test_closed_incident_takes_no_more_evidence() -> void:
 	check(r.ok, "query runs")
 	check(not main.logs.pin_result_row(0), "can't pin to a closed incident")
 	check(main.status_text().contains("closed"), "explains why")
+
+
+func test_username_sign_in() -> void:
+	await _load_main()
+	main.login._name.text = "  "
+	main.login._on_start()
+	check(main.login.visible and not main.started, "an empty username does not start the shift")
+	check(main.login._error.text != "", "and says why")
+	main.login.start_with("standard", true, "Jane Doe!")
+	check_eq(main.session.analyst, "jane.doe", "name cleaned: lower case, space to dot, symbols dropped")
+	check_eq(main._taskbar_user.text, "jane.doe", "taskbar shows the name")
+	main.session.assign()
+	check_eq(main.incidents._owner_text(), "jane.doe", "assigned incidents are owned by the player")
+	check(main.mail._account.text.begins_with("jane.doe@"), "mail account uses the name")

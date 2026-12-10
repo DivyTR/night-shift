@@ -51,6 +51,7 @@ var mode := "standard"
 var timed := true  ## false = relaxed: the clock is paused and SLAs are not tracked.
 var clock := 0.0  ## Game time, in seconds since midnight UTC on the shift day.
 var active := 0  ## Index of the incident being worked on; new pins go to it.
+var analyst := "analyst"  ## The player's username, chosen at sign-in.
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
 var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
@@ -106,11 +107,36 @@ func load_from_dict(shift: Dictionary) -> String:
 	return ""
 
 
-## Sets difficulty and clock mode at the start of the shift.
-func start(p_mode: String, p_timed: bool) -> void:
+## Sets difficulty, clock mode and the player's username at the start of the shift.
+func start(p_mode: String, p_timed: bool, p_name := "") -> void:
 	assert(p_mode in MODES, "Unknown mode: %s" % p_mode)
 	mode = p_mode
 	timed = p_timed
+	var clean := clean_username(p_name)
+	analyst = clean if clean != "" else str(data.get("analyst", "analyst"))
+
+
+## Username rules: letters, digits, dot, dash, underscore; 2-20 characters; lower case.
+## Returns "" if nothing usable is left.
+static func clean_username(raw: String) -> String:
+	var out := ""
+	for c in raw.strip_edges().to_lower().replace(" ", "."):
+		if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c in [".", "-", "_"]:
+			out += c
+	out = out.left(20)
+	return out if out.length() >= 2 else ""
+
+
+## Initials for an avatar: "jane.doe" -> "JD", "sam" -> "SA".
+static func initials_of(name: String) -> String:
+	var parts := name.replace("-", ".").replace("_", ".").split(".", false)
+	if parts.size() >= 2:
+		return (parts[0].left(1) + parts[1].left(1)).to_upper()
+	return name.left(2).to_upper()
+
+
+func analyst_email() -> String:
+	return "%s@haldenrowe.example" % analyst
 
 
 ## Advances the shift clock by a real-time delta (no-op when relaxed).
