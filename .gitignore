@@ -1,0 +1,12 @@
+# Godot
+.godot/
+/build/
+*.tmp
+# Python
+__pycache__/
+*.pyc
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
