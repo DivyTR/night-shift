@@ -32,22 +32,13 @@ jobs:
       - name: Run tests
         run: tests/run.sh
 
-  # Builds the web version and publishes it to GitHub Pages.
-  # Runs only for pushes to main on a public repository (free GitHub Pages needs a public repo).
-  deploy-web:
+  # Builds the web version (only for pushes to main on a public repository, since free
+  # GitHub Pages needs a public repo). Upload and deploy are separate jobs, as in GitHub's
+  # own Pages template: deploying in the same job as the upload hit an artifact race.
+  build-web:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,5 +76,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
+
+  deploy-web:
+    needs: build-web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
