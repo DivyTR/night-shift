@@ -24,7 +24,7 @@ Then:
 ## How to play case 1
 
 1. Read the alert and the handover note on the left.
-2. Write queries in the query box and press **Ctrl+Enter**. The suggested-query
+2. Write queries in the query box and press **Ctrl+Enter** (Cmd+Enter on a Mac). The suggested-query
    buttons fill the box for you if you are new to it.
 3. When you are confident, press **Close case…** and pick a classification.
 
@@ -54,8 +54,12 @@ SigninLogs
 
 Comparisons: `==` `!=` (case-sensitive), `=~` (ignores case), `>` `<` `>=` `<=`,
 `contains` and `startswith` (both ignore case), and `in ("a", "b")`.
-Combine conditions with `and`, `or`, `not` and parentheses. Text needs quotes,
-and column names are case-sensitive.
+Combine conditions with `and`, `or`, `not` and parentheses. Text needs quotes.
+Table and column names ignore case (`signinlogs | where country == "PT"` works);
+values compared with `==` do not.
+
+In the results table, click a cell and press Ctrl+C to copy it, or double-click a
+cell to add `| where Column == value` to the query.
 
 ## Project layout
 

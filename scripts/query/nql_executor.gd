@@ -15,9 +15,10 @@ const ID_KEY := "_id"
 
 
 static func execute(plan: Dictionary, tables: Dictionary) -> Dictionary:
-	var table_name: String = plan.table
-	if not tables.has(table_name):
-		return _error(_unknown_table_msg(table_name, tables))
+	# Table and column names are matched case-insensitively; results use the official spelling.
+	var table_name := _resolve_table(plan.table, tables)
+	if table_name == "":
+		return _error(_unknown_table_msg(plan.table, tables))
 	var table: Dictionary = tables[table_name]
 	var columns: Array = (table.columns as Array).duplicate()
 	var rows: Array = table.rows  # Array of Dictionary; never mutated below.
@@ -26,36 +27,37 @@ static func execute(plan: Dictionary, tables: Dictionary) -> Dictionary:
 	for op: Dictionary in plan.ops:
 		match op.kind:
 			"where":
-				var problem := _check_expr_columns(op.expr, columns)
-				if problem != "":
-					return _error(problem)
+				var resolved := _resolve_expr(op.expr, columns)
+				if resolved.error != "":
+					return _error(resolved.error)
+				var expr: Dictionary = resolved.expr
 				var kept: Array = []
 				for row: Dictionary in rows:
-					if _eval(op.expr, row):
+					if _eval(expr, row):
 						kept.append(row)
 				rows = kept
 			"project":
-				var problem := _check_columns(op.columns, columns, "project")
-				if problem != "":
-					return _error(problem)
-				columns = (op.columns as Array).duplicate()
+				var r := _resolve_columns(op.columns, columns, "project")
+				if r.error != "":
+					return _error(r.error)
+				columns = r.names
 			"take":
 				rows = rows.slice(0, op.count)
 			"order":
-				var problem := _check_columns([op.column], columns, "order by")
-				if problem != "":
-					return _error(problem)
-				var col: String = op.column
+				var r := _resolve_columns([op.column], columns, "order by")
+				if r.error != "":
+					return _error(r.error)
+				var col: String = r.names[0]
 				var desc: bool = op.descending
 				rows = rows.duplicate()
 				rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 					var c := _compare(a.get(col), b.get(col))
 					return c > 0 if desc else c < 0)
 			"distinct":
-				var problem := _check_columns(op.columns, columns, "distinct")
-				if problem != "":
-					return _error(problem)
-				columns = (op.columns as Array).duplicate()
+				var r := _resolve_columns(op.columns, columns, "distinct")
+				if r.error != "":
+					return _error(r.error)
+				columns = r.names
 				var seen := {}
 				var unique: Array = []
 				for row: Dictionary in rows:
@@ -161,36 +163,73 @@ static func _as_number(v: Variant) -> Variant:
 	return null
 
 
-static func _check_columns(wanted: Array, available: Array, where_used: String) -> String:
-	for c: String in wanted:
-		if not available.has(c):
-			return _unknown_column_msg(c, available, where_used)
+static func _resolve_table(name: String, tables: Dictionary) -> String:
+	if tables.has(name):
+		return name
+	for t: String in tables.keys():
+		if t.to_lower() == name.to_lower():
+			return t
 	return ""
 
 
-static func _check_expr_columns(expr: Dictionary, available: Array) -> String:
+## Maps the names the player typed to the official column names.
+## Returns {"names": Array, "error": String}.
+static func _resolve_columns(wanted: Array, available: Array, where_used: String) -> Dictionary:
+	var names: Array = []
+	for c: String in wanted:
+		var found := ""
+		for a: String in available:
+			if a.to_lower() == c.to_lower():
+				found = a
+				break
+		if found == "":
+			return {"names": [], "error": _unknown_column_msg(c, available, where_used)}
+		names.append(found)
+	return {"names": names, "error": ""}
+
+
+## Returns {"expr": Dictionary, "error": String}: a copy of expr with official column names.
+static func _resolve_expr(expr: Dictionary, available: Array) -> Dictionary:
 	match expr.type:
 		"and", "or":
-			var l := _check_expr_columns(expr.left, available)
-			return l if l != "" else _check_expr_columns(expr.right, available)
+			var l := _resolve_expr(expr.left, available)
+			if l.error != "":
+				return l
+			var r := _resolve_expr(expr.right, available)
+			if r.error != "":
+				return r
+			return {"expr": {"type": expr.type, "left": l.expr, "right": r.expr}, "error": ""}
 		"not":
-			return _check_expr_columns(expr.expr, available)
+			var inner := _resolve_expr(expr.expr, available)
+			if inner.error != "":
+				return inner
+			return {"expr": {"type": "not", "expr": inner.expr}, "error": ""}
 		"cmp", "in":
-			return _check_columns([expr.column], available, "where")
-	return ""
+			var c := _resolve_columns([expr.column], available, "where")
+			if c.error != "":
+				return {"expr": {}, "error": c.error}
+			var copy := expr.duplicate()
+			copy.column = c.names[0]
+			return {"expr": copy, "error": ""}
+	return {"expr": expr, "error": ""}
 
 
 static func _unknown_column_msg(c: String, available: Array, where_used: String) -> String:
-	for a: String in available:
-		if a.to_lower() == c.to_lower():
-			return "Unknown column '%s' in %s. Column names are case-sensitive: did you mean '%s'?" % [c, where_used, a]
+	# Prefer columns that start with what was typed ("user" -> UserPrincipalName),
+	# then fall back to columns that contain it.
+	var typed := c.to_lower()
+	var close: Array = available.filter(func(a: String) -> bool: return a.to_lower().begins_with(typed))
+	if close.is_empty():
+		close = available.filter(func(a: String) -> bool:
+			return a.to_lower().contains(typed) or typed.contains(a.to_lower()))
+	if close.size() == 1:
+		return "Unknown column '%s' in %s. Did you mean '%s'?" % [c, where_used, close[0]]
+	if close.size() > 1:
+		return "Unknown column '%s' in %s. Did you mean one of: %s?" % [c, where_used, ", ".join(PackedStringArray(close))]
 	return "Unknown column '%s' in %s. Available columns: %s" % [c, where_used, ", ".join(PackedStringArray(available))]
 
 
 static func _unknown_table_msg(name: String, tables: Dictionary) -> String:
-	for t: String in tables.keys():
-		if t.to_lower() == name.to_lower():
-			return "Unknown table '%s'. Table names are case-sensitive: did you mean '%s'?" % [name, t]
 	return "Unknown table '%s'. Available tables: %s" % [name, ", ".join(PackedStringArray(tables.keys()))]
 
 

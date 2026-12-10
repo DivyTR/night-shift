@@ -10,8 +10,12 @@ func test_play_case_through_ui() -> void:
 	await tree.process_frame
 	check(main.session.data.size() > 0, "case loaded in scene")
 
-	var bad: Dictionary = main.run_query("SigninLogs | where country == \"PT\"")
-	check(not bad.ok, "bad query reports an error")
+	var bad: Dictionary = main.run_query("SigninLogs | where user == \"lena.marsh\"")
+	check(not bad.ok, "unknown column reports an error")
+	check(main.status_text().contains("UserPrincipalName"), "error suggests UserPrincipalName")
+	var empty: Dictionary = main.run_query("SigninLogs | where userprincipalname == \"lena.marsh\"")
+	check(empty.ok and empty.total == 0, "partial value with == finds nothing")
+	check(main.status_text().contains("contains"), "zero rows after == hints at contains")
 	var good: Dictionary = main.run_query("SigninLogs | where Country == \"PT\"")
 	check(good.ok and good.total == 3, "Lena's three Lisbon sign-ins found")
 

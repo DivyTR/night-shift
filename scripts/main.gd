@@ -53,6 +53,10 @@ func close_with(classification: String) -> Dictionary:
 	return _last_debrief
 
 
+func status_text() -> String:
+	return _status.text
+
+
 func is_debrief_visible() -> bool:
 	return _debrief_overlay != null and _debrief_overlay.visible
 
@@ -162,7 +166,7 @@ func _build_sidebar() -> Control:
 		+ "      | count\n"
 		+ "      | take 20[/font_size]\n\n"
 		+ "Operators: == != =~ (ignores case) > < >= <= contains startswith in\n"
-		+ "Text needs quotes. Column names are case-sensitive.")))
+		+ "Text needs quotes. Table and column names ignore case.")))
 	return scroll
 
 
@@ -186,6 +190,8 @@ func _build_workspace() -> Control:
 	_query_edit.gutters_draw_line_numbers = false
 	_query_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_query_edit.gui_input.connect(_on_query_input)
+	if OS.has_feature("web"):
+		_query_edit.focus_entered.connect(func() -> void: DisplayServer.clipboard_get())
 	top.add_child(_query_edit)
 
 	var row := HBoxContainer.new()
@@ -220,12 +226,23 @@ func _build_workspace() -> Control:
 	_results.custom_minimum_size = Vector2(0, 240)
 	_results.hide_root = true
 	_results.column_titles_visible = true
-	_results.select_mode = Tree.SELECT_ROW
+	_results.select_mode = Tree.SELECT_SINGLE  # One cell at a time, so it can be copied.
+	_results.gui_input.connect(_on_results_input)
+	_results.item_activated.connect(_on_result_cell_activated)
 	_results.add_theme_font_override("font", _mono)
 	_results.add_theme_font_size_override("font_size", 13)
 	_results.columns = 1
 	_results.set_column_title(0, "Results appear here")
-	split.add_child(_results)
+
+	var results_box := VBoxContainer.new()
+	results_box.add_theme_constant_override("separation", 4)
+	results_box.add_child(_results)
+	var tip := Label.new()
+	tip.text = "Click a cell, then Ctrl+C to copy it. Double-click a cell to filter the query on that value."
+	tip.add_theme_color_override("font_color", C_MUTED)
+	tip.add_theme_font_size_override("font_size", 12)
+	results_box.add_child(tip)
+	split.add_child(results_box)
 	return split
 
 
@@ -268,6 +285,7 @@ func _build_debrief_overlay() -> Control:
 	_debrief_text = RichTextLabel.new()
 	_debrief_text.bbcode_enabled = true
 	_debrief_text.fit_content = true
+	_make_selectable(_debrief_text)
 	_debrief_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_debrief_text)
 	body.add_child(scroll)
@@ -285,6 +303,15 @@ func _on_query_input(event: InputEvent) -> void:
 			and (event.ctrl_pressed or event.meta_pressed):
 		_query_edit.accept_event()
 		_on_run_pressed()
+		return
+	# Web builds read the system clipboard asynchronously: clipboard_get() returns the
+	# previously fetched text and starts a new fetch. Fetch early (when Ctrl/Cmd goes down,
+	# or on a click) so the text is ready by the time V is pressed or Paste is chosen.
+	if OS.has_feature("web"):
+		var is_modifier: bool = event is InputEventKey and event.pressed \
+				and (event.keycode == KEY_CTRL or event.keycode == KEY_META)
+		if is_modifier or (event is InputEventMouseButton and event.pressed):
+			DisplayServer.clipboard_get()
 
 
 func _on_run_pressed() -> Dictionary:
@@ -299,9 +326,43 @@ func _on_run_pressed() -> Dictionary:
 	var msg := "%d row%s" % [result.total, "" if result.total == 1 else "s"]
 	if result.get("truncated", false):
 		msg += ", showing the first %d. Narrow the query with where or take." % CaseSession.DISPLAY_ROW_LIMIT
+	if result.total == 0 and text.contains("=="):
+		msg += ". Note: == only matches the whole value exactly. To match part of a value, use contains, for example: where UserPrincipalName contains \"lena\""
 	_status.text = msg
 	_fill_results(result)
 	return result
+
+
+func _on_results_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_C \
+			and (event.ctrl_pressed or event.meta_pressed):
+		var value := _selected_cell_text()
+		if value != "":
+			DisplayServer.clipboard_set(value)
+			_status.add_theme_color_override("font_color", C_MUTED)
+			_status.text = "Copied: %s" % value
+			_results.accept_event()
+
+
+## Double-click a cell: add "| where Column == value" to the query and run it.
+func _on_result_cell_activated() -> void:
+	var item := _results.get_selected()
+	var col := _results.get_selected_column()
+	if item == null or col < 0:
+		return
+	var column := _results.get_column_title(col)
+	var raw := item.get_text(col)
+	var literal := raw if raw.is_valid_float() or raw in ["true", "false"] else "\"%s\"" % raw.replace("\\", "\\\\").replace("\"", "\\\"")
+	_query_edit.text = _query_edit.text.strip_edges() + "\n| where %s == %s" % [column, literal]
+	_on_run_pressed()
+
+
+func _selected_cell_text() -> String:
+	var item := _results.get_selected()
+	var col := _results.get_selected_column()
+	if item == null or col < 0:
+		return ""
+	return item.get_text(col)
 
 
 func _fill_results(result: Dictionary) -> void:
@@ -397,6 +458,7 @@ func _panel(title: String, bbcode: String) -> PanelContainer:
 	body.bbcode_enabled = true
 	body.fit_content = true
 	body.scroll_active = false
+	_make_selectable(body)
 	body.text = bbcode
 	box.add_child(body)
 	p.set_meta("body", body)
@@ -467,6 +529,7 @@ func _make_highlighter() -> CodeHighlighter:
 	h.add_color_region("//", "", C_MUTED, true)
 	for name: String in session.tables:
 		h.add_keyword_color(name, Color("79c0ff"))
+		h.add_keyword_color(name.to_lower(), Color("79c0ff"))
 	return h
 
 
@@ -474,6 +537,12 @@ func _make_mono_font() -> Font:
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "monospace"])
 	return f
+
+
+## Lets the player select text with the mouse and copy it (Ctrl+C or right-click).
+static func _make_selectable(label: RichTextLabel) -> void:
+	label.selection_enabled = true
+	label.context_menu_enabled = true
 
 
 static func _esc(s: Variant) -> String:

@@ -91,11 +91,19 @@ func test_distinct_and_count() -> void:
 	check_eq(c.columns, ["Count"], "count column")
 
 
+func test_names_are_case_insensitive() -> void:
+	check_eq(_ids('events | where user == "bob"'), ["e2"], "lower-case table and column")
+	check_eq(_ids('EVENTS | where COUNTRY in ("GB") | order by time asc | take 1'), ["e4"], "upper-case names")
+	var r: Dictionary = Nql.run("events | project user, country | distinct COUNTRY", tables)
+	check(r.ok, r.error)
+	check_eq(r.columns, ["Country"], "results use the official column name")
+
+
 func test_helpful_errors() -> void:
-	check(_error("events").contains("did you mean 'Events'"), "table case hint")
 	check(_error("Nope").contains("Available tables"), "unknown table lists tables")
-	check(_error('Events | where user == "ann"').contains("did you mean 'User'"), "column case hint")
 	check(_error("Events | project Missing").contains("Available columns"), "unknown column lists columns")
+	check(_error("Events | where Us == 1").contains("Did you mean 'User'?"), "prefix suggestion")
+	check(_error("Events | where try == 1").contains("Did you mean 'Country'?"), "substring suggestion")
 	check(_error("Events | wher User == 1").contains("Unknown operator"), "unknown operator")
 	check(_error("Events | where User == ann").contains("quotes"), "unquoted text hint")
 	check(_error("Events | take -1").contains("whole number"), "take needs whole number")
