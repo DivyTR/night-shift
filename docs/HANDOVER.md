@@ -1,6 +1,6 @@
 # Handover: project state and memory
 
-Last updated: 10 Dec 2026, after sprint 3 (case 2, response actions, multi-incident shift).
+Last updated: 10 Dec 2026, after sprint 4 (pixel office, focus/coffee, Dev, chat with Morgan, usernames).
 
 ## What this is
 
@@ -43,9 +43,18 @@ incident as True Positive, Benign Positive or False Positive. A debrief scores i
 scenes/main.tscn                Root Control; scripts/main.gd builds everything in code
 scripts/main.gd                 Desktop: wallpaper, window chrome, taskbar (SIEM/Mail/Chat),
                                 ticking clock, toast, wires pages; public test API
-scripts/room/office_room.gd     2D side-view office drawn in code (_draw); walk A/D/arrows,
-                                E/Enter/Space or click desk to open laptop -> laptop_opened;
-                                main fades it out; taskbar 'Close laptop' returns to it
+scripts/room/office_room.gd     Pixel-art office: 320x180 view, 640 px world, camera follows.
+                                Static background painted once into an Image (_paint_*),
+                                dynamic bits + sprites drawn per frame. `spots` lists
+                                interactables (laptop, coffee, fridge, dev, window, wallboard,
+                                server, plant, lead); interact() returns the id. Dialogue box
+                                with numbered options (_show_dialogue). Dev has a clue line
+                                once incident 2 has arrived.
+scripts/room/pixel_sprites.gd   Palette, sprites as strings (player 12x24 + 3 leg frames,
+                                DEV), 3x5 pixel font (text, text_img).
+scripts/case/chat_script.gd     Morgan (shift lead) chat logic: shift start, High arrival,
+                                reactions to closures incl. consequences (disabled Lena,
+                                un-revoked sessions...). scripts/ui/chat_app.gd shows it.
 scripts/ui/style.gd             Colours, fonts, Theme, widget helpers, drawn radio/check icons
 scripts/ui/login_screen.gd      Sign-in: difficulty + clock mode -> started(mode, timed)
 scripts/ui/incidents_page.gd    Queue (with SLA column) and incident view: description,
@@ -124,6 +133,12 @@ breach, −10 per response mistake (missing required or taking harmful), floor 0
 Right call (classification AND no response mistakes); Thorough (all tasks); Clean (no noise AND at least half the
 tasks evidenced; this closed a guess-and-pin-one exploit). SLA is not a star.
 
+### Focus, username
+
+Focus 100 -> drains 0.9/game minute; < 25 = tired: time x1.5. Coffee +45, costs 3 game
+minutes, refused above 85. Relaxed mode: no drain. Username cleaned by
+`CaseSession.clean_username` and stored in `session.analyst`.
+
 ### Modes and SLA
 
 Guided: case tasks tick live, entity card has a lookup query, close dialog shows task
@@ -149,8 +164,10 @@ from 02:31; relaxed mode pauses it. Medium SLA: acknowledge (assign) 30 min, res
 - Inter lacks ▾ ▸; JetBrains Mono lacks ★ ☆. Check glyphs before using symbols.
 - Pages: upload and deploy must be separate jobs; same-job deploy raced, and re-running
   then found duplicate artifacts. A failed same-run re-run cannot succeed; push anew.
-- Room interaction range must cover the whole desk (±140), or a player standing at
-  the desk edge gets no prompt.
+- Pixel room: a RichTextLabel with fit_content inside a container needs a minimum
+  width, or it measures one character per line (huge empty dialogue box).
+- Pixel art: only draw_rect/fill_rect on integer coords; no circles or AA lines.
+- Room interaction reach is per spot (`spots[id].reach`); test at the edges.
 - Headless frames run uncapped: wait on `tree.create_timer()` for tweens in tests.
 - A correct guess with no investigation still earns the Right call star (by design:
   Thorough/Clean need evidence). Revisit if playtests show guessing.
@@ -169,7 +186,8 @@ from 02:31; relaxed mode pauses it. Medium SLA: acknowledge (assign) 30 min, res
 
 ## Next steps
 
-- Done: 2D office room (original art drawn in code). Ideas to extend it: colleagues,
+- Done (sprint 4): pixel-art office, focus/coffee, Dev, Morgan on Chat, usernames.
+- Earlier: 2D office room (original art drawn in code). Ideas to extend it: colleagues,
   the shift lead's office, a coffee machine as a break, the room reacting to incidents
   (wallboard, phone ringing), footstep and ambient sound.
 - Done in sprint 3: shared generator, multi-incident shift, case 2 (TP), response

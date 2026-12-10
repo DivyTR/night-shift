@@ -26,9 +26,12 @@ Then:
 You are the night-shift analyst at a desktop with the **Nightjar SIEM** open (a
 fictional product).
 
-1. **The office:** walk to your desk (A/D or ←/→) and press **E** to open the laptop.
-   *Close laptop* on the taskbar takes you back.
-2. **Sign in:** choose a difficulty and whether the shift clock runs.
+1. **The office** (pixel art): walk with WASD or the arrow keys and press **E** to use
+   things: your laptop, the coffee machine, Dev the warehouse supervisor, the doors.
+   *Close laptop* on the taskbar takes you back. Focus drains through the night;
+   coffee restores it but costs a few minutes, and when you're tired time runs faster.
+2. **Sign in** with a username, a difficulty and whether the shift clock runs.
+   Morgan, your shift lead, is on **Chat** and reacts to what you do.
 3. **Incidents:** open ALR-10442 from the queue and **assign it to yourself**. That
    acknowledges it for the SLA.
 4. **Investigate:** query data in **Logs** (suggestions appear as you type; Ctrl+Enter
@@ -106,7 +109,7 @@ add `| where Column == value` to the query, or press P to pin the row as evidenc
 
 ```
 scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
-scripts/room/office_room.gd  2D office: walk to the desk, open the laptop
+scripts/room/                Pixel-art office (office_room.gd) and its sprites and pixel font
 scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, style
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  Case loading, pinned evidence, tasks and scoring

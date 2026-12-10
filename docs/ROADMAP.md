@@ -46,7 +46,17 @@ We build in small steps and decide the next one after playing the last.
 - [ ] Verify MITRE technique IDs against attack.mitre.org
 - [ ] Playtest
 
-## Candidates for milestone 4 (to discuss)
+## Sprint 4: life on the night shift (current)
+
+- [x] Username at sign-in, used as owner, in the title bar, taskbar and mail
+- [x] Pixel-art office (original), wider than the screen, walk in depth
+- [x] Focus drains; coffee restores it and costs shift time; tired = faster clock
+- [x] Dev, a colleague with a branching chat and an optional clue
+- [x] Morgan, the shift lead, on Chat: greets you, reacts to the High incident and to
+      how you closed each case, with consequences
+- [ ] Playtest
+
+## Candidates for milestone 5 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline
 - Response actions with consequences (reset password, revoke sessions, disable account, isolate host, escalate)

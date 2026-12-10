@@ -12,6 +12,8 @@ const LoginScreen := preload("res://scripts/ui/login_screen.gd")
 const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
+const ChatScript := preload("res://scripts/case/chat_script.gd")
+const ChatApp := preload("res://scripts/ui/chat_app.gd")
 const SHIFT_PATH := "res://data/shifts/shift01.json"
 const APP_NAME := "Nightjar SIEM"
 
@@ -22,6 +24,8 @@ var close_dialog: CloseDialog
 var debrief: DebriefView
 var login: LoginScreen
 var mail: MailApp
+var chat := ChatScript.new()
+var chat_app: ChatApp
 var entity_card: EntityCard
 var room: OfficeRoom
 var started := false
@@ -85,6 +89,7 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	_who_label.text = "%s  ·  Tier 1 analyst" % session.analyst
 	_taskbar_user.text = session.analyst
 	mail.update_account()
+	chat.on_shift_start()
 	show_app(current_app())
 	incidents.apply_mode()
 	started = true
@@ -97,7 +102,9 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 func show_app(name: String) -> void:
 	_siem.visible = name == "siem"
 	mail.visible = name == "mail"
-	_title_label.text = ("%s  —  Halden & Rowe Security Operations" % APP_NAME) if name == "siem" else "Mail  —  " + session.analyst_email()
+	chat_app.visible = name == "chat"
+	_title_label.text = {"siem": "%s  —  Halden & Rowe Security Operations" % APP_NAME,
+		"mail": "Mail  —  " + session.analyst_email(), "chat": "Chat  —  " + session.analyst}[name]
 	for key: String in _taskbar_apps:
 		var b: Button = _taskbar_apps[key]
 		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Style.ACCENT_DIM if key == name else Color.TRANSPARENT, 4, 4))
@@ -124,7 +131,7 @@ func _on_laptop_opened() -> void:
 
 
 func current_app() -> String:
-	return "mail" if mail.visible else "siem"
+	return "mail" if mail.visible else ("chat" if chat_app.visible else "siem")
 
 
 func run_query(text: String) -> Dictionary:
@@ -249,6 +256,12 @@ func _build_window() -> Control:
 	mail.setup(session)
 	mail.toast_requested.connect(toast)
 	apps.add_child(mail)
+	chat.setup(session)
+	chat_app = ChatApp.new()
+	chat_app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chat_app.setup(chat)
+	apps.add_child(chat_app)
+	chat.new_message.connect(func(text: String) -> void: toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else "")))
 	app.add_child(_build_nav())
 
 	var content := MarginContainer.new()
@@ -359,12 +372,14 @@ func _build_taskbar() -> Control:
 	mail.unread_changed.connect(func(n: int) -> void:
 		_taskbar_apps["mail"].text = "Mail (%d)" % n if n > 0 else "Mail")
 	_taskbar_apps["mail"].text = "Mail (%d)" % mail.unread_count()
-	var chat := Style.button("Chat")
-	chat.disabled = true
-	chat.tooltip_text = "Offline"
-	chat.add_theme_font_size_override("font_size", 12)
-	chat.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 4, 4))
-	h.add_child(chat)
+	var chat_btn := Style.button("Chat")
+	chat_btn.add_theme_font_size_override("font_size", 12)
+	chat_btn.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Style.BORDER, 4, 4))
+	chat_btn.pressed.connect(func() -> void: show_app("chat"))
+	_taskbar_apps["chat"] = chat_btn
+	h.add_child(chat_btn)
+	chat.changed.connect(func() -> void:
+		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat")
 	h.add_child(Style.spacer())
 	h.add_child(Style.label("●", 10, Style.ACCENT))
 	h.add_child(Style.label("VPN connected", 12, Style.MUTED))
@@ -402,6 +417,7 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 	_toast.modulate.a = 0.0
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.z_index = 10  # above the office room too
 	add_child(_toast)
 
 
@@ -431,6 +447,7 @@ func _on_investigate(query: String) -> void:
 func _on_close_confirmed(classification: String, comment: String, actions: Array) -> void:
 	var d := session.close_case(classification, comment, actions)
 	debrief.show_report(d, session.all_closed())
+	chat.on_closed(d)
 	_update_wallboard()
 
 

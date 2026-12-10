@@ -238,3 +238,27 @@ func test_username_sign_in() -> void:
 	main.session.assign()
 	check_eq(main.incidents._owner_text(), "jane.doe", "assigned incidents are owned by the player")
 	check(main.mail._account.text.begins_with("jane.doe@"), "mail account uses the name")
+
+
+func test_shift_lead_chat() -> void:
+	await _load_main("standard", true)
+	check(main.chat.messages.size() == 1 and main.chat.unread == 1, "Morgan says hello at the start of the shift")
+	check_eq(main._taskbar_apps["chat"].text, "Chat (1)", "unread badge on the taskbar")
+	main.show_app("chat")
+	check_eq(main.chat.unread, 0, "opening Chat marks it read")
+	main.chat.reply(1)
+	check_eq(main.chat.messages.size(), 3, "my reply and Morgan's answer")
+	# Over-react on the benign case: Morgan reacts to the consequence.
+	main.close_with("BenignPositive", "", ["disable_account"])
+	var all_text := " ".join(PackedStringArray(main.chat.messages.map(func(m): return m.text)))
+	check(all_text.contains("disabled"), "Morgan mentions Lena's disabled account")
+	check(all_text.contains("paged"), "and the High incident page arrived")
+
+
+func test_chat_reacts_to_missing_containment() -> void:
+	await _load_main("standard", true)
+	main.close_with("BenignPositive")
+	main.session.set_active(1)
+	main.close_with("TruePositive", "", ["reset_password", "remove_rule"])
+	var last: String = main.chat.messages[-1].text
+	check(last.contains("sessions are still live"), "Morgan points out the stolen session still works: %s" % last)
