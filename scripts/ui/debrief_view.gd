@@ -6,12 +6,16 @@ const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
 signal replay_requested
+signal continue_requested
 
 var _stars: Label
 var _points: Label
 var _criteria: VBoxContainer
 var _body: RichTextLabel
 var last: Dictionary = {}
+var _continue: Button
+var _replay: Button
+var _bar_title: Label
 
 
 func setup() -> void:
@@ -31,7 +35,8 @@ func setup() -> void:
 
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE_2, Color.TRANSPARENT, 6, 10))
-	bar.add_child(Style.label("Incident closed  ·  Shift report", 15, Style.TEXT, true))
+	_bar_title = Style.label("", 15, Style.TEXT, true)
+	bar.add_child(_bar_title)
 	outer.add_child(bar)
 
 	var m := MarginContainer.new()
@@ -64,14 +69,22 @@ func setup() -> void:
 
 	var buttons := Style.hbox(8)
 	buttons.add_child(Style.spacer())
-	var again := Style.button("Replay case", true)
-	again.pressed.connect(func() -> void: replay_requested.emit())
-	buttons.add_child(again)
+	_replay = Style.button("Replay shift")
+	_replay.pressed.connect(func() -> void: replay_requested.emit())
+	buttons.add_child(_replay)
+	_continue = Style.button("Continue", true)
+	_continue.pressed.connect(func() -> void: continue_requested.emit())
+	buttons.add_child(_continue)
 	v.add_child(buttons)
 
 
-func show_report(d: Dictionary) -> void:
+## Shows an incident's report. `last_one` is true when no incidents remain in the shift.
+func show_report(d: Dictionary, last_one := false) -> void:
 	last = d
+	_bar_title.text = "%s closed  ·  Incident report" % d.incident_id
+	_continue.text = "End of shift  →" if last_one else "Back to the queue"
+	_continue.visible = true
+	_replay.visible = false
 	var stars := ""
 	for i in 3:
 		stars += "★" if i < d.star_count else "☆"
@@ -81,9 +94,14 @@ func show_report(d: Dictionary) -> void:
 	for c in _criteria.get_children():
 		c.queue_free()
 	var label_of: Dictionary = CaseSession.CLASSIFICATION_LABELS
-	_add_criterion(d.stars.verdict, "Right call",
-		"You closed it as %s." % label_of[d.chosen] if d.correct
-		else "You chose %s; the answer was %s." % [label_of[d.chosen], label_of[d.truth]])
+	var verdict := "You closed it as %s." % label_of[d.chosen] if d.correct \
+		else "You chose %s; the answer was %s." % [label_of[d.chosen], label_of[d.truth]]
+	if d.response_mistakes > 0:
+		verdict += "  %d response mistake%s (−%d points each)." % [d.response_mistakes,
+			"" if d.response_mistakes == 1 else "s", CaseSession.PENALTY_PER_RESPONSE_MISTAKE]
+	elif d.correct:
+		verdict += "  Response was proportionate."
+	_add_criterion(d.stars.verdict, "Right call", verdict)
 	_add_criterion(d.stars.thorough, "Thorough",
 		"%d of %d tasks backed by pinned evidence." % [d.tasks_done, d.tasks.size()])
 	var clean_text := "No known noise in your evidence."
@@ -103,7 +121,27 @@ func show_report(d: Dictionary) -> void:
 	var bad := Style.hex(Style.RED)
 	var t := ""
 	t += "%s\n\n" % Style.esc(d.feedback)
-	t += "[b]What really happened[/b]\n%s\n\n" % Style.esc(d.summary)
+	t += "[b]Your response[/b]\n"
+	if d.no_action:
+		t += "You took no action. %s\n" % ("None was needed." if d.none_needed else "")
+	for r: Dictionary in d.responses:
+		var mark := "[color=#%s]✓[/color]" % good if r.ok else "[color=#%s]✗[/color]" % bad
+		var what := ""
+		match r.kind:
+			"required":
+				what = "needed" if r.picked else "needed, but you didn't do it"
+			"recommended":
+				what = "good call" if r.picked else "worth doing (not scored)"
+				if not r.picked:
+					mark = "[color=#%s]○[/color]" % muted
+			"harmful":
+				what = "over-reaction"
+			_:
+				what = "not needed here (not scored)"
+		t += "%s  [b]%s[/b]  [color=#%s](%s)[/color]\n" % [mark, Style.esc(r.label), muted, what]
+		if r.why != "":
+			t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(r.why)]
+	t += "\n[b]What really happened[/b]\n%s\n\n" % Style.esc(d.summary)
 	for step: Dictionary in d.timeline:
 		t += "[color=#%s]%s[/color]   %s\n" % [muted, Style.esc(step.time), Style.esc(step.text)]
 	t += "\n[b]Tasks[/b]\n"
@@ -120,6 +158,11 @@ func show_report(d: Dictionary) -> void:
 			if task.has("how_alt"):
 				t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.how_alt)]
 			t += "\n"
+	if not d.techniques.is_empty():
+		t += "[b]MITRE ATT&CK techniques[/b]\n"
+		for tech: Dictionary in d.techniques:
+			t += "[font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf]%s[/font]  %s\n" % [Style.esc(tech.id), Style.esc(tech.name)]
+		t += "[color=#%s]See attack.mitre.org for each technique.[/color]\n\n" % muted
 	if not d.noise.is_empty():
 		t += "[b]Noise you pinned[/b]\n"
 		for n: Dictionary in d.noise:
@@ -170,3 +213,32 @@ func _add_criterion(ok: bool, title: String, detail: String) -> void:
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(d)
 	_criteria.add_child(row)
+
+
+## End-of-shift summary across all incidents.
+func show_summary(sum: Dictionary) -> void:
+	_bar_title.text = "Shift complete  ·  Shift report"
+	var stars := ""
+	for i in sum.max_stars:
+		stars += "★" if i < sum.stars else "☆"
+	_stars.text = stars
+	_stars.add_theme_font_size_override("font_size", 34 if sum.max_stars > 3 else 44)
+	_points.text = "%d / %d points" % [sum.points, sum.max_points]
+	for c in _criteria.get_children():
+		c.queue_free()
+	var t := ""
+	var muted := Style.hex(Style.MUTED)
+	for r: Dictionary in sum.incidents:
+		var s := ""
+		for i in 3:
+			s += "★" if i < r.star_count else "☆"
+		t += "[color=#%s]%s[/color]  [b]%s[/b]  %s\n[color=#%s]%s · %d / %d points · answer: %s[/color]\n\n" % [
+			Style.hex(Style.GOLD), s, Style.esc(r.incident_id), Style.esc(r.title), muted,
+			"Right call" if r.correct else "Wrong call", r.points, r.max_points,
+			CaseSession.CLASSIFICATION_LABELS[r.truth]]
+	_add_criterion(sum.stars == sum.max_stars, "Shift", "%d of %d stars across %d incidents." % [sum.stars, sum.max_stars, sum.incidents.size()])
+	t += "[color=#%s]Thanks for covering the night. Replay the shift to try a different approach.[/color]" % muted
+	_body.text = t
+	_continue.visible = false
+	_replay.visible = true
+	visible = true

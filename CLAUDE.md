@@ -19,7 +19,7 @@ milestone.
 ```bash
 godot --headless --path . --import          # after adding files
 tests/run.sh                                 # all tests; fails on any engine SCRIPT ERROR
-python3 tools/build_case01.py                # regenerate case data (CI checks it is in sync)
+python3 tools/build_shift01.py               # regenerate shift data (CI checks it is in sync)
 godot --headless --path . --export-release "Web" build/web/index.html   # web build
 ```
 

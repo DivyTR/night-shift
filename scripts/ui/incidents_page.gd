@@ -1,6 +1,7 @@
 extends Control
-## The SIEM's Incidents page: the queue, and the incident view with alert details, SLA,
-## entities, comments, the playbook or tasks (depending on difficulty), and pinned evidence.
+## The SIEM's Incidents page: the queue of tonight's incidents, and the incident view
+## (alert details, SLA, entities, comments, playbook or tasks, pinned evidence) for
+## whichever incident is open. The open incident is the session's active one.
 
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
@@ -13,11 +14,15 @@ var session: CaseSession
 
 var _queue_view: Control
 var _detail_view: Control
+var _detail_body: VBoxContainer
 var _queue: Tree
-var _open_item: TreeItem
+var _queue_items := {}  # incident index -> TreeItem
 var _preview: VBoxContainer
+var _open_pill: PanelContainer
+# Widgets of the incident view (rebuilt per incident).
 var _status_slot: HBoxContainer
 var _assign_btn: Button
+var _close_btn: Button
 var _owner_value: Label
 var _sla_ack: Label
 var _sla_resolve: Label
@@ -32,17 +37,17 @@ func setup(s: CaseSession) -> void:
 	session = s
 	_queue_view = _build_queue_view()
 	add_child(_queue_view)
-	_detail_view = _build_detail_view()
-	add_child(_detail_view)
+	_detail_view = Style.vbox(0)
+	_detail_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_detail_view.visible = false
+	add_child(_detail_view)
 	session.pins_changed.connect(refresh)
-	session.assigned.connect(_on_assigned)
-	refresh()
+	session.assigned.connect(func(_id: String) -> void: _on_assigned())
+	session.incident_arrived.connect(func(_id: String) -> void: _fill_queue())
 
 
 ## Call once the difficulty is known (after the sign-in screen).
 func apply_mode() -> void:
-	_guide_panel.visible = session.mode != "expert"
 	refresh()
 
 
@@ -52,7 +57,11 @@ func show_queue() -> void:
 	_fill_queue()
 
 
-func open_incident() -> void:
+## Opens incident i (default: the active one) and makes it the active incident.
+func open_incident(i := -1) -> void:
+	if i >= 0:
+		session.set_active(i)
+	_build_detail()
 	_queue_view.visible = false
 	_detail_view.visible = true
 	refresh()
@@ -63,7 +72,7 @@ func is_detail_visible() -> bool:
 
 
 func refresh() -> void:
-	if _guide_box == null:
+	if _guide_box == null or not is_instance_valid(_guide_box):
 		return
 	_fill_guide()
 	_fill_evidence()
@@ -73,24 +82,30 @@ func refresh() -> void:
 
 ## Refreshes SLA countdowns; called a few times a second by the desktop.
 func update_sla() -> void:
+	for i: int in _queue_items:
+		var item: TreeItem = _queue_items[i]
+		var s := session.sla(i)
+		var text := "Met" if session.is_closed(i) and s.tracked and not (s.ack_breached or s.resolve_breached) else "—"
+		if session.is_closed(i) and (s.ack_breached or s.resolve_breached):
+			text = "Breached"
+		elif not session.is_closed(i) and s.tracked:
+			if not s.acknowledged:
+				text = "Breached" if s.ack_breached else CaseSession.format_duration(s.ack_remaining)
+			else:
+				text = "Breached" if s.resolve_breached else CaseSession.format_duration(s.resolve_remaining)
+		item.set_text(6, text)
+		item.set_custom_color(6, Style.RED if text == "Breached" else (Style.FAINT if session.is_closed(i) else Style.AMBER))
+	if _sla_ack == null or not is_instance_valid(_sla_ack):
+		return
 	var s := session.sla()
 	if not s.tracked:
-		_sla_ack.text = "Paused (relaxed mode)"
-		_sla_resolve.text = "Paused (relaxed mode)"
-		_sla_ack.add_theme_color_override("font_color", Style.MUTED)
-		_sla_resolve.add_theme_color_override("font_color", Style.MUTED)
+		for l: Label in [_sla_ack, _sla_resolve]:
+			l.text = "Paused (relaxed mode)"
+			l.add_theme_color_override("font_color", Style.MUTED)
 	else:
 		_set_sla_label(_sla_ack, s.acknowledged, s.ack_remaining, s.ack_breached,
-			"Acknowledged at " + CaseSession.format_clock(session.assigned_at))
+			"Acknowledged at " + CaseSession.format_clock(session.assigned_at()))
 		_set_sla_label(_sla_resolve, s.resolved, s.resolve_remaining, s.resolve_breached, "Resolved")
-	if _open_item:
-		var text := "—"
-		if s.tracked and not s.acknowledged:
-			text = "Breached" if s.ack_breached else CaseSession.format_duration(s.ack_remaining)
-		elif s.tracked:
-			text = "Breached" if s.resolve_breached else CaseSession.format_duration(s.resolve_remaining)
-		_open_item.set_text(6, text)
-		_open_item.set_custom_color(6, Style.RED if (s.ack_breached or s.resolve_breached) else Style.AMBER)
 
 
 func _set_sla_label(l: Label, done: bool, remaining: float, breached: bool, done_text: String) -> void:
@@ -102,7 +117,7 @@ func _set_sla_label(l: Label, done: bool, remaining: float, breached: bool, done
 		l.add_theme_color_override("font_color", Style.RED)
 	else:
 		l.text = "%s left" % CaseSession.format_duration(remaining)
-		l.add_theme_color_override("font_color", Style.AMBER if remaining < 600 else Style.TEXT)
+		l.add_theme_color_override("font_color", Style.AMBER if remaining < 300 else Style.TEXT)
 
 
 # --- Queue -------------------------------------------------------------------------
@@ -110,21 +125,20 @@ func _set_sla_label(l: Label, done: bool, remaining: float, breached: bool, done
 func _build_queue_view() -> Control:
 	var root := Style.vbox(12)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
 	var head := Style.hbox(10)
 	var titles := Style.vbox(2)
 	titles.add_child(Style.label("Incidents", 22, Style.TEXT, true))
 	titles.add_child(Style.label("Workspace hr-prod · Night shift 02:30–08:30 UTC", 12, Style.MUTED))
 	head.add_child(titles)
 	head.add_child(Style.spacer())
-	head.add_child(Style.pill("1 open", Style.AMBER))
-	head.add_child(Style.pill("%d closed tonight" % session.data.get("queue", []).size(), Style.MUTED))
+	_open_pill = Style.pill("", Style.AMBER)
+	head.add_child(_open_pill)
+	head.add_child(Style.pill("%d closed earlier" % session.data.get("queue", []).size(), Style.MUTED))
 	root.add_child(head)
 
 	var body := Style.hbox(12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
-
 	_queue = Tree.new()
 	_queue.hide_root = true
 	_queue.column_titles_visible = true
@@ -144,8 +158,9 @@ func _build_queue_view() -> Control:
 	_queue.add_theme_font_size_override("title_button_font_size", 12)
 	_queue.item_selected.connect(_on_queue_selected)
 	_queue.item_activated.connect(func() -> void:
-		if str(_queue.get_selected().get_metadata(0)) == "open":
-			open_incident())
+		var meta: Variant = _queue.get_selected().get_metadata(0)
+		if typeof(meta) == TYPE_INT:
+			open_incident(meta))
 	body.add_child(_queue)
 
 	var side := Style.surface(14)
@@ -154,29 +169,42 @@ func _build_queue_view() -> Control:
 	_preview = Style.vbox(10)
 	side.add_child(_preview)
 	body.add_child(side)
-
 	_fill_queue()
 	return root
 
 
 func _fill_queue() -> void:
 	_queue.clear()
+	_queue_items.clear()
 	var root := _queue.create_item()
-	var a: Dictionary = session.data.alert
-	_open_item = _queue.create_item(root)
-	_open_item.set_metadata(0, "open")
-	_queue_row(_open_item, a.severity, a.id, a.rule, _status_text(), _owner_text(), a.time, false)
-	_open_item.set_tooltip_text(2, a.rule)
+	var first: TreeItem = null
+	# Tonight's incidents: open ones first, newest first; then closed ones.
+	var order: Array = session.arrived_indices()
+	order.sort_custom(func(a: int, b: int) -> bool:
+		if session.is_closed(a) != session.is_closed(b):
+			return not session.is_closed(a)
+		return session.incident(a).alert.time > session.incident(b).alert.time)
+	for i: int in order:
+		var a: Dictionary = session.incident(i).alert
+		var item := _queue.create_item(root)
+		item.set_metadata(0, i)
+		var closed := session.is_closed(i)
+		_queue_row(item, a.severity, a.id, a.rule, _status_text(i), _owner_text(i), a.time, closed)
+		_queue_items[i] = item
+		if first == null:
+			first = item
 	for q: Dictionary in session.data.get("queue", []):
 		var qi := _queue.create_item(root)
 		qi.set_metadata(0, q)
 		_queue_row(qi, q.severity, q.id, q.title, q.status, q.owner, q.created, true)
 		qi.set_text(6, "Met")
-		qi.set_tooltip_text(2, q.title)
-	_open_item.select(0)
+		qi.set_custom_color(6, Style.FAINT)
+	var open := session.open_count()
+	(_open_pill.get_child(0) as Label).text = "%d open" % open
+	if first:
+		first.select(0)
 	_on_queue_selected()
-	if _sla_ack:
-		update_sla()
+	update_sla()
 
 
 func _queue_row(item: TreeItem, severity: String, id: String, title: String, status: String,
@@ -185,19 +213,21 @@ func _queue_row(item: TreeItem, severity: String, id: String, title: String, sta
 	for i in values.size():
 		item.set_text(i, values[i])
 		item.set_custom_color(i, Style.FAINT if dim else Style.TEXT)
-	item.set_custom_color(6, Style.FAINT)
+	item.set_tooltip_text(2, title)
 	item.set_custom_color(0, Color(Style.SEVERITY_COLORS.get(severity, Style.MUTED), 0.55 if dim else 1.0))
 	if not dim:
 		item.set_custom_font(2, Style.font("ui_bold"))
 		item.set_custom_color(3, Style.AMBER)
 
 
-func _status_text() -> String:
-	return "Active" if session.is_assigned() else "New"
+func _status_text(i := -1) -> String:
+	if session.is_closed(i):
+		return "Closed"
+	return "Active" if session.is_assigned(i) else "New"
 
 
-func _owner_text() -> String:
-	return session.data.get("analyst", "you") if session.is_assigned() else "Unassigned"
+func _owner_text(i := -1) -> String:
+	return session.data.get("analyst", "you") if session.is_assigned(i) else "Unassigned"
 
 
 func _on_queue_selected() -> void:
@@ -207,11 +237,12 @@ func _on_queue_selected() -> void:
 	if item == null:
 		return
 	var meta: Variant = item.get_metadata(0)
-	if str(meta) == "open":
-		var a: Dictionary = session.data.alert
+	if typeof(meta) == TYPE_INT:
+		var i: int = meta
+		var a: Dictionary = session.incident(i).alert
 		var pills := Style.hbox(6)
 		pills.add_child(Style.pill(a.severity, Style.SEVERITY_COLORS.get(a.severity, Style.MUTED)))
-		pills.add_child(Style.pill(_status_text(), Style.AMBER))
+		pills.add_child(Style.pill(_status_text(i), Style.MUTED if session.is_closed(i) else Style.AMBER))
 		_preview.add_child(pills)
 		var t := Style.label(a.rule, 16, Style.TEXT, true)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -219,13 +250,13 @@ func _on_queue_selected() -> void:
 		_preview.add_child(Style.rich("[color=#%s]%s · %s[/color]\n\n%s" % [
 			Style.hex(Style.MUTED), Style.esc(a.id), Style.short_time(a.time), Style.esc(a.summary)]))
 		var row := Style.hbox(8)
-		if not session.is_assigned():
+		if not session.is_assigned(i) and not session.is_closed(i):
 			var assign := Style.button("Assign to me")
-			assign.pressed.connect(func() -> void: session.assign())
+			assign.pressed.connect(func() -> void: session.assign(i))
 			row.add_child(assign)
 		var open := Style.button("Open incident  →", true)
 		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		open.pressed.connect(open_incident)
+		open.pressed.connect(func() -> void: open_incident(i))
 		row.add_child(open)
 		_preview.add_child(row)
 	else:
@@ -234,8 +265,8 @@ func _on_queue_selected() -> void:
 		var t := Style.label(q.title, 16, Style.TEXT, true)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_preview.add_child(t)
-		_preview.add_child(Style.rich("[color=#%s]%s · closed by %s[/color]\n\n[b]Closing note[/b]\n%s" % [
-			Style.hex(Style.MUTED), Style.esc(q.id), Style.esc(q.owner), Style.esc(q.note)]))
+		_preview.add_child(Style.rich("[color=#%s]%s · created %s · closed by %s[/color]\n\n[b]Closing note[/b]\n%s" % [
+			Style.hex(Style.MUTED), Style.esc(q.id), Style.short_time(q.created), Style.esc(q.owner), Style.esc(q.note)]))
 
 
 func _on_assigned() -> void:
@@ -246,10 +277,14 @@ func _on_assigned() -> void:
 
 # --- Incident view -------------------------------------------------------------------
 
-func _build_detail_view() -> Control:
-	var a: Dictionary = session.data.alert
+func _build_detail() -> void:
+	for c in _detail_view.get_children():
+		c.queue_free()
+	var inc := session.incident()
+	var a: Dictionary = inc.alert
 	var root := Style.vbox(12)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_view.add_child(root)
 
 	var head := Style.hbox(10)
 	var back := Style.button("←  Incidents")
@@ -271,23 +306,16 @@ func _build_detail_view() -> Control:
 	var inv := Style.button("Open Logs")
 	inv.pressed.connect(func() -> void: investigate_requested.emit(""))
 	head.add_child(inv)
-	var close := Style.button("Close incident…", true)
-	close.pressed.connect(func() -> void: close_requested.emit())
-	head.add_child(close)
+	_close_btn = Style.button("Close incident…", true)
+	_close_btn.pressed.connect(func() -> void: close_requested.emit())
+	head.add_child(_close_btn)
 	root.add_child(head)
 
 	var body := Style.hbox(12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
-
-	var left_scroll := ScrollContainer.new()
-	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_scroll.size_flags_stretch_ratio = 1.25
-	var left := Style.vbox(12)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_scroll.add_child(left)
-	body.add_child(left_scroll)
+	var left := _scroll_column(body, 1.25)
+	var right := _scroll_column(body, 1.0)
 
 	var desc := Style.surface()
 	var dv := Style.vbox(8)
@@ -310,7 +338,7 @@ func _build_detail_view() -> Control:
 	var sla_panel := Style.surface()
 	var sv := Style.vbox(6)
 	sla_panel.add_child(sv)
-	var policy: Dictionary = session.data.get("sla", {})
+	var policy: Dictionary = inc.get("sla", {})
 	sv.add_child(Style.heading("SLA  ·  %s" % policy.get("name", "")))
 	var sgrid := GridContainer.new()
 	sgrid.columns = 3
@@ -348,22 +376,16 @@ func _build_detail_view() -> Control:
 	ev.add_child(flow)
 	left.add_child(ents)
 
-	var comments := Style.surface()
-	var cv := Style.vbox(8)
-	comments.add_child(cv)
-	cv.add_child(Style.heading("Comments"))
-	for c: Dictionary in session.data.get("comments", []):
-		cv.add_child(Style.rich("[b]%s[/b]  [color=#%s]%s[/color]\n%s" % [
-			Style.esc(c.author), Style.hex(Style.FAINT), Style.short_time(c.time), Style.esc(c.text)]))
-	left.add_child(comments)
-
-	var right_scroll := ScrollContainer.new()
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var right := Style.vbox(12)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_scroll.add_child(right)
-	body.add_child(right_scroll)
+	var comments: Array = inc.get("comments", [])
+	if not comments.is_empty():
+		var cpanel := Style.surface()
+		var cv := Style.vbox(8)
+		cpanel.add_child(cv)
+		cv.add_child(Style.heading("Comments"))
+		for c: Dictionary in comments:
+			cv.add_child(Style.rich("[b]%s[/b]  [color=#%s]%s[/color]\n%s" % [
+				Style.esc(c.author), Style.hex(Style.FAINT), Style.short_time(c.time), Style.esc(c.text)]))
+		left.add_child(cpanel)
 
 	_guide_panel = Style.surface()
 	var tv := Style.vbox(8)
@@ -372,6 +394,7 @@ func _build_detail_view() -> Control:
 	tv.add_child(_guide_heading)
 	_guide_box = Style.vbox(6)
 	tv.add_child(_guide_box)
+	_guide_panel.visible = session.mode != "expert"
 	right.add_child(_guide_panel)
 
 	var evidence := Style.surface()
@@ -382,16 +405,28 @@ func _build_detail_view() -> Control:
 	_evidence_box = Style.vbox(8)
 	evv.add_child(_evidence_box)
 	right.add_child(evidence)
-	return root
+
+
+func _scroll_column(parent: Control, ratio: float) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_stretch_ratio = ratio
+	var col := Style.vbox(12)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
+	parent.add_child(scroll)
+	return col
 
 
 func _refresh_status() -> void:
-	if _status_slot == null:
+	if _status_slot == null or not is_instance_valid(_status_slot):
 		return
 	for c in _status_slot.get_children():
 		c.queue_free()
-	_status_slot.add_child(Style.pill(_status_text(), Style.AMBER))
-	_assign_btn.visible = not session.is_assigned()
+	_status_slot.add_child(Style.pill(_status_text(), Style.MUTED if session.is_closed() else Style.AMBER))
+	_assign_btn.visible = not session.is_assigned() and not session.is_closed()
+	_close_btn.disabled = session.is_closed()
 	_owner_value.text = _owner_text()
 	_owner_value.add_theme_color_override("font_color", Style.TEXT if session.is_assigned() else Style.AMBER)
 
@@ -417,16 +452,16 @@ func _fill_guide() -> void:
 			row.add_child(text)
 			_guide_box.add_child(row)
 	else:
-		var pb: Dictionary = session.data.get("playbook", {"name": "Playbook", "steps": []})
+		var pb: Dictionary = session.incident().get("playbook", {"name": "Playbook", "steps": []})
 		_guide_heading.text = "PLAYBOOK  ·  %s" % str(pb.name).to_upper()
 		_guide_box.add_child(_hint("Your own checklist. Nothing here is checked for you; how well you did is revealed when you close the incident."))
+		var checks := session.playbook_checks()
 		for step: Dictionary in pb.steps:
 			var cb := CheckBox.new()
 			cb.text = step.text
 			cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			cb.button_pressed = session.playbook_checks.has(step.id)
-			cb.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			cb.button_pressed = checks.has(step.id)
 			var id: String = step.id
 			cb.toggled.connect(func(_on: bool) -> void: session.toggle_playbook_step(id))
 			_guide_box.add_child(cb)
@@ -453,11 +488,12 @@ func _fill_evidence() -> void:
 		var top := Style.hbox(6)
 		top.add_child(Style.pill(e.table, Style.AMBER if e.table == "Mail" else Style.BLUE))
 		top.add_child(Style.spacer())
-		var unpin := Style.button("Remove")
-		unpin.add_theme_font_size_override("font_size", 12)
-		var id: String = e.id
-		unpin.pressed.connect(func() -> void: session.unpin(id))
-		top.add_child(unpin)
+		if not session.is_closed():
+			var unpin := Style.button("Remove")
+			unpin.add_theme_font_size_override("font_size", 12)
+			var id: String = e.id
+			unpin.pressed.connect(func() -> void: session.unpin(id))
+			top.add_child(unpin)
 		v.add_child(top)
 		var parts := session.evidence_summary(e)
 		v.add_child(Style.rich("[font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]" % Style.esc("  ·  ".join(PackedStringArray(parts)))))

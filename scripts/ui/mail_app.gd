@@ -48,8 +48,10 @@ func pin_current() -> bool:
 		session.unpin(_current)
 		toast_requested.emit("Removed from evidence")
 		return false
-	session.pin(_current)
-	toast_requested.emit("Email pinned to %s as evidence" % session.data.alert.id)
+	if not session.pin(_current):
+		toast_requested.emit("%s is closed: open an active incident to pin evidence" % session.incident().alert.id)
+		return false
+	toast_requested.emit("Email pinned to %s as evidence" % session.incident().alert.id)
 	return true
 
 

@@ -12,6 +12,7 @@ const ABOUT := {
 	"Account": "A user identity, written as a user principal name (name@domain).",
 	"Host": "A device, identified by its name.",
 	"IP": "A network address involved in the alert.",
+	"Inbox rule": "A mailbox rule that automatically moves, deletes or forwards mail. This is its name.",
 }
 
 var _type: Label

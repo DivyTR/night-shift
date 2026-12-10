@@ -105,7 +105,9 @@ func pin_selected() -> bool:
 		toast_requested.emit("Removed from evidence")
 		return false
 	var before := _done_task_ids()
-	session.pin(id)
+	if not session.pin(id):
+		_set_status("Evidence goes to the open incident, and %s is closed. Open an active incident first." % session.incident().alert.id, Style.AMBER)
+		return false
 	# Only Guided mode confirms tasks as you go; other modes reveal results in the debrief.
 	var newly: Array = []
 	if session.mode == "guided":
@@ -113,7 +115,7 @@ func pin_selected() -> bool:
 			if t.done and not before.has(t.id):
 				newly.append(t.task)
 	if newly.is_empty():
-		toast_requested.emit("Pinned to %s as evidence" % session.data.alert.id)
+		toast_requested.emit("Pinned to %s as evidence" % session.incident().alert.id)
 	else:
 		toast_requested.emit("✓ Task complete: %s" % newly[0])
 	return true

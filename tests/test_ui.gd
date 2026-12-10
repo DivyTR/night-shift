@@ -53,7 +53,7 @@ func test_guided_play_through() -> void:
 	check(main.status_text().contains("contains"), "zero rows after == hints at contains")
 
 	main.session.assign()
-	for cp: Dictionary in main.session.data.checkpoints:
+	for cp: Dictionary in main.session.incident().checkpoints:
 		var r: Dictionary = main.run_query(cp.how)
 		var index: int = -1
 		for i in r.row_ids.size():
@@ -86,7 +86,7 @@ func test_standard_mode_hides_task_progress() -> void:
 
 func test_entity_card_by_mode() -> void:
 	await _load_main("standard", true)
-	var account: Dictionary = main.session.data.alert.entities[0]
+	var account: Dictionary = main.session.incident().alert.entities[0]
 	main.incidents.entity_selected.emit(account)
 	check(main.entity_card.visible, "entity card opens")
 	check(not main.entity_card._lookup.visible, "no ready-made lookup in Standard mode")
@@ -144,3 +144,60 @@ func test_autocomplete_in_editor() -> void:
 func teardown() -> void:
 	if is_instance_valid(main):
 		main.queue_free()
+
+
+func _pin_tasks_via_ui(i: int) -> void:
+	main.session.set_active(i)
+	for cp: Dictionary in main.session.incident(i).checkpoints:
+		if str(cp.row_ids[0]).begins_with("m-"):
+			main.show_app("mail")
+			main.mail.open_message(cp.row_ids[0])
+			main.mail.pin_current()
+			main.show_app("siem")
+			continue
+		var r: Dictionary = main.run_query(cp.how)
+		var index: int = r.row_ids.find(cp.row_ids[0])
+		if index < 0:
+			for j in r.row_ids.size():
+				if cp.row_ids.has(r.row_ids[j]):
+					index = j
+					break
+		check(index >= 0 and main.logs.pin_result_row(index), "%s pinned via UI" % cp.id)
+
+
+func test_full_shift_through_ui() -> void:
+	await _load_main("standard", true)
+	var arrived: Array = []
+	main.session.incident_arrived.connect(func(id: String) -> void: arrived.append(id))
+	main.incidents.open_incident(0)
+	main.session.assign()
+	_pin_tasks_via_ui(0)
+	var d1: Dictionary = main.close_with("BenignPositive", "Travel.")
+	check_eq(d1.star_count, 3, "incident 1: three stars")
+	check_eq(arrived, ["ALR-10447"], "incident 2 arrives once incident 1 is closed")
+	check_eq(main.room.open_incidents, 1, "wallboard shows the new incident")
+	main.debrief.continue_requested.emit()
+	check(not main.debrief.visible, "back to the queue")
+	main.incidents.open_incident(1)
+	check_eq(main.session.active, 1, "incident 2 is active")
+	main.session.assign()
+	_pin_tasks_via_ui(1)
+	var d2: Dictionary = main.close_with("TruePositive", "AiTM phishing, BEC.",
+		["reset_password", "revoke_sessions", "remove_rule", "block_sender", "notify_users", "escalate"])
+	check(d2.correct, "incident 2 classified correctly")
+	check_eq(d2.response_mistakes, 0, "proportionate containment")
+	check_eq(d2.star_count, 3, "incident 2: three stars")
+	main.debrief.continue_requested.emit()
+	check(main.debrief._replay.visible, "shift summary shown with replay")
+	check_eq(main.session.shift_summary().stars, 6, "six of six stars")
+	check_eq(main.room.open_incidents, 0, "wallboard all clear")
+
+
+func test_closed_incident_takes_no_more_evidence() -> void:
+	await _load_main("standard", true)
+	main.close_with("BenignPositive")
+	main.session.set_active(0)
+	var r: Dictionary = main.run_query("SigninLogs | take 1")
+	check(r.ok, "query runs")
+	check(not main.logs.pin_result_row(0), "can't pin to a closed incident")
+	check(main.status_text().contains("closed"), "explains why")

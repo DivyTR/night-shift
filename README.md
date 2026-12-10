@@ -21,7 +21,7 @@ Then:
 1. Open Godot, choose **Import**, and select `project.godot`.
 2. Press **F5** (Run Project).
 
-## How to play case 1
+## How to play
 
 You are the night-shift analyst at a desktop with the **Nightjar SIEM** open (a
 fictional product).
@@ -36,7 +36,14 @@ fictional product).
    with the value to copy or insert into your query.
 5. **Pin evidence:** select a result row and press **P**, or use *Pin as evidence* on an
    email.
-6. **Close the incident** with a classification and a closing comment.
+6. **Close the incident** with a classification, your response actions (reset password,
+   revoke sessions, remove a mailbox rule, block a sender, warn users, disable the account,
+   isolate the device, escalate) and a closing comment.
+7. **More incidents arrive during the shift.** The shift ends when all are closed.
+
+The shift has two incidents: ALR-10442, a late-night sign-in from abroad, and
+ALR-10447, which arrives at 03:08: an inbox rule created after a sign-in from an
+unfamiliar IP.
 
 ### Difficulty
 
@@ -57,7 +64,7 @@ clock and does not track SLAs.
 
 | Star | How to earn it |
 |---|---|
-| Right call | The classification matches the ground truth (50 points) |
+| Right call | Correct classification (50 points) and a proportionate response: every required action, no harmful ones (−10 points per mistake) |
 | Thorough | Every task is backed by pinned evidence (10 points per task) |
 | Clean | No known noise pinned (−10 points per noise item), and evidence for at least half the tasks |
 
@@ -104,8 +111,8 @@ scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, 
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  Case loading, pinned evidence, tasks and scoring
 assets/fonts/               Inter and JetBrains Mono NL (SIL Open Font License)
-data/cases/case01.json      Case 1, generated: do not edit by hand
-tools/build_case01.py       Seeded generator for case 1
+data/shifts/shift01.json    The shift: dataset + incidents; generated, do not edit by hand
+tools/build_shift01.py      Seeded generator for the shift (shared world + one story per incident)
 tests/                      Headless tests (no addon needed)
 ```
 
@@ -120,14 +127,14 @@ Tests cover the query language and autocomplete, a consistency check of the case
 file (every task's evidence exists and its hint query finds it; decoys never overlap
 evidence), scoring and stars, and UI tests that play case 1 end to end. `tests/run.sh`
 also fails if the engine logs any script error, which GDScript otherwise swallows. CI runs them on every push and
-also checks that `data/cases/` matches the output of its generator.
+also checks that `data/shifts/` matches the output of its generator.
 
-## Changing case 1
+## Changing the shift
 
-Edit `tools/build_case01.py`, then run:
+Edit `tools/build_shift01.py`, then run:
 
 ```bash
-python3 tools/build_case01.py
+python3 tools/build_shift01.py
 ```
 
 ## Safety

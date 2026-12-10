@@ -12,7 +12,7 @@ const LoginScreen := preload("res://scripts/ui/login_screen.gd")
 const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
-const CASE_PATH := "res://data/cases/case01.json"
+const SHIFT_PATH := "res://data/shifts/shift01.json"
 const APP_NAME := "Nightjar SIEM"
 
 var session := CaseSession.new()
@@ -39,7 +39,7 @@ var _toast_tween: Tween
 
 func _ready() -> void:
 	theme = Style.make_theme()
-	var err := session.load_from_file(CASE_PATH)
+	var err := session.load_from_file(SHIFT_PATH)
 	if err != "":
 		_show_fatal(err)
 		return
@@ -123,8 +123,8 @@ func status_text() -> String:
 	return logs.status_text()
 
 
-func close_with(classification: String, comment := "") -> Dictionary:
-	close_dialog.choose(classification, comment)
+func close_with(classification: String, comment := "", actions: Array = []) -> Dictionary:
+	close_dialog.choose(classification, comment, actions)
 	return debrief.last
 
 
@@ -177,6 +177,8 @@ func _build() -> void:
 	debrief = DebriefView.new()
 	debrief.setup()
 	debrief.replay_requested.connect(func() -> void: get_tree().reload_current_scene())
+	debrief.continue_requested.connect(_on_debrief_continue)
+	session.incident_arrived.connect(_on_incident_arrived)
 	add_child(debrief)
 	_build_toast()
 
@@ -188,6 +190,7 @@ func _build() -> void:
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	room = OfficeRoom.new()
 	room.laptop_opened.connect(_on_laptop_opened)
+	_update_wallboard.call_deferred()
 	add_child(room)
 	room.grab_focus.call_deferred()
 
@@ -405,9 +408,40 @@ func _on_investigate(query: String) -> void:
 		logs.editor().grab_focus()
 
 
-func _on_close_confirmed(classification: String, comment: String) -> void:
-	var d := session.close_case(classification, comment)
-	debrief.show_report(d)
+func _on_close_confirmed(classification: String, comment: String, actions: Array) -> void:
+	var d := session.close_case(classification, comment, actions)
+	debrief.show_report(d, session.all_closed())
+	_update_wallboard()
+
+
+func _on_debrief_continue() -> void:
+	if session.all_closed():
+		debrief.show_summary(session.shift_summary())
+		return
+	debrief.visible = false
+	show_app("siem")
+	show_page("incidents")
+	incidents.show_queue()
+
+
+func _on_incident_arrived(incident_id: String) -> void:
+	var inc := session.incident(session.index_of(incident_id))
+	toast("New incident: %s  ·  %s  ·  %s" % [incident_id, inc.alert.severity, inc.alert.rule])
+	_update_wallboard()
+
+
+## Mirrors the open incident count on the office wallboard.
+func _update_wallboard() -> void:
+	if room == null:
+		return
+	room.open_incidents = session.open_count()
+	var worst := ""
+	for i: int in session.arrived_indices():
+		if not session.is_closed(i):
+			var sev: String = session.incident(i).alert.severity
+			if worst == "" or (sev == "High") or (sev == "Medium" and worst == "Low"):
+				worst = sev
+	room.worst_severity = worst
 
 
 func _show_fatal(msg: String) -> void:

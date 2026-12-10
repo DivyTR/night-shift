@@ -1,36 +1,10 @@
 {
- "format_version": 3,
- "id": "case01",
- "title": "Late-night sign-in from abroad",
+ "format_version": 4,
+ "id": "shift01",
+ "title": "Night shift, Thu 10 Dec",
  "company": "Halden & Rowe (placeholder name)",
- "shift_clock": "2026-12-10T02:31:00Z",
  "analyst": "j.doe",
- "alert": {
-  "id": "ALR-10442",
-  "rule": "Sign-in from a country not seen for this user in 30 days",
-  "severity": "Medium",
-  "time": "2026-12-10T02:14:37Z",
-  "user": "lena.marsh@haldenrowe.example",
-  "host": "LAPTOP-LM01",
-  "summary": "Successful sign-in to Outlook from Lisbon, Portugal (PT). This user's sign-ins in the last 30 days were all from Great Britain (GB).",
-  "entities": [
-   {
-    "type": "Account",
-    "value": "lena.marsh@haldenrowe.example",
-    "query": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
-   },
-   {
-    "type": "Host",
-    "value": "LAPTOP-LM01",
-    "query": "Devices | where DeviceName == \"LAPTOP-LM01\""
-   },
-   {
-    "type": "IP",
-    "value": "192.0.2.44",
-    "query": "SigninLogs | where IPAddress == \"192.0.2.44\""
-   }
-  ]
- },
+ "shift_clock": "2026-12-10T02:31:00Z",
  "queue": [
   {
    "id": "ALR-10440",
@@ -61,13 +35,16 @@
    "created": "2026-12-09T19:20:03Z",
    "classification": "BenignPositive",
    "note": "Quarter-end export by Finance, confirmed with Aisha Karim."
-  }
- ],
- "comments": [
+  },
   {
-   "author": "Priya Shah (evening shift)",
-   "time": "2026-12-10T02:28:00Z",
-   "text": "Came in just after 02:00 and I didn't get to it before handover. My handover notes are in your mail."
+   "id": "ALR-10435",
+   "title": "Sign-in from a country not seen: aisha.karim",
+   "severity": "Medium",
+   "status": "Closed",
+   "owner": "Priya Shah",
+   "created": "2026-12-09T17:47:31Z",
+   "classification": "BenignPositive",
+   "note": "Frankfurt sign-in. User didn't answer; probably a VPN. Closing."
   }
  ],
  "mail": [
@@ -118,38 +95,24 @@
    "time": "2026-12-10T02:28:00Z",
    "subject": "Shift handover, 10 Dec",
    "body": "Evening, night shift!\n\n- Quiet evening. One open alert (ALR-10442) came in just after 02:00; I didn't get to it.\n- Known noise: Tom Bryce's old phone keeps failing sign-ins from Amsterdam. IT has it under INC-5521; ignore it unless a sign-in succeeds.\n- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n\nHave a good one,\nPriya"
+  },
+  {
+   "id": "m-07",
+   "from": "Phish Report",
+   "to": "SOC team",
+   "time": "2026-12-09T18:04:40Z",
+   "subject": "[User report] Overdue invoice INV-88213 - payment required",
+   "body": "Reported by: Sam Okoro\nOriginal sender: Northgate Freight Accounts <billing@northgate-freight-invoices.example>\nLink in message: https://northgate-freight-invoices.example/view/88213\n\nUser comment: \"We don't usually get invoices in HR. Looks off?\"\n\nStatus: awaiting analyst review"
+  },
+  {
+   "id": "m-08",
+   "from": "HR",
+   "to": "All staff",
+   "time": "2026-12-09T09:00:00Z",
+   "subject": "December payroll date",
+   "body": "December salaries will be paid on Friday 19 December because of the holidays."
   }
  ],
- "sla": {
-  "name": "Medium severity",
-  "acknowledge_minutes": 30,
-  "resolve_minutes": 120
- },
- "playbook": {
-  "name": "Suspicious sign-in triage",
-  "steps": [
-   {
-    "id": "pb1",
-    "text": "Find the raw sign-in event behind the alert."
-   },
-   {
-    "id": "pb2",
-    "text": "Compare it with the user's normal sign-in pattern."
-   },
-   {
-    "id": "pb3",
-    "text": "Check whether the device is known and trusted."
-   },
-   {
-    "id": "pb4",
-    "text": "Look for a legitimate reason for the activity."
-   },
-   {
-    "id": "pb5",
-    "text": "Look for signs of password guessing or attacker follow-up."
-   }
-  ]
- },
  "tables": {
   "SigninLogs": {
    "description": "One row per sign-in attempt to company apps.",
@@ -164,6 +127,14 @@
     "DeviceId",
     "ResultType",
     "ResultDescription",
+    "MfaDetail"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "UserPrincipalName",
+    "IPAddress",
+    "City",
+    "DeviceName",
     "MfaDetail"
    ],
    "rows": [
@@ -742,7 +713,7 @@
      "_id": "si-041"
     },
     {
-     "TimeGenerated": "2026-12-08T21:37:19Z",
+     "TimeGenerated": "2026-12-08T21:44:13Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Warehouse Portal",
      "IPAddress": "203.0.113.10",
@@ -756,7 +727,7 @@
      "_id": "si-042"
     },
     {
-     "TimeGenerated": "2026-12-08T21:37:58Z",
+     "TimeGenerated": "2026-12-08T21:45:00Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -770,7 +741,7 @@
      "_id": "si-043"
     },
     {
-     "TimeGenerated": "2026-12-08T21:46:02Z",
+     "TimeGenerated": "2026-12-08T21:54:33Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Warehouse Portal",
      "IPAddress": "203.0.113.10",
@@ -784,7 +755,7 @@
      "_id": "si-044"
     },
     {
-     "TimeGenerated": "2026-12-08T21:49:22Z",
+     "TimeGenerated": "2026-12-08T21:58:31Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -798,7 +769,7 @@
      "_id": "si-045"
     },
     {
-     "TimeGenerated": "2026-12-08T21:50:06Z",
+     "TimeGenerated": "2026-12-08T21:59:22Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -812,7 +783,7 @@
      "_id": "si-046"
     },
     {
-     "TimeGenerated": "2026-12-09T00:13:43Z",
+     "TimeGenerated": "2026-12-09T00:49:36Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Outlook",
      "IPAddress": "203.0.113.10",
@@ -826,7 +797,7 @@
      "_id": "si-047"
     },
     {
-     "TimeGenerated": "2026-12-09T00:14:41Z",
+     "TimeGenerated": "2026-12-09T00:50:44Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Warehouse Portal",
      "IPAddress": "203.0.113.10",
@@ -840,7 +811,7 @@
      "_id": "si-048"
     },
     {
-     "TimeGenerated": "2026-12-09T00:21:59Z",
+     "TimeGenerated": "2026-12-09T00:59:23Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -854,7 +825,7 @@
      "_id": "si-049"
     },
     {
-     "TimeGenerated": "2026-12-09T00:40:18Z",
+     "TimeGenerated": "2026-12-09T01:21:05Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -868,7 +839,7 @@
      "_id": "si-050"
     },
     {
-     "TimeGenerated": "2026-12-09T02:01:08Z",
+     "TimeGenerated": "2026-12-09T02:56:54Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -1596,6 +1567,20 @@
      "_id": "si-102"
     },
     {
+     "TimeGenerated": "2026-12-09T17:47:30Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.150",
+     "City": "Frankfurt",
+     "Country": "DE",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-103"
+    },
+    {
      "TimeGenerated": "2026-12-09T17:49:07Z",
      "UserPrincipalName": "mei.tanaka@haldenrowe.example",
      "AppDisplayName": "Warehouse Portal",
@@ -1607,10 +1592,10 @@
      "ResultType": 0,
      "ResultDescription": "Success",
      "MfaDetail": "MFA completed (Authenticator app)",
-     "_id": "si-103"
+     "_id": "si-104"
     },
     {
-     "TimeGenerated": "2026-12-09T21:06:44Z",
+     "TimeGenerated": "2026-12-09T21:07:59Z",
      "UserPrincipalName": "ellie.ward@haldenrowe.example",
      "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
@@ -1621,10 +1606,10 @@
      "ResultType": 0,
      "ResultDescription": "Success",
      "MfaDetail": "Not required (trusted office network)",
-     "_id": "si-104"
+     "_id": "si-105"
     },
     {
-     "TimeGenerated": "2026-12-09T21:35:58Z",
+     "TimeGenerated": "2026-12-09T21:42:37Z",
      "UserPrincipalName": "dev.chauhan@haldenrowe.example",
      "AppDisplayName": "Outlook",
      "IPAddress": "203.0.113.10",
@@ -1635,7 +1620,7 @@
      "ResultType": 0,
      "ResultDescription": "Success",
      "MfaDetail": "Not required (trusted office network)",
-     "_id": "si-105"
+     "_id": "si-106"
     },
     {
      "TimeGenerated": "2026-12-09T22:03:00Z",
@@ -1649,20 +1634,6 @@
      "ResultType": 50126,
      "ResultDescription": "Invalid username or password",
      "MfaDetail": "Not reached",
-     "_id": "si-106"
-    },
-    {
-     "TimeGenerated": "2026-12-09T22:30:27Z",
-     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
-     "AppDisplayName": "Teams",
-     "IPAddress": "203.0.113.10",
-     "City": "Manchester",
-     "Country": "GB",
-     "DeviceName": "LAPTOP-DC11",
-     "DeviceId": "dvc-e1c29267",
-     "ResultType": 0,
-     "ResultDescription": "Success",
-     "MfaDetail": "Not required (trusted office network)",
      "_id": "si-107"
     },
     {
@@ -1680,14 +1651,14 @@
      "_id": "si-108"
     },
     {
-     "TimeGenerated": "2026-12-09T22:44:09Z",
-     "UserPrincipalName": "ellie.ward@haldenrowe.example",
-     "AppDisplayName": "Outlook",
+     "TimeGenerated": "2026-12-09T22:47:12Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
      "IPAddress": "203.0.113.10",
      "City": "Manchester",
      "Country": "GB",
-     "DeviceName": "LAPTOP-EW12",
-     "DeviceId": "dvc-e9c2b431",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
      "ResultType": 0,
      "ResultDescription": "Success",
      "MfaDetail": "Not required (trusted office network)",
@@ -1708,21 +1679,21 @@
      "_id": "si-110"
     },
     {
-     "TimeGenerated": "2026-12-09T23:33:41Z",
-     "UserPrincipalName": "tom.bryce@haldenrowe.example",
-     "AppDisplayName": "Exchange ActiveSync",
-     "IPAddress": "198.51.100.200",
-     "City": "Amsterdam",
-     "Country": "NL",
-     "DeviceName": "(unregistered)",
-     "DeviceId": "",
-     "ResultType": 50126,
-     "ResultDescription": "Invalid username or password",
-     "MfaDetail": "Not reached",
+     "TimeGenerated": "2026-12-09T23:03:27Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
      "_id": "si-111"
     },
     {
-     "TimeGenerated": "2026-12-10T00:03:02Z",
+     "TimeGenerated": "2026-12-09T23:33:41Z",
      "UserPrincipalName": "tom.bryce@haldenrowe.example",
      "AppDisplayName": "Exchange ActiveSync",
      "IPAddress": "198.51.100.200",
@@ -1736,7 +1707,7 @@
      "_id": "si-112"
     },
     {
-     "TimeGenerated": "2026-12-10T00:33:42Z",
+     "TimeGenerated": "2026-12-10T00:03:02Z",
      "UserPrincipalName": "tom.bryce@haldenrowe.example",
      "AppDisplayName": "Exchange ActiveSync",
      "IPAddress": "198.51.100.200",
@@ -1750,32 +1721,18 @@
      "_id": "si-113"
     },
     {
-     "TimeGenerated": "2026-12-10T00:56:31Z",
-     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
-     "AppDisplayName": "Teams",
-     "IPAddress": "203.0.113.10",
-     "City": "Manchester",
-     "Country": "GB",
-     "DeviceName": "LAPTOP-DC11",
-     "DeviceId": "dvc-e1c29267",
-     "ResultType": 0,
-     "ResultDescription": "Success",
-     "MfaDetail": "Not required (trusted office network)",
+     "TimeGenerated": "2026-12-10T00:33:42Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
      "_id": "si-114"
-    },
-    {
-     "TimeGenerated": "2026-12-10T00:57:37Z",
-     "UserPrincipalName": "ellie.ward@haldenrowe.example",
-     "AppDisplayName": "Outlook",
-     "IPAddress": "203.0.113.10",
-     "City": "Manchester",
-     "Country": "GB",
-     "DeviceName": "LAPTOP-EW12",
-     "DeviceId": "dvc-e9c2b431",
-     "ResultType": 0,
-     "ResultDescription": "Success",
-     "MfaDetail": "Not required (trusted office network)",
-     "_id": "si-115"
     },
     {
      "TimeGenerated": "2026-12-10T01:03:19Z",
@@ -1789,35 +1746,7 @@
      "ResultType": 50126,
      "ResultDescription": "Invalid username or password",
      "MfaDetail": "Not reached",
-     "_id": "si-116"
-    },
-    {
-     "TimeGenerated": "2026-12-10T01:14:28Z",
-     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
-     "AppDisplayName": "Warehouse Portal",
-     "IPAddress": "203.0.113.10",
-     "City": "Manchester",
-     "Country": "GB",
-     "DeviceName": "LAPTOP-DC11",
-     "DeviceId": "dvc-e1c29267",
-     "ResultType": 0,
-     "ResultDescription": "Success",
-     "MfaDetail": "Not required (trusted office network)",
-     "_id": "si-117"
-    },
-    {
-     "TimeGenerated": "2026-12-10T01:30:45Z",
-     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
-     "AppDisplayName": "Outlook",
-     "IPAddress": "203.0.113.10",
-     "City": "Manchester",
-     "Country": "GB",
-     "DeviceName": "LAPTOP-DC11",
-     "DeviceId": "dvc-e1c29267",
-     "ResultType": 0,
-     "ResultDescription": "Success",
-     "MfaDetail": "Not required (trusted office network)",
-     "_id": "si-118"
+     "_id": "si-115"
     },
     {
      "TimeGenerated": "2026-12-10T01:33:39Z",
@@ -1831,6 +1760,48 @@
      "ResultType": 50126,
      "ResultDescription": "Invalid username or password",
      "MfaDetail": "Not reached",
+     "_id": "si-116"
+    },
+    {
+     "TimeGenerated": "2026-12-10T01:40:19Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-117"
+    },
+    {
+     "TimeGenerated": "2026-12-10T01:41:37Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-118"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:01:36Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
      "_id": "si-119"
     },
     {
@@ -1888,15 +1859,77 @@
      "ResultDescription": "Success",
      "MfaDetail": "MFA completed (Authenticator app)",
      "_id": "si-123"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:20:53Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-124"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:34:13Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-125"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:51:19Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.150",
+     "City": "Frankfurt",
+     "Country": "DE",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA requirement satisfied by claim in the token",
+     "_id": "si-126"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:03:19Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Exchange Online",
+     "IPAddress": "198.51.100.150",
+     "City": "Frankfurt",
+     "Country": "DE",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA requirement satisfied by claim in the token",
+     "_id": "si-127"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:04:38Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-128"
     }
-   ],
-   "summary_columns": [
-    "TimeGenerated",
-    "UserPrincipalName",
-    "City",
-    "Country",
-    "DeviceName",
-    "ResultDescription"
    ]
   },
   "Devices": {
@@ -1908,6 +1941,12 @@
     "OS",
     "Compliant",
     "EnrolledOn"
+   ],
+   "summary_columns": [
+    "DeviceName",
+    "Owner",
+    "Compliant",
+    "OS"
    ],
    "rows": [
     {
@@ -2027,12 +2066,6 @@
      "EnrolledOn": "2024-03-02",
      "_id": "dv-013"
     }
-   ],
-   "summary_columns": [
-    "DeviceName",
-    "Owner",
-    "Compliant",
-    "OS"
    ]
   },
   "TravelRequests": {
@@ -2045,6 +2078,14 @@
     "ReturnDate",
     "Status",
     "ApprovedBy"
+   ],
+   "summary_columns": [
+    "RequestId",
+    "Employee",
+    "Destination",
+    "DepartDate",
+    "ReturnDate",
+    "Status"
    ],
    "rows": [
     {
@@ -2087,144 +2128,1109 @@
      "ApprovedBy": "ravi.menon@haldenrowe.example",
      "_id": "tr-004"
     }
+   ]
+  },
+  "EmailEvents": {
+   "description": "One row per email delivered to or sent from company mailboxes.",
+   "columns": [
+    "TimeGenerated",
+    "SenderAddress",
+    "RecipientAddress",
+    "Subject",
+    "DeliveryAction",
+    "UrlCount"
    ],
    "summary_columns": [
-    "RequestId",
-    "Employee",
-    "Destination",
-    "DepartDate",
-    "ReturnDate",
-    "Status"
+    "TimeGenerated",
+    "SenderAddress",
+    "RecipientAddress",
+    "Subject"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T07:19:24Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:03:47Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-002"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:13:37Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-003"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:27:52Z",
+     "SenderAddress": "clara.voss@haldenrowe.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-004"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:01:39Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-005"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:02:32Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-006"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:11:48Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-007"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:20:34Z",
+     "SenderAddress": "owen.pryce@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-008"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:14:43Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-009"
+    },
+    {
+     "TimeGenerated": "2026-12-08T11:34:50Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-010"
+    },
+    {
+     "TimeGenerated": "2026-12-08T11:49:57Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-011"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:17:46Z",
+     "SenderAddress": "mei.tanaka@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-012"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:52:39Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-013"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:10:23Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-014"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:59:48Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-015"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:57:10Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-016"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:23:06Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-017"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:51:45Z",
+     "SenderAddress": "mei.tanaka@haldenrowe.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-018"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:56:22Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-019"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:33:02Z",
+     "SenderAddress": "owen.pryce@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-020"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:51:04Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-021"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:14:19Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-022"
+    },
+    {
+     "TimeGenerated": "2026-12-09T07:04:27Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-023"
+    },
+    {
+     "TimeGenerated": "2026-12-09T07:39:35Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-024"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:09:35Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-025"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:14:38Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-026"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:19:53Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-027"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:36:25Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-028"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:03:27Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-029"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:12:00Z",
+     "SenderAddress": "accounts@northgatefreight.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Invoice INV-88190 for November",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-030"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:40:13Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-031"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:57:17Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-032"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:04:13Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-033"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:55:31Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-034"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:18:08Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-035"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:20:13Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-036"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:32:30Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-037"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:17:02Z",
+     "SenderAddress": "ravi.menon@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-038"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:54:33Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-039"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:58:27Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-040"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:03:28Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-041"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:41:08Z",
+     "SenderAddress": "clara.voss@haldenrowe.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-042"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:12:40Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-043"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:15:06Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-044"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:31:08Z",
+     "SenderAddress": "billing@northgate-freight-invoices.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Overdue invoice INV-88213 - payment required",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-045"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:31:08Z",
+     "SenderAddress": "billing@northgate-freight-invoices.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Overdue invoice INV-88213 - payment required",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-046"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:31:08Z",
+     "SenderAddress": "billing@northgate-freight-invoices.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Overdue invoice INV-88213 - payment required",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-047"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:44:16Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-048"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:04:12Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Re: Northgate Freight - updated bank details",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-049"
+    }
+   ]
+  },
+  "UrlClickEvents": {
+   "description": "Clicks on links in email, with the safe-links verdict.",
+   "columns": [
+    "TimeGenerated",
+    "AccountUpn",
+    "Url",
+    "ActionType"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "AccountUpn",
+    "Url",
+    "ActionType"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T10:25:24Z",
+     "AccountUpn": "owen.pryce@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:01:25Z",
+     "AccountUpn": "sam.okoro@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-002"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:41:40Z",
+     "AccountUpn": "ravi.menon@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-003"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:32:35Z",
+     "AccountUpn": "jon.hale@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-004"
+    },
+    {
+     "TimeGenerated": "2026-12-08T18:09:39Z",
+     "AccountUpn": "nadia.ferreira@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-005"
+    },
+    {
+     "TimeGenerated": "2026-12-08T20:20:20Z",
+     "AccountUpn": "ravi.menon@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-006"
+    },
+    {
+     "TimeGenerated": "2026-12-08T22:14:09Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://intranet.haldenrowe.example/routes",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-007"
+    },
+    {
+     "TimeGenerated": "2026-12-08T23:44:03Z",
+     "AccountUpn": "tom.bryce@haldenrowe.example",
+     "Url": "https://intranet.haldenrowe.example/routes",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-008"
+    },
+    {
+     "TimeGenerated": "2026-12-08T23:46:07Z",
+     "AccountUpn": "ravi.menon@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-009"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:31:00Z",
+     "AccountUpn": "owen.pryce@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-010"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:46:51Z",
+     "AccountUpn": "aisha.karim@haldenrowe.example",
+     "Url": "https://northgate-freight-invoices.example/view/88213",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-011"
+    },
+    {
+     "TimeGenerated": "2026-12-09T18:02:10Z",
+     "AccountUpn": "sam.okoro@haldenrowe.example",
+     "Url": "https://northgate-freight-invoices.example/view/88213",
+     "ActionType": "ClickBlocked",
+     "_id": "uc-012"
+    }
+   ]
+  },
+  "MailboxAuditLogs": {
+   "description": "Changes to mailbox settings: rules, permissions, auto-replies.",
+   "columns": [
+    "TimeGenerated",
+    "UserId",
+    "Operation",
+    "ClientIP",
+    "Details"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "UserId",
+    "Operation",
+    "ClientIP",
+    "Details"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T11:20:00Z",
+     "UserId": "clara.voss@haldenrowe.example",
+     "Operation": "New-InboxRule",
+     "ClientIP": "203.0.113.10",
+     "Details": "Name: 'Newsletters'; FromAddressContainsWords: news@; MoveToFolder: Newsletters",
+     "_id": "au-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:05:00Z",
+     "UserId": "owen.pryce@haldenrowe.example",
+     "Operation": "Add-MailboxPermission",
+     "ClientIP": "203.0.113.10",
+     "Details": "Grant FullAccess on shared mailbox dispatch@ to ellie.ward (ticket INC-5490)",
+     "_id": "au-002"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:58:00Z",
+     "UserId": "lena.marsh@haldenrowe.example",
+     "Operation": "Set-MailboxAutoReplyConfiguration",
+     "ClientIP": "198.51.100.20",
+     "Details": "AutoReplyState: Enabled; Message: 'I'm at the Lisbon Logistics Expo until 12 Dec. Jon Hale is covering.'",
+     "_id": "au-003"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:58:40Z",
+     "UserId": "aisha.karim@haldenrowe.example",
+     "Operation": "New-InboxRule",
+     "ClientIP": "198.51.100.150",
+     "Details": "Name: '..'; SubjectOrBodyContainsWords: invoice, payment, bank; MoveToFolder: RSS Feeds; MarkAsRead: True",
+     "_id": "au-004"
+    }
    ]
   }
  },
- "truth": {
-  "classification": "BenignPositive",
-  "summary": "Lena Marsh flew to Lisbon on 9 December for a trip her manager approved (TR-2304). At 02:12 she mistyped her password once, then signed in at 02:14 from her own company laptop and completed MFA. The rule fired correctly, because Portugal really was a new country for her, but the activity was legitimate. Correct outcome: close as Benign Positive, no containment.",
-  "timeline": [
-   {
-    "time": "2026-12-09T16:02:00Z",
-    "text": "Last sign-in from Manchester, on her own laptop."
-   },
-   {
-    "time": "2026-12-09 (evening)",
-    "text": "Flies to Lisbon; travel approved in TR-2304."
-   },
-   {
-    "time": "2026-12-10T02:12:05Z",
-    "text": "One failed sign-in from Lisbon: wrong password."
-   },
-   {
+ "incidents": [
+  {
+   "id": "ALR-10442",
+   "arrives_at": "2026-12-10T02:14:37Z",
+   "title": "Late-night sign-in from abroad",
+   "alert": {
+    "id": "ALR-10442",
+    "rule": "Sign-in from a country not seen for this user in 30 days",
+    "severity": "Medium",
     "time": "2026-12-10T02:14:37Z",
-    "text": "Successful sign-in with MFA from the same laptop. Alert fires."
+    "user": "lena.marsh@haldenrowe.example",
+    "host": "LAPTOP-LM01",
+    "summary": "Successful sign-in to Outlook from Lisbon, Portugal (PT). This user's sign-ins in the last 30 days were all from Great Britain (GB).",
+    "entities": [
+     {
+      "type": "Account",
+      "value": "lena.marsh@haldenrowe.example",
+      "query": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
+     },
+     {
+      "type": "Host",
+      "value": "LAPTOP-LM01",
+      "query": "Devices | where DeviceName == \"LAPTOP-LM01\""
+     },
+     {
+      "type": "IP",
+      "value": "192.0.2.44",
+      "query": "SigninLogs | where IPAddress == \"192.0.2.44\""
+     }
+    ]
    },
-   {
-    "time": "2026-12-10T02:19:50Z",
-    "text": "Opens the Warehouse Portal from the same laptop."
+   "comments": [
+    {
+     "author": "Priya Shah (evening shift)",
+     "time": "2026-12-10T02:28:00Z",
+     "text": "Came in just after 02:00 and I didn't get to it before handover. My handover notes are in your mail."
+    }
+   ],
+   "sla": {
+    "name": "Medium severity",
+    "acknowledge_minutes": 30,
+    "resolve_minutes": 120
+   },
+   "playbook": {
+    "name": "Suspicious sign-in triage",
+    "steps": [
+     {
+      "id": "pb1",
+      "text": "Find the raw sign-in event behind the alert."
+     },
+     {
+      "id": "pb2",
+      "text": "Compare it with the user's normal sign-in pattern."
+     },
+     {
+      "id": "pb3",
+      "text": "Check whether the device is known and trusted."
+     },
+     {
+      "id": "pb4",
+      "text": "Look for a legitimate reason for the activity."
+     },
+     {
+      "id": "pb5",
+      "text": "Look for signs of password guessing or attacker follow-up."
+     },
+     {
+      "id": "pb6",
+      "text": "Decide on a proportionate response."
+     }
+    ]
+   },
+   "truth": {
+    "classification": "BenignPositive",
+    "summary": "Lena Marsh flew to Lisbon on 9 December for a trip her manager approved (TR-2304). At 02:12 she mistyped her password once, then signed in at 02:14 from her own company laptop and completed MFA. The rule fired correctly, because Portugal really was a new country for her, but the activity was legitimate. Correct outcome: Benign Positive, no containment.",
+    "timeline": [
+     {
+      "time": "2026-12-09T16:02:00Z",
+      "text": "Last sign-in from Manchester, on her own laptop."
+     },
+     {
+      "time": "2026-12-09 (evening)",
+      "text": "Flies to Lisbon; travel approved in TR-2304."
+     },
+     {
+      "time": "2026-12-10T02:12:05Z",
+      "text": "One failed sign-in from Lisbon: wrong password."
+     },
+     {
+      "time": "2026-12-10T02:14:37Z",
+      "text": "Successful sign-in with MFA from the same laptop. Alert fires."
+     },
+     {
+      "time": "2026-12-10T02:19:50Z",
+      "text": "Opens the Warehouse Portal from the same laptop."
+     }
+    ],
+    "techniques": []
+   },
+   "checkpoints": [
+    {
+     "id": "cp_alert",
+     "task": "Find the sign-in that triggered the alert",
+     "finding": "The alerting sign-in: Outlook from Lisbon on LAPTOP-LM01, MFA completed",
+     "row_ids": [
+      "si-122"
+     ],
+     "why": "Always start from the raw event behind the alert, not the alert's summary.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and Country == \"PT\""
+    },
+    {
+     "id": "cp_history",
+     "task": "Review the user's sign-in history before the alert",
+     "finding": "Her earlier sign-ins were from Manchester on the same laptop",
+     "row_ids": [
+      "si-001",
+      "si-004",
+      "si-007",
+      "si-011",
+      "si-025",
+      "si-027",
+      "si-053",
+      "si-056",
+      "si-058",
+      "si-060",
+      "si-064",
+      "si-068",
+      "si-087",
+      "si-094"
+     ],
+     "why": "Last UK sign-in at 16:02, roughly ten hours before the alert: enough time for a flight, so there is no impossible travel.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
+    },
+    {
+     "id": "cp_failed",
+     "task": "Explain the failed sign-in just before the alert",
+     "finding": "The failed attempt at 02:12 was a single wrong password",
+     "row_ids": [
+      "si-121"
+     ],
+     "why": "One failure followed by a success on the same device looks like a typo, not password guessing, which shows many failures.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and ResultType != 0"
+    },
+    {
+     "id": "cp_device",
+     "task": "Verify the device used for the sign-in",
+     "finding": "The Lisbon sign-in came from Lena's own registered, compliant laptop",
+     "row_ids": [
+      "dv-001"
+     ],
+     "why": "Same DeviceId as her enrolled laptop in the Devices table. A stolen password alone does not give an attacker her managed device.",
+     "how": "Devices | where DeviceName == \"LAPTOP-LM01\""
+    },
+    {
+     "id": "cp_reason",
+     "task": "Look for a business reason for the location",
+     "finding": "Lena has approved travel to Lisbon for these dates",
+     "row_ids": [
+      "tr-002",
+      "m-01",
+      "au-003"
+     ],
+     "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager; an all-staff email and her own out-of-office say the same.",
+     "how": "TravelRequests | where Employee contains \"lena\"",
+     "how_alt": "Or: the all-staff email from Ravi Menon in Mail, or her out-of-office setting in the mailbox audit log."
+    }
+   ],
+   "decoys": [
+    {
+     "label": "Tom Bryce's failed sign-ins from Amsterdam",
+     "row_ids": [
+      "si-107",
+      "si-108",
+      "si-110",
+      "si-112",
+      "si-113",
+      "si-114",
+      "si-115",
+      "si-116",
+      "si-120",
+      "si-125",
+      "si-128"
+     ],
+     "why": "Known noise from the handover (INC-5521), unrelated to Lena's alert."
+    },
+    {
+     "label": "Jon Hale's non-compliant laptop",
+     "row_ids": [
+      "dv-009"
+     ],
+     "why": "A real hygiene issue, but nothing to do with this alert."
+    },
+    {
+     "label": "The IT ticket about Tom's phone (INC-5521)",
+     "row_ids": [
+      "m-05"
+     ],
+     "why": "Explains known noise for a different user; not evidence about Lena."
+    }
+   ],
+   "responses": {
+    "required": [],
+    "recommended": [],
+    "none_needed": true,
+    "harmful": {
+     "reset_password": "Forces a travelling colleague to reset her password mid-trip for legitimate activity.",
+     "revoke_sessions": "Signs Lena out of everything abroad for legitimate activity.",
+     "disable_account": "Locks a Key Account Manager out during a customer expo, for approved travel.",
+     "isolate_host": "Cuts her laptop off the network although nothing on it is suspicious.",
+     "escalate": "Pages the shift lead at 3 am for approved business travel."
+    }
+   },
+   "feedback": {
+    "TruePositive": "Nothing here points to compromise: own managed laptop, approved travel, MFA completed, and a believable gap since the last UK sign-in.",
+    "BenignPositive": "The activity really happened and the rule matched it, but it was legitimate business travel.",
+    "FalsePositive": "False Positive is for when the rule fires on activity that did not happen or does not match the rule. Here the sign-in really came from a new country, so the rule worked; the activity was simply legitimate: Benign Positive."
    }
-  ]
- },
- "checkpoints": [
-  {
-   "id": "cp_alert",
-   "task": "Find the sign-in that triggered the alert",
-   "finding": "The alerting sign-in: Outlook from Lisbon on LAPTOP-LM01, MFA completed",
-   "row_ids": [
-    "si-122"
-   ],
-   "why": "Always start from the raw event behind the alert, not the alert's summary.",
-   "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and Country == \"PT\""
   },
   {
-   "id": "cp_history",
-   "task": "Review the user's sign-in history before the alert",
-   "finding": "Her earlier sign-ins were from Manchester on the same laptop",
-   "row_ids": [
-    "si-001",
-    "si-004",
-    "si-007",
-    "si-011",
-    "si-025",
-    "si-027",
-    "si-053",
-    "si-056",
-    "si-058",
-    "si-060",
-    "si-064",
-    "si-068",
-    "si-087",
-    "si-094"
+   "id": "ALR-10447",
+   "arrives_at": "2026-12-10T03:08:12Z",
+   "title": "Inbox rule after an unfamiliar sign-in",
+   "alert": {
+    "id": "ALR-10447",
+    "rule": "Suspicious inbox rule created after a sign-in from an unfamiliar IP",
+    "severity": "High",
+    "time": "2026-12-10T03:08:12Z",
+    "user": "aisha.karim@haldenrowe.example",
+    "host": "-",
+    "summary": "A new inbox rule was created for aisha.karim@haldenrowe.example minutes after a sign-in from 198.51.100.150 (Frankfurt, DE). The rule moves messages and marks them as read.",
+    "entities": [
+     {
+      "type": "Account",
+      "value": "aisha.karim@haldenrowe.example",
+      "query": "SigninLogs | where UserPrincipalName == \"aisha.karim@haldenrowe.example\" | order by TimeGenerated desc"
+     },
+     {
+      "type": "IP",
+      "value": "198.51.100.150",
+      "query": "SigninLogs | where IPAddress == \"198.51.100.150\""
+     },
+     {
+      "type": "Inbox rule",
+      "value": "..",
+      "query": "MailboxAuditLogs | where UserId == \"aisha.karim@haldenrowe.example\""
+     }
+    ]
+   },
+   "comments": [],
+   "sla": {
+    "name": "High severity",
+    "acknowledge_minutes": 15,
+    "resolve_minutes": 60
+   },
+   "playbook": {
+    "name": "Phishing and mailbox compromise triage",
+    "steps": [
+     {
+      "id": "pb1",
+      "text": "Find out how the attacker could have got in."
+     },
+     {
+      "id": "pb2",
+      "text": "Work out who received the lure and who acted on it."
+     },
+     {
+      "id": "pb3",
+      "text": "Check the sign-ins that followed, and from where."
+     },
+     {
+      "id": "pb4",
+      "text": "Look for mailbox changes: rules, forwarding, delegates."
+     },
+     {
+      "id": "pb5",
+      "text": "Find out what the attacker did with the access."
+     },
+     {
+      "id": "pb6",
+      "text": "Contain the account and protect other users."
+     }
+    ]
+   },
+   "truth": {
+    "classification": "TruePositive",
+    "summary": "A phishing email posing as a supplier invoice reached Aisha, Mei and Sam at 17:31. Aisha opened the link at 17:46 and logged in on a fake page that relayed her login to the real service, so the attacker's server at 198.51.100.150 signed in as her (she approved the MFA prompt herself) and captured her session. The evening shift closed that sign-in alert as a probable VPN. At 02:51 the attacker reused the stolen session token, created an inbox rule hiding mail about invoices, payments and banks, and at 03:04 emailed Mei from Aisha's account asking her to change the supplier's bank details. Sam's click was blocked. Correct outcome: True Positive; reset the password AND revoke sessions (a reset alone leaves the stolen token working), remove the rule, block the sender, warn Mei, and escalate.",
+    "timeline": [
+     {
+      "time": "2026-12-09T17:31:08Z",
+      "text": "Phishing email posing as Northgate Freight reaches three people."
+     },
+     {
+      "time": "2026-12-09T17:46:51Z",
+      "text": "Aisha opens the link."
+     },
+     {
+      "time": "2026-12-09T17:47:30Z",
+      "text": "Sign-in as Aisha from the attacker's server in Frankfurt, MFA approved by her."
+     },
+     {
+      "time": "2026-12-09T18:02:10Z",
+      "text": "Sam's click on the same link is blocked."
+     },
+     {
+      "time": "2026-12-10T02:51:19Z",
+      "text": "Attacker reuses the stolen session: no password or MFA needed."
+     },
+     {
+      "time": "2026-12-10T02:58:40Z",
+      "text": "Inbox rule hides mail about invoices, payments and banks."
+     },
+     {
+      "time": "2026-12-10T03:04:12Z",
+      "text": "Fraudulent 'updated bank details' email from Aisha's account to Mei."
+     },
+     {
+      "time": "2026-12-10T03:08:12Z",
+      "text": "Alert fires."
+     }
+    ],
+    "techniques": [
+     {
+      "id": "T1566.002",
+      "name": "Phishing: Spearphishing Link"
+     },
+     {
+      "id": "T1557",
+      "name": "Adversary-in-the-Middle"
+     },
+     {
+      "id": "T1550.004",
+      "name": "Use Alternate Authentication Material: Web Session Cookie"
+     },
+     {
+      "id": "T1564.008",
+      "name": "Hide Artifacts: Email Hiding Rules"
+     },
+     {
+      "id": "T1534",
+      "name": "Internal Spearphishing"
+     }
+    ]
+   },
+   "checkpoints": [
+    {
+     "id": "cp_email",
+     "task": "Identify the phishing email Aisha received",
+     "finding": "A fake Northgate Freight invoice from a look-alike domain, with one link",
+     "row_ids": [
+      "em-045",
+      "m-07"
+     ],
+     "why": "northgate-freight-invoices.example is not the supplier's real domain (northgatefreight.example).",
+     "how": "EmailEvents | where RecipientAddress == \"aisha.karim@haldenrowe.example\" | order by TimeGenerated desc",
+     "how_alt": "Or: Sam Okoro's report of the same email in Mail."
+    },
+    {
+     "id": "cp_click",
+     "task": "Confirm whether Aisha opened the link",
+     "finding": "Aisha's click on the phishing link was allowed at 17:46",
+     "row_ids": [
+      "uc-011"
+     ],
+     "why": "An allowed click on a credential-phishing link is the moment the account was put at risk.",
+     "how": "UrlClickEvents | where AccountUpn == \"aisha.karim@haldenrowe.example\""
+    },
+    {
+     "id": "cp_aitm",
+     "task": "Find the sign-in that followed the click",
+     "finding": "40 seconds later, a sign-in as Aisha from Frankfurt with MFA completed",
+     "row_ids": [
+      "si-103"
+     ],
+     "why": "A fake page relayed her login, so the attacker's server signed in and Aisha approved MFA herself. MFA did not stop it.",
+     "how": "SigninLogs | where UserPrincipalName == \"aisha.karim@haldenrowe.example\" and Country != \"GB\""
+    },
+    {
+     "id": "cp_replay",
+     "task": "Find the attacker's sign-ins tonight",
+     "finding": "Sign-ins at 02:51 and 03:03 satisfied by a token claim: a stolen session being reused",
+     "row_ids": [
+      "si-126",
+      "si-127"
+     ],
+     "why": "'MFA requirement satisfied by claim in the token' with no password means a session token is being replayed; a password reset alone won't stop it.",
+     "how": "SigninLogs | where IPAddress == \"198.51.100.150\""
+    },
+    {
+     "id": "cp_rule",
+     "task": "Find the mailbox change behind the alert",
+     "finding": "An inbox rule named '..' hiding mail about invoices, payments and banks",
+     "row_ids": [
+      "au-004"
+     ],
+     "why": "Hiding replies about payments keeps the victim from noticing the fraud.",
+     "how": "MailboxAuditLogs | where UserId == \"aisha.karim@haldenrowe.example\""
+    },
+    {
+     "id": "cp_bec",
+     "task": "Find out what the attacker did with the access",
+     "finding": "An email from Aisha's account asking Mei to change the supplier's bank details",
+     "row_ids": [
+      "em-049"
+     ],
+     "why": "This is the goal: redirect a real supplier payment to the attacker. Mei must be warned before she acts on it.",
+     "how": "EmailEvents | where SenderAddress == \"aisha.karim@haldenrowe.example\""
+    },
+    {
+     "id": "cp_scope",
+     "task": "Check who else received the lure",
+     "finding": "Mei and Sam got the same email; Sam's click was blocked",
+     "row_ids": [
+      "em-046",
+      "em-047",
+      "uc-012"
+     ],
+     "why": "Scoping tells you whether there is more than one compromised account.",
+     "how": "EmailEvents | where SenderAddress == \"billing@northgate-freight-invoices.example\""
+    }
    ],
-   "why": "Last UK sign-in at 16:02, roughly ten hours before the alert: enough time for a flight, so there is no impossible travel.",
-   "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
-  },
-  {
-   "id": "cp_failed",
-   "task": "Explain the failed sign-in just before the alert",
-   "finding": "The failed attempt at 02:12 was a single wrong password",
-   "row_ids": [
-    "si-121"
+   "decoys": [
+    {
+     "label": "The genuine Northgate Freight invoice",
+     "row_ids": [
+      "em-030"
+     ],
+     "why": "Sent from the supplier's real domain; it's what the phishing email imitated."
+    },
+    {
+     "label": "Clara Voss's newsletter rule",
+     "row_ids": [
+      "au-001"
+     ],
+     "why": "An ordinary inbox rule created from the office; not every rule is malicious."
+    },
+    {
+     "label": "Lena Marsh's out-of-office",
+     "row_ids": [
+      "au-003"
+     ],
+     "why": "A normal mailbox setting change, unrelated to this incident."
+    },
+    {
+     "label": "Tom Bryce's failed sign-ins from Amsterdam",
+     "row_ids": [
+      "si-107",
+      "si-108",
+      "si-110",
+      "si-112",
+      "si-113",
+      "si-114",
+      "si-115",
+      "si-116",
+      "si-120",
+      "si-125",
+      "si-128"
+     ],
+     "why": "Known noise (INC-5521), unrelated to Aisha."
+    }
    ],
-   "why": "One failure followed by a success on the same device looks like a typo, not password guessing, which shows many failures.",
-   "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and ResultType != 0"
-  },
-  {
-   "id": "cp_device",
-   "task": "Verify the device used for the sign-in",
-   "finding": "The Lisbon sign-in came from Lena's own registered, compliant laptop",
-   "row_ids": [
-    "dv-001"
-   ],
-   "why": "Same DeviceId as her enrolled laptop in the Devices table. A stolen password alone does not give an attacker her managed device.",
-   "how": "Devices | where DeviceName == \"LAPTOP-LM01\""
-  },
-  {
-   "id": "cp_reason",
-   "task": "Look for a business reason for the location",
-   "finding": "Lena has approved travel to Lisbon for these dates",
-   "row_ids": [
-    "tr-002",
-    "m-01"
-   ],
-   "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager, and an all-staff email announced the trip.",
-   "how": "TravelRequests | where Employee contains \"lena\"",
-   "how_alt": "Or: the all-staff email from Ravi Menon about the Lisbon Logistics Expo, in Mail."
+   "responses": {
+    "required": [
+     "reset_password",
+     "revoke_sessions",
+     "remove_rule"
+    ],
+    "recommended": [
+     "block_sender",
+     "notify_users",
+     "escalate"
+    ],
+    "harmful": {
+     "isolate_host": "Aisha's laptop wasn't involved: the attacker used a stolen session from their own server. Isolating it doesn't remove them."
+    },
+    "why": {
+     "reset_password": "The attacker knows her password.",
+     "revoke_sessions": "A stolen session token keeps working after a password reset until it is revoked.",
+     "remove_rule": "Otherwise replies about the fraudulent payment stay hidden from Aisha.",
+     "block_sender": "Stops more lures from the look-alike domain.",
+     "notify_users": "Mei has a fraudulent bank-details request in her inbox.",
+     "escalate": "Active payment fraud on a Finance account warrants the shift lead."
+    }
+   },
+   "feedback": {
+    "TruePositive": "A real compromise with an attacker active tonight.",
+    "BenignPositive": "Not benign: the rule was created from attacker infrastructure using a stolen session, and a fraudulent payment request followed.",
+    "FalsePositive": "The rule fired on activity that really happened, and that activity was malicious: True Positive."
+   }
   }
- ],
- "decoys": [
-  {
-   "label": "Tom Bryce's failed sign-ins from Amsterdam",
-   "row_ids": [
-    "si-106",
-    "si-108",
-    "si-110",
-    "si-111",
-    "si-112",
-    "si-113",
-    "si-116",
-    "si-119",
-    "si-120"
-   ],
-   "why": "Known noise from the handover (INC-5521), unrelated to Lena's alert."
-  },
-  {
-   "label": "Jon Hale's non-compliant laptop",
-   "row_ids": [
-    "dv-009"
-   ],
-   "why": "A real hygiene issue, but nothing to do with this alert."
-  },
-  {
-   "label": "The IT ticket about Tom's phone (INC-5521)",
-   "row_ids": [
-    "m-05"
-   ],
-   "why": "Explains known noise for a different user; not evidence about Lena."
-  }
- ],
- "feedback": {
-  "TruePositive": "Nothing here points to compromise: own managed laptop, approved travel, MFA completed, and a believable gap since the last UK sign-in. Escalating would wake the shift lead and could lock a travelling colleague out.",
-  "BenignPositive": "The activity really happened and the rule matched it, but it was legitimate business travel.",
-  "FalsePositive": "False Positive is for when the rule fires on activity that did not happen or does not match the rule. Here the sign-in really came from a new country, so the rule worked; the activity was simply legitimate: Benign Positive."
- }
+ ]
 }

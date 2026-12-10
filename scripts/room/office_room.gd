@@ -17,6 +17,8 @@ const MAX_X := 1210.0
 var player_x := 190.0
 var facing := 1.0
 var shift_clock := "02:31"
+var open_incidents := 1
+var worst_severity := "Medium"
 var _walk := 0.0
 var _moving := false
 var _time := 0.0
@@ -178,8 +180,10 @@ func _draw_wall_items() -> void:
 	draw_rect(Rect2(570, 230, 230, 130), Color("0a0e13"))
 	draw_rect(Rect2(570, 230, 230, 130), Color("2b3442"), false, 4)
 	draw_string(f, Vector2(584, 256), "OPEN INCIDENTS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8b949e"))
-	draw_string(f, Vector2(584, 300), "1", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("e0a43a"))
-	draw_string(Style.font("ui"), Vector2(612, 300), "Medium", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("e0a43a"))
+	var sev_color: Color = Style.SEVERITY_COLORS.get(worst_severity, Style.ACCENT) if open_incidents > 0 else Style.ACCENT
+	draw_string(f, Vector2(584, 300), str(open_incidents), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, sev_color)
+	draw_string(Style.font("ui"), Vector2(612, 300), worst_severity if open_incidents > 0 else "All clear",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 14, sev_color)
 	var blink := 0.5 + 0.5 * sin(_time * 3.0)
 	draw_circle(Vector2(780, 250), 5, Color(0.9, 0.33, 0.3, 0.4 + 0.6 * blink))
 	for i in 5:

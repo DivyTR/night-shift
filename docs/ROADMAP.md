@@ -34,7 +34,19 @@ We build in small steps and decide the next one after playing the last.
 - [x] Clean star requires real evidence (closes a guess-and-pin-one exploit)
 - [ ] Playtest
 
-## Candidates for milestone 3 (to discuss)
+## Sprint 3: a real attack (current)
+
+- [x] Shared generator: one shift dataset (World) with tagged story rows per incident
+- [x] Multi-incident shift: arrivals, per-incident evidence and SLA, clock skip when idle
+- [x] Case 2 "Inbox rule after an unfamiliar sign-in" (True Positive: AiTM phish, token replay, BEC)
+- [x] New tables: EmailEvents, UrlClickEvents, MailboxAuditLogs
+- [x] Response actions at close; required/recommended/harmful per incident
+- [x] Debrief: response feedback, MITRE ATT&CK techniques; end-of-shift summary
+- [x] Office wallboard shows the live open-incident count
+- [ ] Verify MITRE technique IDs against attack.mitre.org
+- [ ] Playtest
+
+## Candidates for milestone 4 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline
 - Response actions with consequences (reset password, revoke sessions, disable account, isolate host, escalate)

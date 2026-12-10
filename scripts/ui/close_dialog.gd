@@ -1,11 +1,11 @@
 extends ColorRect
-## Modal "Close incident" dialog: classification, closing comment, and a reminder of
-## open tasks before the player commits.
+## Modal "Close incident" dialog for the active incident: classification, response
+## actions, closing comment, and a reminder of open work before the player commits.
 
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
-signal confirmed(classification: String, comment: String)
+signal confirmed(classification: String, comment: String, actions: Array)
 
 const DESCRIPTIONS := {
 	"TruePositive": "The activity happened and it is malicious.",
@@ -16,9 +16,11 @@ const DESCRIPTIONS := {
 var session: CaseSession
 var _group := ButtonGroup.new()
 var _choices := {}
+var _actions := {}
 var _comment: TextEdit
 var _summary: RichTextLabel
 var _confirm: Button
+var _title: Label
 
 
 func setup(s: CaseSession) -> void:
@@ -32,47 +34,65 @@ func setup(s: CaseSession) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var win := Style.surface(0, Style.BG_SURFACE)
-	win.custom_minimum_size = Vector2(560, 0)
+	win.custom_minimum_size = Vector2(860, 0)
 	center.add_child(win)
 	var outer := Style.vbox(0)
 	win.add_child(outer)
-
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE_2, Color.TRANSPARENT, 6, 10))
-	bar.add_child(Style.label("Close incident %s" % session.data.alert.id, 15, Style.TEXT, true))
+	_title = Style.label("", 15, Style.TEXT, true)
+	bar.add_child(_title)
 	outer.add_child(bar)
 
 	var m := MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 16)
 	outer.add_child(m)
-	var v := Style.vbox(10)
+	var v := Style.vbox(12)
 	m.add_child(v)
+	var cols := Style.hbox(24)
+	v.add_child(cols)
 
-	v.add_child(Style.heading("Classification"))
+	var left := Style.vbox(8)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left)
+	left.add_child(Style.heading("Classification"))
 	for c: String in CaseSession.CLASSIFICATIONS:
-		var row := Style.vbox(0)
 		var cb := CheckBox.new()
 		cb.text = CaseSession.CLASSIFICATION_LABELS[c]
 		cb.button_group = _group
 		cb.add_theme_font_override("font", Style.font("ui_bold"))
 		cb.toggled.connect(func(_on: bool) -> void: _update_confirm())
 		_choices[c] = cb
-		row.add_child(cb)
-		var d := Style.label("      " + DESCRIPTIONS[c], 12, Style.MUTED)
-		row.add_child(d)
-		v.add_child(row)
-
-	v.add_child(Style.heading("Closing comment (optional)"))
+		left.add_child(cb)
+		var indent := MarginContainer.new()
+		indent.add_theme_constant_override("margin_left", 30)
+		var d := Style.label(DESCRIPTIONS[c], 12, Style.MUTED)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		indent.add_child(d)
+		left.add_child(indent)
+	left.add_child(Style.heading("Closing comment (optional)"))
 	_comment = TextEdit.new()
-	_comment.custom_minimum_size = Vector2(0, 70)
-	_comment.placeholder_text = "What happened, what you checked, what you recommend."
+	_comment.custom_minimum_size = Vector2(0, 80)
+	_comment.placeholder_text = "What happened, what you checked, what you did."
 	_comment.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	v.add_child(_comment)
+	left.add_child(_comment)
+
+	var right := Style.vbox(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	right.add_child(Style.heading("Response actions"))
+	var hint := Style.label("Tick everything you're doing now. Leave all unticked if no action is needed.", 12, Style.FAINT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(hint)
+	for a: Dictionary in CaseSession.RESPONSE_ACTIONS:
+		var cb := CheckBox.new()
+		cb.text = a.label
+		_actions[a.id] = cb
+		right.add_child(cb)
 
 	_summary = Style.rich("", false)
 	v.add_child(_summary)
-
 	var buttons := Style.hbox(8)
 	buttons.add_child(Style.spacer())
 	var cancel := Style.button("Keep investigating")
@@ -85,8 +105,11 @@ func setup(s: CaseSession) -> void:
 
 
 func open() -> void:
+	_title.text = "Close incident %s" % session.incident().alert.id
 	for c: String in _choices:
 		_choices[c].button_pressed = false
+	for a: String in _actions:
+		_actions[a].button_pressed = false
 	_comment.text = ""
 	var tasks := session.task_status()
 	var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()
@@ -94,20 +117,21 @@ func open() -> void:
 	var text := "[color=#%s]Evidence pinned: %d[/color]" % [Style.hex(Style.MUTED), pins]
 	if session.mode == "guided":
 		text = "[color=#%s]Evidence pinned: %d   ·   Tasks done: %d of %d[/color]" % [Style.hex(Style.MUTED), pins, done, tasks.size()]
+		if done < tasks.size():
+			text += "\n[color=#%s]⚠ %d task%s without evidence. You can close anyway.[/color]" % [
+				Style.hex(Style.AMBER), tasks.size() - done, "" if tasks.size() - done == 1 else "s"]
 	if not session.is_assigned():
 		text += "\n[color=#%s]Closing assigns the incident to you.[/color]" % Style.hex(Style.MUTED)
-	if session.mode == "guided" and done < tasks.size():
-		text += "\n[color=#%s]⚠ %d task%s still %s no evidence. You can close anyway.[/color]" % [
-			Style.hex(Style.AMBER), tasks.size() - done, "" if tasks.size() - done == 1 else "s",
-			"has" if tasks.size() - done == 1 else "have"]
 	_summary.text = text
 	_update_confirm()
 	visible = true
 
 
 ## For tests and keyboard-free flows: choose and confirm in one call.
-func choose(classification: String, comment := "") -> void:
+func choose(classification: String, comment := "", actions: Array = []) -> void:
 	_choices[classification].button_pressed = true
+	for a: String in _actions:
+		_actions[a].button_pressed = actions.has(a)
 	_comment.text = comment
 	_on_confirm()
 
@@ -127,5 +151,9 @@ func _on_confirm() -> void:
 	var c := _selected()
 	if c == "":
 		return
+	var chosen: Array = []
+	for a: String in _actions:
+		if _actions[a].button_pressed:
+			chosen.append(a)
 	visible = false
-	confirmed.emit(c, _comment.text.strip_edges())
+	confirmed.emit(c, _comment.text.strip_edges(), chosen)

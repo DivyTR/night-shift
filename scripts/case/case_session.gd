@@ -1,8 +1,9 @@
 class_name CaseSession
 extends RefCounted
-## One playthrough of one case: loads the case file, runs the player's queries, keeps the
-## evidence the player pins, tracks the investigation tasks, and scores the final decision.
-## Holds no UI code, so it can be tested headless.
+## One shift: the shared dataset (tables, mail), the shift clock, and several incidents
+## that arrive over time. For each incident it keeps assignment, pinned evidence, the
+## player's playbook ticks and the final report. Holds no UI code, so it can be tested
+## headless. Most per-incident methods default to the active incident (index -1).
 
 const Nql := preload("res://scripts/query/nql.gd")
 
@@ -12,10 +13,22 @@ const CLASSIFICATION_LABELS := {
 	"BenignPositive": "Benign Positive",
 	"FalsePositive": "False Positive",
 }
+## Response actions offered when closing an incident, in display order.
+const RESPONSE_ACTIONS := [
+	{"id": "reset_password", "label": "Reset the user's password"},
+	{"id": "revoke_sessions", "label": "Revoke the user's sessions and tokens"},
+	{"id": "remove_rule", "label": "Remove the suspicious mailbox rule"},
+	{"id": "block_sender", "label": "Block the sender's domain and link"},
+	{"id": "notify_users", "label": "Warn the affected users"},
+	{"id": "disable_account", "label": "Disable the user's account"},
+	{"id": "isolate_host", "label": "Isolate the user's device"},
+	{"id": "escalate", "label": "Escalate to the shift lead"},
+]
 const POINTS_VERDICT := 50
 const POINTS_PER_TASK := 10
 const PENALTY_PER_NOISE_PIN := 10
 const PENALTY_PER_SLA_BREACH := 10
+const PENALTY_PER_RESPONSE_MISTAKE := 10
 ## Difficulty modes. Guided shows case-specific tasks that tick off live; Standard shows a
 ## generic playbook and reveals results only in the debrief; Expert shows no playbook.
 const MODES := ["guided", "standard", "expert"]
@@ -26,42 +39,47 @@ const TIME_SCALE := 4.0
 const DISPLAY_ROW_LIMIT := 200
 
 signal pins_changed
-signal assigned
+signal assigned(incident_id: String)
+signal incident_arrived(incident_id: String)
+signal active_changed
 
 var data: Dictionary = {}
 var tables: Dictionary = {}
+var incidents: Array = []
 var query_history: Array[String] = []
-var closed := false
 var mode := "standard"
 var timed := true  ## false = relaxed: the clock is paused and SLAs are not tracked.
 var clock := 0.0  ## Game time, in seconds since midnight UTC on the shift day.
-var assigned_at := -1.0
-var closed_at := -1.0
-var playbook_checks: Dictionary = {}  ## step id -> true; the player's own notes, not scored.
+var active := 0  ## Index of the incident being worked on; new pins go to it.
 
-var _row_index: Dictionary = {}  # row id -> {"table": String, "row": Dictionary}
-var _pinned: Array[String] = []  # row ids, in the order they were pinned
+var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
+var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
 
 
 ## Returns "" on success, otherwise a readable error.
 func load_from_file(path: String) -> String:
 	if not FileAccess.file_exists(path):
-		return "Case file not found: %s" % path
+		return "Shift file not found: %s" % path
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) != TYPE_DICTIONARY:
-		return "Case file is not valid JSON: %s" % path
+		return "Shift file is not valid JSON: %s" % path
 	return load_from_dict(parsed)
 
 
-func load_from_dict(case_data: Dictionary) -> String:
-	for key: String in ["id", "title", "alert", "tables", "truth", "checkpoints", "feedback"]:
-		if not case_data.has(key):
-			return "Case file is missing '%s'" % key
-	data = case_data
+func load_from_dict(shift: Dictionary) -> String:
+	for key: String in ["id", "tables", "incidents", "shift_clock"]:
+		if not shift.has(key):
+			return "Shift file is missing '%s'" % key
+	for inc: Dictionary in shift.incidents:
+		for key: String in ["id", "arrives_at", "alert", "truth", "checkpoints", "feedback", "responses"]:
+			if not inc.has(key):
+				return "Incident %s is missing '%s'" % [inc.get("id", "?"), key]
+	data = shift
+	incidents = shift.incidents
 	tables = {}
 	_row_index = {}
-	for name: String in data.tables:
-		var t: Dictionary = data.tables[name]
+	for name: String in shift.tables:
+		var t: Dictionary = shift.tables[name]
 		var rows: Array = []
 		for row: Dictionary in t.rows:
 			# JSON numbers arrive as floats; turn whole numbers back into ints so 50126 shows as 50126.
@@ -76,16 +94,15 @@ func load_from_dict(case_data: Dictionary) -> String:
 				_row_index[clean._id] = {"table": name, "row": clean}
 		tables[name] = {"columns": t.columns, "rows": rows, "description": t.get("description", ""),
 			"summary_columns": t.get("summary_columns", (t.columns as Array).slice(0, 4))}
-	# Mail messages can be pinned as evidence too.
-	for m: Dictionary in data.get("mail", []):
+	for m: Dictionary in shift.get("mail", []):
 		_row_index[m.id] = {"table": "Mail", "row": m}
 	query_history.clear()
-	_pinned.clear()
-	playbook_checks.clear()
-	closed = false
-	assigned_at = -1.0
-	closed_at = -1.0
-	clock = float(seconds_of_day(data.get("shift_clock", "")))
+	clock = float(seconds_of_day(shift.shift_clock))
+	_state = []
+	for inc: Dictionary in incidents:
+		_state.append({"assigned_at": -1.0, "closed_at": -1.0, "pins": [], "playbook_checks": {},
+			"report": {}, "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
+	active = 0
 	return ""
 
 
@@ -96,51 +113,342 @@ func start(p_mode: String, p_timed: bool) -> void:
 	timed = p_timed
 
 
-## Advances the shift clock by a real-time delta (no-op when relaxed or closed).
+## Advances the shift clock by a real-time delta (no-op when relaxed).
 func advance(real_seconds: float) -> void:
-	if timed and not closed:
+	if timed and not all_closed():
 		clock += real_seconds * TIME_SCALE
+		_check_arrivals()
 
 
-func assign() -> void:
-	if assigned_at < 0.0:
-		assigned_at = clock
-		assigned.emit()
+func _check_arrivals() -> void:
+	for i in incidents.size():
+		if not _state[i].arrived and float(seconds_of_day(incidents[i].arrives_at)) <= clock:
+			_state[i].arrived = true
+			incident_arrived.emit(incidents[i].id)
 
 
-func is_assigned() -> bool:
-	return assigned_at >= 0.0
+# --- Incidents -----------------------------------------------------------------------
+
+func _idx(i: int) -> int:
+	return active if i < 0 else i
 
 
-func toggle_playbook_step(step_id: String) -> void:
-	if playbook_checks.has(step_id):
-		playbook_checks.erase(step_id)
+func incident(i := -1) -> Dictionary:
+	return incidents[_idx(i)]
+
+
+func index_of(incident_id: String) -> int:
+	for i in incidents.size():
+		if incidents[i].id == incident_id:
+			return i
+	return -1
+
+
+func is_arrived(i := -1) -> bool:
+	return _state[_idx(i)].arrived
+
+
+func is_closed(i := -1) -> bool:
+	return _state[_idx(i)].closed_at >= 0.0
+
+
+func arrived_indices() -> Array:
+	var out: Array = []
+	for i in incidents.size():
+		if _state[i].arrived:
+			out.append(i)
+	return out
+
+
+func open_count() -> int:
+	return arrived_indices().filter(func(i: int) -> bool: return not is_closed(i)).size()
+
+
+func all_closed() -> bool:
+	for i in incidents.size():
+		if not is_closed(i):
+			return false
+	return true
+
+
+func set_active(i: int) -> void:
+	if i != active:
+		active = i
+		active_changed.emit()
+
+
+func report(i := -1) -> Dictionary:
+	return _state[_idx(i)].report
+
+
+# --- Queries -------------------------------------------------------------------------
+
+## Runs a query and returns the result. Adds "truncated": true when more rows matched
+## than are displayed.
+func run_query(query: String) -> Dictionary:
+	var result: Dictionary = Nql.run(query, tables)
+	query_history.append(query)
+	if result.ok:
+		result["truncated"] = result.rows.size() > DISPLAY_ROW_LIMIT
+		if result.truncated:
+			result.rows = result.rows.slice(0, DISPLAY_ROW_LIMIT)
+			result.row_ids = result.row_ids.slice(0, DISPLAY_ROW_LIMIT)
+	return result
+
+
+# --- Evidence ----------------------------------------------------------------------
+
+## Pins a row or email to the active incident. False if unknown, already pinned or closed.
+func pin(row_id: String) -> bool:
+	var st: Dictionary = _state[active]
+	if not _row_index.has(row_id) or st.pins.has(row_id) or is_closed():
+		return false
+	st.pins.append(row_id)
+	pins_changed.emit()
+	return true
+
+
+func unpin(row_id: String) -> void:
+	var st: Dictionary = _state[active]
+	if st.pins.has(row_id):
+		st.pins.erase(row_id)
+		pins_changed.emit()
+
+
+func is_pinned(row_id: String) -> bool:
+	return _state[active].pins.has(row_id)
+
+
+## Pinned evidence in pin order: [{"id", "table", "row"}].
+func pinned_evidence(i := -1) -> Array:
+	var out: Array = []
+	for id: String in _state[_idx(i)].pins:
+		var entry: Dictionary = _row_index[id]
+		out.append({"id": id, "table": entry.table, "row": entry.row})
+	return out
+
+
+## Short text fields describing a pinned item, for evidence lists.
+func evidence_summary(entry: Dictionary) -> Array:
+	if entry.table == "Mail":
+		var t: String = str(entry.row.get("time", "")).replace("T", " ").replace("Z", "")
+		return [t, entry.row.get("from", ""), entry.row.get("subject", "")]
+	var out: Array = []
+	for col: String in tables[entry.table].summary_columns:
+		out.append(str(entry.row.get(col, "")))
+	return out
+
+
+## Each investigation task plus "done": bool (some pinned item supports it).
+func task_status(i := -1) -> Array:
+	var pins: Array = _state[_idx(i)].pins
+	var out: Array = []
+	for cp: Dictionary in incident(i).checkpoints:
+		var item := cp.duplicate()
+		item["done"] = false
+		for id: String in cp.row_ids:
+			if pins.has(id):
+				item.done = true
+				break
+		out.append(item)
+	return out
+
+
+## Decoys the player pinned: [{"label", "why", "row_ids": pinned ids}].
+func noise_pins(i := -1) -> Array:
+	var pins: Array = _state[_idx(i)].pins
+	var out: Array = []
+	for decoy: Dictionary in incident(i).get("decoys", []):
+		var hit: Array = decoy.row_ids.filter(func(id: String) -> bool: return pins.has(id))
+		if not hit.is_empty():
+			out.append({"label": decoy.label, "why": decoy.why, "row_ids": hit})
+	return out
+
+
+# --- Assignment, playbook, SLA ------------------------------------------------------
+
+func assign(i := -1) -> void:
+	var st: Dictionary = _state[_idx(i)]
+	if st.assigned_at < 0.0:
+		st.assigned_at = clock
+		assigned.emit(incident(i).id)
+
+
+func is_assigned(i := -1) -> bool:
+	return _state[_idx(i)].assigned_at >= 0.0
+
+
+func assigned_at(i := -1) -> float:
+	return _state[_idx(i)].assigned_at
+
+
+func playbook_checks(i := -1) -> Dictionary:
+	return _state[_idx(i)].playbook_checks
+
+
+func toggle_playbook_step(step_id: String, i := -1) -> void:
+	var checks: Dictionary = _state[_idx(i)].playbook_checks
+	if checks.has(step_id):
+		checks.erase(step_id)
 	else:
-		playbook_checks[step_id] = true
+		checks[step_id] = true
 
 
 ## SLA state at the current clock. Times are game seconds since midnight.
 ## "remaining" is negative once a deadline has passed without the action.
-func sla() -> Dictionary:
-	var policy: Dictionary = data.get("sla", {"acknowledge_minutes": 30, "resolve_minutes": 120})
-	var created := float(seconds_of_day(data.alert.time))
+func sla(i := -1) -> Dictionary:
+	var inc := incident(i)
+	var st: Dictionary = _state[_idx(i)]
+	var policy: Dictionary = inc.get("sla", {"acknowledge_minutes": 30, "resolve_minutes": 120})
+	var created := float(seconds_of_day(inc.alert.time))
 	var ack_due := created + float(policy.acknowledge_minutes) * 60.0
 	var resolve_due := created + float(policy.resolve_minutes) * 60.0
-	var ack_time := assigned_at if assigned_at >= 0.0 else clock
-	var resolve_time := closed_at if closed_at >= 0.0 else clock
+	var ack_time: float = st.assigned_at if st.assigned_at >= 0.0 else clock
+	var resolve_time: float = st.closed_at if st.closed_at >= 0.0 else clock
 	return {
 		"tracked": timed,
 		"created": created,
 		"ack_due": ack_due,
 		"resolve_due": resolve_due,
-		"acknowledged": assigned_at >= 0.0,
-		"resolved": closed_at >= 0.0,
+		"acknowledged": st.assigned_at >= 0.0,
+		"resolved": st.closed_at >= 0.0,
 		"ack_remaining": ack_due - ack_time,
 		"resolve_remaining": resolve_due - resolve_time,
 		"ack_breached": timed and ack_time > ack_due,
 		"resolve_breached": timed and resolve_time > resolve_due,
 		"policy": policy,
 	}
+
+
+# --- Closing -----------------------------------------------------------------------
+
+## Closes an incident and returns its debrief.
+## actions: chosen response action ids (empty = no action).
+## Stars: right call (correct classification AND no response mistakes), thorough (every
+## task evidenced), clean (no noise pinned, and at least half the tasks evidenced).
+func close_case(classification: String, comment := "", actions: Array = [], i := -1) -> Dictionary:
+	assert(classification in CLASSIFICATIONS, "Unknown classification: %s" % classification)
+	var idx := _idx(i)
+	var inc := incident(idx)
+	var st: Dictionary = _state[idx]
+	if st.assigned_at < 0.0:
+		st.assigned_at = clock  # Closing an unassigned incident assigns it to you first.
+	st.closed_at = clock
+	var sla_state := sla(idx)
+	var breaches := (1 if sla_state.ack_breached else 0) + (1 if sla_state.resolve_breached else 0)
+	var correct: bool = classification == inc.truth.classification
+	var tasks := task_status(idx)
+	var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()
+	var noise := noise_pins(idx)
+	var noise_count := 0
+	for n: Dictionary in noise:
+		noise_count += n.row_ids.size()
+	var resp := _assess_responses(inc.responses, actions)
+
+	var points: int = (POINTS_VERDICT if correct else 0) + done * POINTS_PER_TASK \
+			- noise_count * PENALTY_PER_NOISE_PIN - breaches * PENALTY_PER_SLA_BREACH \
+			- resp.mistakes * PENALTY_PER_RESPONSE_MISTAKE
+	points = maxi(points, 0)
+	var stars := {
+		"verdict": correct and resp.mistakes == 0,
+		"thorough": done == tasks.size(),
+		# Clean = careful, not minimal: no noise, and evidence for at least half the tasks.
+		"clean": noise_count == 0 and done * 2 >= tasks.size() and done > 0,
+	}
+	var star_count := 0
+	for k: String in stars:
+		if stars[k]:
+			star_count += 1
+	st.report = {
+		"incident_id": inc.id,
+		"title": inc.get("title", inc.alert.rule),
+		"chosen": classification,
+		"truth": inc.truth.classification,
+		"correct": correct,
+		"comment": comment,
+		"feedback": inc.feedback.get(classification, ""),
+		"summary": inc.truth.summary,
+		"timeline": inc.truth.get("timeline", []),
+		"techniques": inc.truth.get("techniques", []),
+		"tasks": tasks,
+		"tasks_done": done,
+		"noise": noise,
+		"noise_count": noise_count,
+		"pins": st.pins.size(),
+		"responses": resp.items,
+		"response_mistakes": resp.mistakes,
+		"no_action": actions.is_empty(),
+		"none_needed": inc.responses.get("none_needed", false),
+		"points": points,
+		"max_points": POINTS_VERDICT + tasks.size() * POINTS_PER_TASK,
+		"stars": stars,
+		"star_count": star_count,
+		"queries_run": query_history.size(),
+		"sla": sla_state,
+		"sla_breaches": breaches,
+		"mode": mode,
+	}
+	# If nothing else is open, skip ahead to the next incident instead of waiting for it.
+	if open_count() == 0 and not all_closed():
+		var next := INF
+		for j in incidents.size():
+			if not _state[j].arrived:
+				next = minf(next, float(seconds_of_day(incidents[j].arrives_at)))
+		if next < INF:
+			clock = maxf(clock, next)
+			_check_arrivals()
+	return st.report
+
+
+## Compares chosen actions with the incident's expectations.
+## Mistakes = required actions missed + harmful actions taken.
+func _assess_responses(expected: Dictionary, chosen: Array) -> Dictionary:
+	var required: Array = expected.get("required", [])
+	var recommended: Array = expected.get("recommended", [])
+	var harmful: Dictionary = expected.get("harmful", {})
+	var why: Dictionary = expected.get("why", {})
+	var items: Array = []
+	var mistakes := 0
+	for a: Dictionary in RESPONSE_ACTIONS:
+		var id: String = a.id
+		var picked := chosen.has(id)
+		var kind := "neutral"
+		var reason := ""
+		var ok := true
+		if required.has(id):
+			kind = "required"
+			reason = why.get(id, "")
+			ok = picked
+		elif harmful.has(id):
+			kind = "harmful"
+			reason = harmful[id]
+			ok = not picked
+		elif recommended.has(id):
+			kind = "recommended"
+			reason = why.get(id, "")
+		if not ok:
+			mistakes += 1
+		if picked or kind in ["required", "recommended"]:
+			items.append({"id": id, "label": a.label, "picked": picked, "kind": kind, "ok": ok, "why": reason})
+	return {"items": items, "mistakes": mistakes}
+
+
+## One line per incident for the end-of-shift report.
+func shift_summary() -> Dictionary:
+	var rows: Array = []
+	var stars := 0
+	var points := 0
+	var max_points := 0
+	for i in incidents.size():
+		var r: Dictionary = _state[i].report
+		if r.is_empty():
+			continue
+		rows.append(r)
+		stars += r.star_count
+		points += r.points
+		max_points += r.max_points
+	return {"incidents": rows, "stars": stars, "max_stars": incidents.size() * 3,
+		"points": points, "max_points": max_points}
 
 
 static func seconds_of_day(iso: String) -> int:
@@ -164,144 +472,3 @@ static func format_duration(seconds: float) -> String:
 	var s := int(absf(seconds))
 	var text := "%d:%02d" % [s / 60, s % 60] if s < 3600 else "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 	return ("-" if neg else "") + text
-
-
-## Runs a query and returns the result. Adds "truncated": true when more rows matched
-## than are displayed.
-func run_query(query: String) -> Dictionary:
-	var result: Dictionary = Nql.run(query, tables)
-	query_history.append(query)
-	if result.ok:
-		result["truncated"] = result.rows.size() > DISPLAY_ROW_LIMIT
-		if result.truncated:
-			result.rows = result.rows.slice(0, DISPLAY_ROW_LIMIT)
-			result.row_ids = result.row_ids.slice(0, DISPLAY_ROW_LIMIT)
-	return result
-
-
-# --- Evidence ----------------------------------------------------------------------
-
-## Pins a source row as evidence. Returns false if the id is unknown or already pinned.
-func pin(row_id: String) -> bool:
-	if not _row_index.has(row_id) or _pinned.has(row_id):
-		return false
-	_pinned.append(row_id)
-	pins_changed.emit()
-	return true
-
-
-func unpin(row_id: String) -> void:
-	if _pinned.has(row_id):
-		_pinned.erase(row_id)
-		pins_changed.emit()
-
-
-func is_pinned(row_id: String) -> bool:
-	return _pinned.has(row_id)
-
-
-## Pinned evidence in pin order: [{"id", "table", "row"}].
-func pinned_evidence() -> Array:
-	var out: Array = []
-	for id: String in _pinned:
-		var entry: Dictionary = _row_index[id]
-		out.append({"id": id, "table": entry.table, "row": entry.row})
-	return out
-
-
-## Short text fields describing a pinned item, for evidence lists.
-func evidence_summary(entry: Dictionary) -> Array:
-	if entry.table == "Mail":
-		var t: String = str(entry.row.get("time", "")).replace("T", " ").replace("Z", "")
-		return [t, entry.row.get("from", ""), entry.row.get("subject", "")]
-	var out: Array = []
-	for col: String in tables[entry.table].summary_columns:
-		out.append(str(entry.row.get(col, "")))
-	return out
-
-
-## Each investigation task plus "done": bool (some pinned row supports it).
-func task_status() -> Array:
-	var out: Array = []
-	for cp: Dictionary in data.checkpoints:
-		var item := cp.duplicate()
-		item["done"] = false
-		for id: String in cp.row_ids:
-			if _pinned.has(id):
-				item.done = true
-				break
-		out.append(item)
-	return out
-
-
-## Decoys the player pinned: [{"label", "why", "row_ids": pinned ids}].
-func noise_pins() -> Array:
-	var out: Array = []
-	for decoy: Dictionary in data.get("decoys", []):
-		var hit: Array = []
-		for id: String in decoy.row_ids:
-			if _pinned.has(id):
-				hit.append(id)
-		if not hit.is_empty():
-			out.append({"label": decoy.label, "why": decoy.why, "row_ids": hit})
-	return out
-
-
-# --- Closing -----------------------------------------------------------------------
-
-## Closes the case and returns the debrief.
-## Stars: right call (correct classification), thorough (every task backed by pinned
-## evidence), clean (no known noise pinned, and at least half the tasks backed by evidence).
-func close_case(classification: String, comment: String = "") -> Dictionary:
-	assert(classification in CLASSIFICATIONS, "Unknown classification: %s" % classification)
-	if assigned_at < 0.0:
-		assigned_at = clock  # Closing an unassigned incident assigns it to you first.
-	closed_at = clock
-	closed = true
-	var sla_state := sla()
-	var breaches := (1 if sla_state.ack_breached else 0) + (1 if sla_state.resolve_breached else 0)
-	var truth: String = data.truth.classification
-	var correct := classification == truth
-	var tasks := task_status()
-	var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()
-	var noise := noise_pins()
-	var noise_count := 0
-	for n: Dictionary in noise:
-		noise_count += n.row_ids.size()
-
-	var points := (POINTS_VERDICT if correct else 0) + done * POINTS_PER_TASK \
-			- noise_count * PENALTY_PER_NOISE_PIN - breaches * PENALTY_PER_SLA_BREACH
-	points = maxi(points, 0)
-	var stars := {
-		"verdict": correct,
-		"thorough": done == tasks.size(),
-		# Clean = careful, not minimal: no noise, and evidence for at least half the tasks
-		# (otherwise pinning one item and guessing would earn it).
-		"clean": noise_count == 0 and done * 2 >= tasks.size() and done > 0,
-	}
-	var star_count := 0
-	for k: String in stars:
-		if stars[k]:
-			star_count += 1
-	return {
-		"chosen": classification,
-		"truth": truth,
-		"correct": correct,
-		"comment": comment,
-		"feedback": data.feedback.get(classification, ""),
-		"summary": data.truth.summary,
-		"timeline": data.truth.get("timeline", []),
-		"tasks": tasks,
-		"tasks_done": done,
-		"noise": noise,
-		"noise_count": noise_count,
-		"pins": _pinned.size(),
-		"points": points,
-		"max_points": POINTS_VERDICT + tasks.size() * POINTS_PER_TASK,
-		"stars": stars,
-		"star_count": star_count,
-		"queries_run": query_history.size(),
-		"sla": sla_state,
-		"sla_breaches": breaches,
-		"mode": mode,
-	}
