@@ -526,3 +526,17 @@ func test_sounds_are_generated() -> void:
 			peak = maxi(peak, absi(w.data.decode_s16(i)))
 		check(peak < 32767, "%s doesn't clip (peak %d)" % [name, peak])
 	check(Audio._stream("amb_office").loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience loops")
+
+
+func test_threat_intel_from_night_three() -> void:
+	check(not _session(NIGHT2).has_intel(), "no threat intel before night 3")
+	var s = _session(NIGHT3)
+	check(s.has_intel(), "the licence comes through for night 3")
+	s.clock = s.shift_end
+	var c2: Dictionary = s.intel_lookup("198.51.100.77")
+	check(c2.found and c2.entry.verdict == "Malicious", "the attacker's server is known bad")
+	check(c2.hits.any(func(h): return h.table == "DeviceEvents"), "and it shows where it appears in the logs")
+	var lure: Dictionary = s.intel_lookup(" Agenda@Dublin-Logistics-Summit.example ")
+	check(lure.found and lure.note.contains("domain"), "an email address falls back to its domain")
+	check_eq(s.intel_lookup("10.20.0.15").entry.verdict, "Internal", "private addresses are internal")
+	check(not s.intel_lookup("example.org").found, "unknown indicators are unknown, not safe")

@@ -524,6 +524,27 @@ func test_practice_replay_changes_nothing() -> void:
 	check_eq([after.current, after.strikes, after.results.size()], [1, 0, 1], "the career is untouched")
 
 
+func test_threat_intel_page() -> void:
+	_wipe_save()
+	_save_week(2)
+	await _load_main("", true, true)
+	check(main._nav.has("intel"), "night 3 has Threat intel in the menu")
+	main.begin_night()
+	main.login._on_start()
+	main.show_app("siem")
+	var host: Dictionary = main.session.incident().alert.entities[0]
+	main.incidents.entity_selected.emit(host)
+	check(main.entity_card._intel.visible, "entity cards offer a lookup")
+	main.entity_card.intel_requested.emit("FS-01")
+	check_eq(main.current_page(), "intel", "which opens Threat intel")
+	var r: Dictionary = main.intel.lookup("ArchiveAgent.exe")
+	check(r.found and r.entry.verdict == "Benign", "the archive agent is known good")
+	main.queue_free()
+	_wipe_save()
+	await _load_main("standard", true)
+	check(not main._nav.has("intel"), "night 1 doesn't have it yet")
+
+
 func test_day_shift_takes_over() -> void:
 	await _load_main("standard", true)
 	main._process((main.session.shift_end - main.session.clock) / Session.TIME_SCALE + 5.0)

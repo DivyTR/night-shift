@@ -8,6 +8,7 @@ const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 const IncidentsPage := preload("res://scripts/ui/incidents_page.gd")
 const LogsPage := preload("res://scripts/ui/logs_page.gd")
+const IntelPage := preload("res://scripts/ui/intel_page.gd")
 const CloseDialog := preload("res://scripts/ui/close_dialog.gd")
 const DebriefView := preload("res://scripts/ui/debrief_view.gd")
 const LoginScreen := preload("res://scripts/ui/login_screen.gd")
@@ -51,6 +52,7 @@ var night_index := 0
 var session := CaseSession.new()
 var incidents: IncidentsPage
 var logs: LogsPage
+var intel: IntelPage
 var close_dialog: CloseDialog
 var debrief: DebriefView
 var login: LoginScreen
@@ -161,6 +163,7 @@ func show_page(name: String) -> void:
 		tip("logs")
 	incidents.visible = name == "incidents"
 	logs.visible = name == "logs"
+	intel.visible = name == "intel"
 	for key: String in _nav:
 		var b: Button = _nav[key]
 		var sb := Style.box(Style.BG_SELECT if key == name else Color.TRANSPARENT, Color.TRANSPARENT, Style.RADIUS, 8)
@@ -172,7 +175,7 @@ func show_page(name: String) -> void:
 
 
 func current_page() -> String:
-	return "logs" if logs.visible else "incidents"
+	return "logs" if logs.visible else ("intel" if intel.visible else "incidents")
 
 
 ## Leaves the rota for the office (the shift itself starts at the laptop's sign-in).
@@ -406,11 +409,16 @@ func _build() -> void:
 
 	entity_card = EntityCard.new()
 	entity_card.setup()
+	entity_card.intel_available = session.has_intel()
 	entity_card.insert_requested.connect(func(text: String) -> void:
 		show_app("siem")
 		show_page("logs")
 		logs.insert_at_caret(text))
 	entity_card.lookup_requested.connect(func(q: String) -> void: _on_investigate(q))
+	entity_card.intel_requested.connect(func(v: String) -> void:
+		show_app("siem")
+		show_page("intel")
+		intel.lookup(v))
 	entity_card.copied.connect(func(v: String) -> void: toast("Copied: %s" % v))
 	add_child(entity_card)
 
@@ -592,6 +600,12 @@ func _build_window() -> Control:
 	logs.setup(session)
 	logs.toast_requested.connect(toast)
 	stack.add_child(logs)
+
+	intel = IntelPage.new()
+	intel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	intel.setup(session)
+	intel.search_requested.connect(func(q: String) -> void: _on_investigate(q))
+	stack.add_child(intel)
 	return win
 
 
@@ -618,7 +632,10 @@ func _build_nav() -> Control:
 	gap.custom_minimum_size = Vector2(0, 14)
 	v.add_child(gap)
 
-	for entry: Array in [["incidents", "Incidents"], ["logs", "Logs"]]:
+	var pages: Array = [["incidents", "Incidents"], ["logs", "Logs"]]
+	if session.has_intel():
+		pages.append(["intel", "Threat intel"])
+	for entry: Array in pages:
 		var b := Button.new()
 		b.text = entry[1]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -637,7 +654,8 @@ func _build_nav() -> Control:
 	gap2.custom_minimum_size = Vector2(0, 10)
 	v.add_child(gap2)
 	v.add_child(Style.heading("Not on your licence", Style.FAINT))
-	for name: String in ["Threat intel", "Playbooks", "Watchlists"]:
+	var locked: Array = ["Playbooks", "Watchlists"] if session.has_intel() else ["Threat intel", "Playbooks", "Watchlists"]
+	for name: String in locked:
 		var b := Button.new()
 		b.text = name
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

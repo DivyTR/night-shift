@@ -6,6 +6,7 @@ const Style := preload("res://scripts/ui/style.gd")
 
 signal insert_requested(text: String)
 signal lookup_requested(query: String)
+signal intel_requested(value: String)
 signal copied(text: String)
 
 const ABOUT := {
@@ -21,6 +22,8 @@ var _type: Label
 var _value: RichTextLabel
 var _about: Label
 var _lookup: Button
+var _intel: Button
+var intel_available := false
 var _entity: Dictionary = {}
 
 
@@ -74,6 +77,11 @@ func setup() -> void:
 		visible = false
 		lookup_requested.emit(str(_entity.get("query", ""))))
 	buttons.add_child(_lookup)
+	_intel = Style.button("Look up in threat intel")
+	_intel.pressed.connect(func() -> void:
+		visible = false
+		intel_requested.emit(str(_entity.value)))
+	buttons.add_child(_intel)
 	v.add_child(buttons)
 
 
@@ -83,4 +91,5 @@ func open(entity: Dictionary, guided: bool) -> void:
 	_value.text = Style.mono(Style.esc(entity.value), 18)
 	_about.text = ABOUT.get(entity.type, "")
 	_lookup.visible = guided and entity.has("query")
+	_intel.visible = intel_available
 	visible = true

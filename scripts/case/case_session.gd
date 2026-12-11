@@ -313,6 +313,55 @@ func visible_tables() -> Dictionary:
 	return out
 
 
+# --- Threat intel -------------------------------------------------------------------
+
+func has_intel() -> bool:
+	return data.has("intel")
+
+
+## Looks an indicator up (IP, domain, email address or file name) and counts where it shows
+## up in the logs so far. {"value", "found", "entry", "note", "hits": [{table, column, count}]}.
+func intel_lookup(raw: String) -> Dictionary:
+	var value := raw.strip_edges().trim_prefix("\"").trim_suffix("\"").to_lower()
+	var intel: Dictionary = data.get("intel", {})
+	var entry: Dictionary = intel.get(value, {})
+	var note := ""
+	if entry.is_empty() and value.contains("@"):
+		var domain := value.get_slice("@", 1)
+		entry = intel.get(domain, {})
+		if not entry.is_empty():
+			note = "Showing what's known about the email address's domain, %s." % domain
+	if entry.is_empty() and _is_private_ip(value):
+		entry = {"type": "IP address", "verdict": "Internal", "first_seen": "", "feeds": 0, "tags": ["private range"],
+			"summary": "A private address on Halden & Rowe's own network. It can't be reached from the internet."}
+	var hits: Array = []
+	if value != "":
+		var visible := visible_tables()
+		for name: String in visible:
+			var t: Dictionary = visible[name]
+			for col: String in t.columns:
+				var n := 0
+				for row: Dictionary in t.rows:
+					if str(row.get(col, "")).to_lower().contains(value):
+						n += 1
+				if n > 0:
+					hits.append({"table": name, "column": col, "count": n})
+	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.count > b.count)
+	return {"value": value, "found": not entry.is_empty(), "entry": entry, "note": note, "hits": hits}
+
+
+static func _is_private_ip(v: String) -> bool:
+	var parts := v.split(".")
+	if parts.size() != 4:
+		return false
+	for part: String in parts:
+		if not part.is_valid_int():
+			return false
+	var a := parts[0].to_int()
+	var b := parts[1].to_int()
+	return a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31)
+
+
 # --- Evidence ----------------------------------------------------------------------
 
 ## Pins a row or email to the active incident. False if unknown, already pinned or closed.

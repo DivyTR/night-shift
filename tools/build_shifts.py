@@ -1466,7 +1466,8 @@ def night3_people():
             ],
             "replies": [
                 {"label": "Got it.", "answer": "Thanks. IT plugged the laptops' and servers' endpoint events into Nightjar on "
-                                               "Friday, so there's more to search tonight."},
+                                               "Friday, so there's more to search tonight. And your threat intel licence "
+                                               "came through: look up any address, domain or file in Nightjar's menu."},
                 {"label": "Any advice?", "answer": "A loud alert isn't always a real one, and a quiet one isn't always harmless. "
                                                    "Read the evidence, not the severity."},
             ],
@@ -1771,6 +1772,58 @@ TABLE_INFO = {
 }
 
 
+# Threat intel: what outside feeds and IT's own notes say about indicators seen this week.
+# Available from night 3, when the licence comes through. Keys are lower case.
+INTEL_FROM_NIGHT = 3
+INTEL = {
+    C2_IP: {"type": "IP address", "verdict": "Malicious", "first_seen": "2026-11-28", "feeds": 3,
+            "tags": ["malware download", "PowerShell stager"],
+            "summary": "Serves PowerShell download scripts used in macro-document campaigns. Three feeds list it as a "
+                       "command-and-control address."},
+    "dublin-logistics-summit.example": {
+        "type": "Domain", "verdict": "Suspicious", "first_seen": "2026-12-08", "feeds": 1,
+        "tags": ["newly registered", "look-alike"],
+        "summary": "Registered four days ago. No website, only a mail server. One feed flags it for sending documents "
+                   "with macros."},
+    "northgate-freight-invoices.example": {
+        "type": "Domain", "verdict": "Malicious", "first_seen": "2026-12-03", "feeds": 4,
+        "tags": ["phishing", "adversary-in-the-middle"],
+        "summary": "Hosts a fake sign-in page that relays logins to the real service and steals the session. A "
+                   "look-alike of Northgate Freight's real domain, northgatefreight.example."},
+    "northgatefreight.example": {
+        "type": "Domain", "verdict": "Benign", "first_seen": "2009-04-17", "feeds": 0, "tags": ["supplier"],
+        "summary": "Northgate Freight's real domain, registered in 2009. A long-standing Halden & Rowe supplier."},
+    ATTACKER_IP: {"type": "IP address", "verdict": "Malicious", "first_seen": "2026-12-02", "feeds": 3,
+                  "tags": ["rented server, Frankfurt", "phishing proxy"],
+                  "summary": "A rented server in a Frankfurt data centre, linked this month to phishing proxies that "
+                             "steal sign-in sessions."},
+    NEW_OFFICE_IP: {"type": "IP address", "verdict": "Benign", "first_seen": "2026-12-10", "feeds": 0,
+                    "tags": ["Halden & Rowe", "office line"],
+                    "summary": "Halden & Rowe's new office internet line, live since 10 December. Some location "
+                               "databases still place it in Reykjavik, Iceland."},
+    OFFICE_IP: {"type": "IP address", "verdict": "Benign", "first_seen": "2019-06-03", "feeds": 0,
+                "tags": ["Halden & Rowe", "office line"],
+                "summary": "Halden & Rowe's old office internet line, due to be switched off."},
+    LISBON_IP: {"type": "IP address", "verdict": "Unknown", "first_seen": "2024-02-11", "feeds": 0,
+                "tags": ["hotel Wi-Fi", "shared"],
+                "summary": "Guest Wi-Fi at a hotel in Lisbon. Shared by many guests; no reports of abuse."},
+    TOM_PHONE_IP: {"type": "IP address", "verdict": "Unknown", "first_seen": "2023-08-30", "feeds": 0,
+                   "tags": ["commercial VPN", "shared"],
+                   "summary": "An exit node of a commercial VPN in Amsterdam. Shared by many users; no reports of abuse."},
+    ARCHIVE_EXE.lower(): {"type": "File", "verdict": "Benign", "first_seen": "2023-05-22", "feeds": 0,
+                          "tags": ["IT tool", "known good"],
+                          "summary": "The Halden Archive agent, installed by IT on FS-01 in 2023. Known good on this network."},
+    "powershell.exe": {"type": "File", "verdict": "Benign", "first_seen": "2009-10-22", "feeds": 0,
+                       "tags": ["built into Windows"],
+                       "summary": "Built into Windows. Not suspicious on its own: what matters is what it's asked to "
+                                  "do, and what started it."},
+    LURE_FILE.lower(): {"type": "File", "verdict": "Malicious", "first_seen": "2026-12-09", "feeds": 2,
+                        "tags": ["macro document", "phishing attachment"],
+                        "summary": "Seen in a macro-document campaign this month: the macro starts hidden PowerShell "
+                                   "that downloads from 198.51.100.77."},
+}
+
+
 def build_night(night, prev_clock, tables, incidents, people, analyst="j.doe"):
     day = night["day"]
     clock = iso(day + timedelta(hours=2, minutes=31))
@@ -1819,6 +1872,7 @@ def build_night(night, prev_clock, tables, incidents, people, analyst="j.doe"):
         "mail": mail,
         "tables": night_tables,
         "incidents": incidents,
+        **({"intel": INTEL} if night["number"] >= INTEL_FROM_NIGHT else {}),
         **people,
     }
 
