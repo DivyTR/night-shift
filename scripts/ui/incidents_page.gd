@@ -9,6 +9,7 @@ const CaseSession := preload("res://scripts/case/case_session.gd")
 signal investigate_requested(query: String)
 signal entity_selected(entity: Dictionary)
 signal close_requested
+signal incident_opened
 
 var session: CaseSession
 
@@ -65,6 +66,7 @@ func open_incident(i := -1) -> void:
 	_queue_view.visible = false
 	_detail_view.visible = true
 	refresh()
+	incident_opened.emit()
 
 
 func is_detail_visible() -> bool:

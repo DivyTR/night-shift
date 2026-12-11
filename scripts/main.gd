@@ -24,6 +24,16 @@ const DesktopIcon := preload("res://scripts/ui/desktop_icon.gd")
 const Audio := preload("res://scripts/audio/audio.gd")
 const Settings := preload("res://scripts/case/settings.gd")
 const PauseMenu := preload("res://scripts/ui/pause_menu.gd")
+const TipCard := preload("res://scripts/ui/tip_card.gd")
+const TIPS := {
+	"desktop": "This is your workstation. Double-click Nightjar SIEM to see tonight's incidents. Mail has the evening shift's handover.",
+	"incident": "Assign the incident to yourself first: that acknowledges it before the first SLA deadline. Then investigate in Logs and Mail.",
+	"logs": "Pick a table on the left, write a query and press Ctrl+Enter. Select a result row and press P to pin it to the incident as evidence.",
+	"pin": "Pinned evidence shows on the incident. Each task you back with evidence scores points; unrelated rows cost points.",
+	"close": "True Positive: an attack. Benign Positive: it happened, but it's legitimate. False Positive: the alert itself is wrong. Only tick the responses that fit.",
+	"debrief": "The report shows what really happened and, for anything you missed, how you could have found it.",
+	"focus": "Your focus is dropping. A coffee in the kitchen helps, but it costs a few minutes of the shift.",
+}
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
 
@@ -50,6 +60,7 @@ var room: OfficeRoom
 var week: WeekView
 var review: NightReview
 var pause_menu: PauseMenu
+var tip_card: TipCard
 var title: TitleScreen
 var started := false
 var night_over := false
@@ -120,11 +131,21 @@ func _process(delta: float) -> void:
 		_focus_label.text = "Focus %d%%%s" % [int(session.focus), "  (tired)" if session.is_tired() else ""]
 		_focus_label.add_theme_color_override("font_color",
 			Style.RED if session.is_tired() else (Style.AMBER if session.focus < 50 else Style.MUTED))
+		if session.focus < 50:
+			tip("focus")
 
 
 # --- Public API (used by tests) ---------------------------------------------------
 
+## Shows tip `id` the first time it comes up (unless tips are off).
+func tip(id: String) -> void:
+	if tip_card != null and started:
+		tip_card.show_tip(id, TIPS[id])
+
+
 func show_page(name: String) -> void:
+	if name == "logs":
+		tip("logs")
 	incidents.visible = name == "incidents"
 	logs.visible = name == "logs"
 	for key: String in _nav:
@@ -190,6 +211,7 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	_refresh_taskbar()
 	incidents.apply_mode()
 	started = true
+	tip("desktop")
 	_clock.text = CaseSession.format_clock(session.clock)
 	if not timed:
 		_clock.tooltip_text = "Shift time (UTC), paused: relaxed mode"
@@ -417,6 +439,19 @@ func _build() -> void:
 		career.new_week()
 		get_tree().reload_current_scene())
 	add_child(week)
+	tip_card = TipCard.new()
+	tip_card.setup()
+	add_child(tip_card)
+	incidents.incident_opened.connect(func() -> void: tip("incident"))
+	session.pins_changed.connect(func() -> void:
+		if not session.pinned_evidence().is_empty():
+			tip("pin"))
+	debrief.visibility_changed.connect(func() -> void:
+		if debrief.visible:
+			tip("debrief"))
+	close_dialog.visibility_changed.connect(func() -> void:
+		if close_dialog.visible:
+			tip("close"))
 	pause_menu = PauseMenu.new()
 	pause_menu.setup()
 	pause_menu.resumed.connect(resume)

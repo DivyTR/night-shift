@@ -323,6 +323,27 @@ func test_settings_are_kept() -> void:
 	Settings.reset()
 
 
+func test_tips_show_once() -> void:
+	const Settings := preload("res://scripts/case/settings.gd")
+	var real_path: String = Settings.path
+	Settings.path = "user://test_settings.cfg"
+	Settings.reset()
+	await _load_main("standard", true)
+	check(main.tip_card.visible and main.tip_card.current == "desktop", "a first tip on the desktop")
+	main.show_page("logs")
+	check_eq(main.tip_card.current, "logs", "a tip the first time you open Logs")
+	main.tip_card.visible = false
+	main.show_page("incidents")
+	main.show_page("logs")
+	check(not main.tip_card.visible, "but only once")
+	Settings.tips = false
+	main.incidents.open_incident(0)
+	check(not main.tip_card.visible, "no tips once they're turned off")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
+	Settings.path = real_path
+	Settings.reset()
+
+
 func test_count_rows_cannot_be_pinned() -> void:
 	await _load_main("standard", true)
 	var r: Dictionary = main.run_query("SigninLogs | count")

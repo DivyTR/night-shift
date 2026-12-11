@@ -84,7 +84,10 @@ func setup() -> void:
 	_settings_page.add_child(Style.heading("Game"))
 	_tips = CheckBox.new()
 	_tips.text = "Show tips for new analysts"
-	_tips.toggled.connect(func(on: bool) -> void: Settings.tips = on)
+	_tips.toggled.connect(func(on: bool) -> void:
+		Settings.tips = on
+		if on:
+			Settings.seen_tips.clear())
 	_settings_page.add_child(_tips)
 	_fullscreen = CheckBox.new()
 	_fullscreen.text = "Fullscreen"
