@@ -130,6 +130,27 @@ func night(i := -1) -> Dictionary:
 	return nights[idx] if idx >= 0 and idx < nights.size() else {}
 
 
+## The saved result of night i, or {} if it hasn't been played.
+func result_for(i: int) -> Dictionary:
+	for r: Dictionary in results:
+		if int(r.night) == i:
+			return r
+	return {}
+
+
+func is_built(i: int) -> bool:
+	return str(night(i).get("shift", "")) != ""
+
+
+## The review for a practice replay: judged like a real night, but nothing changes or saves.
+func practice_outcome(night_index: int, summary: Dictionary) -> Dictionary:
+	var out := evaluate(summary)
+	out.merge({"night": night(night_index), "strike": not out.passed, "strikes": strikes, "fired": false,
+		"promoted": false, "flags_set": {}, "next_playable": false, "waiting": false, "new_commendations": [],
+		"practice": true})
+	return out
+
+
 ## Whether night i (default: the next one) can be played now.
 func is_playable(i := -1) -> bool:
 	var idx := current if i < 0 else i
@@ -236,6 +257,10 @@ func previous_closures(night_index: int) -> Array:
 
 ## Morgan's opening line in the end-of-shift review.
 static func review_line(outcome: Dictionary, name: String) -> String:
+	if outcome.get("practice", false):
+		if outcome.passed:
+			return "Practice run, %s: that would have been a pass. Nothing goes on your record either way." % name
+		return "Practice run, %s: that would have been a strike. %s Better here than for real." % [name, str(outcome.reason)]
 	if outcome.fired:
 		return "I'm sorry, %s. That's strike %d. I went to bat for you, but HR has made the call: that was your last shift with us." % [name, int(outcome.strikes)]
 	if outcome.promoted:

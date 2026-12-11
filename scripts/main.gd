@@ -39,6 +39,8 @@ const APP_NAME := "Nightjar SIEM"
 
 ## The title screen shows once per session (the scene reloads between nights).
 static var title_done := false
+## A finished night being replayed for practice (-1: none). Set by the rota, then the scene reloads.
+static var practice_night := -1
 
 ## Where progress is saved. Tests point this elsewhere before adding the scene.
 var career_path := Career.DEFAULT_SAVE
@@ -64,6 +66,7 @@ var tip_card: TipCard
 var title: TitleScreen
 var started := false
 var night_over := false
+var practice := false  ## Replaying a finished night: no strikes, nothing saved.
 
 var _nav := {}
 var _clock: Label
@@ -93,7 +96,15 @@ func _ready() -> void:
 	if err == "":
 		career.load_save()
 		night_index = _night_to_load()
-		err = session.load_from_file(str(career.nights[night_index].shift), career.flags)
+		var flags: Dictionary = career.flags
+		var replay := career.result_for(practice_night)
+		if not replay.is_empty() and career.is_built(practice_night):
+			# Practice: the night as it was, with the flags it started with.
+			practice = true
+			night_index = practice_night
+			flags = replay.get("flags_before", {})
+		practice_night = -1
+		err = session.load_from_file(str(career.nights[night_index].shift), flags)
 	if err != "":
 		_show_fatal(err)
 		return
@@ -108,6 +119,8 @@ func _ready() -> void:
 	for n: Node in find_children("*", "BaseButton", true, false):
 		_hook_sound(n)
 	Audio.ambience("street" if title != null else "office")
+	if practice:
+		begin_night()
 
 
 ## The next night to play. If it isn't built yet (or the week is over), the last built
@@ -204,7 +217,7 @@ func is_review_visible() -> bool:
 
 func start_shift(mode: String, timed: bool, username := "") -> void:
 	session.start(mode, timed, username)
-	_who_label.text = "Signed in as %s" % session.analyst
+	_who_label.text = ("Practice night: nothing is saved" if practice else "Signed in as %s" % session.analyst)
 	_taskbar_user.text = session.analyst
 	mail.update_account()
 	chat.on_shift_start()
@@ -421,7 +434,8 @@ func _build() -> void:
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	room = OfficeRoom.new()
 	room.setup(session)
-	room.night_label = "Night %d, %s" % [int(session.data.get("night", 1)), str(session.data.get("date_label", ""))]
+	room.night_label = "%s %d, %s" % ["Practice: night" if practice else "Night", int(session.data.get("night", 1)),
+		str(session.data.get("date_label", ""))]
 	room.laptop_opened.connect(_on_laptop_opened)
 	_update_wallboard.call_deferred()
 	add_child(room)
@@ -435,6 +449,9 @@ func _build() -> void:
 	week.setup(career)
 	week.start_requested.connect(begin_night)
 	week.settings_requested.connect(func() -> void: pause_menu.open_settings())
+	week.practice_requested.connect(func(i: int) -> void:
+		practice_night = i
+		get_tree().reload_current_scene())
 	week.new_week_requested.connect(func() -> void:
 		career.new_week()
 		get_tree().reload_current_scene())
@@ -817,7 +834,11 @@ func end_night() -> void:
 	night_over = true
 	session.finish_shift()
 	var summary := session.night_summary()
-	var outcome := career.record_night(night_index, summary, {"timed": session.timed, "coffees": session.coffees})
+	var outcome: Dictionary
+	if practice:
+		outcome = career.practice_outcome(night_index, summary)
+	else:
+		outcome = career.record_night(night_index, summary, {"timed": session.timed, "coffees": session.coffees})
 	for overlay: Control in [close_dialog, debrief, entity_card]:
 		overlay.visible = false
 	_update_wallboard()

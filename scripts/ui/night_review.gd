@@ -128,6 +128,7 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 	_fields.add_child(Style.form_field("Analyst", analyst, 130))
 	_speech.text = Style.esc(Career.review_line(outcome, analyst))
 
+	var practice: bool = outcome.get("practice", false)
 	var verdict := "NIGHT PASSED"
 	var ink := Style.STAMP_GREEN
 	if outcome.fired:
@@ -138,7 +139,9 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 	elif outcome.strike:
 		verdict = "STRIKE %d" % int(outcome.strikes)
 		ink = Style.STAMP_RED
-	_stamp_label.setup(verdict, ink, 30, -0.16)
+	if practice:
+		verdict = "PRACTICE: " + ("PASS" if outcome.passed else "STRIKE")
+	_stamp_label.setup(verdict, ink, 30 if not practice else 24, -0.16)
 	_stamp_label.size = _stamp_label.custom_minimum_size
 	# In the empty column to the right of Morgan's comments, clear of the form fields.
 	_stamp_label.position = Vector2(SHEET.x - _stamp_label.size.x - 24, 178)
@@ -192,6 +195,8 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 		box.crossed = i < int(outcome.strikes)
 		_strikes.add_child(box)
 	_continue.text = "Clear your desk" if outcome.fired else ("Celebrate" if outcome.promoted else "Go home")
+	if practice:
+		_continue.text = "Back to the rota"
 	visible = true
 
 

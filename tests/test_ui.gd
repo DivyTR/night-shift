@@ -496,6 +496,34 @@ func test_night_three_through_ui() -> void:
 	check(main.review._body.text.contains("last night built"), "the review says so")
 
 
+func test_practice_replay_changes_nothing() -> void:
+	_wipe_save()
+	_save_week(1)
+	var c := Career.new(SAVE)
+	c.load_campaign()
+	c.load_save()
+	c.results[0]["flags_before"] = {}
+	c.save()
+	MainScript.practice_night = 0
+	await _load_main("", true, true)
+	check(main.practice, "night 1 loads for practice")
+	check_eq(main.session.data.id, "night1", "the right night")
+	check(not main.week.visible, "straight into the office")
+	main.login._on_start()
+	main.show_app("siem")
+	for i in main.session.incidents.size():
+		main.session.set_active(i)
+		main.close_with(main.session.incident(i).truth.classification)
+		main.debrief.continue_requested.emit()
+	check(main.is_review_visible(), "a review at the end")
+	check(main.review._stamp_label.text.begins_with("PRACTICE"), "stamped as practice")
+	check_eq(main.review._continue.text, "Back to the rota", "and back to the rota")
+	var after := Career.new(SAVE)
+	after.load_campaign()
+	after.load_save()
+	check_eq([after.current, after.strikes, after.results.size()], [1, 0, 1], "the career is untouched")
+
+
 func test_day_shift_takes_over() -> void:
 	await _load_main("standard", true)
 	main._process((main.session.shift_end - main.session.clock) / Session.TIME_SCALE + 5.0)

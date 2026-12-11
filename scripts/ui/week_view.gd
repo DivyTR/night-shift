@@ -13,6 +13,7 @@ const Commendations := preload("res://scripts/case/commendations.gd")
 signal start_requested
 signal new_week_requested
 signal settings_requested
+signal practice_requested(night_index: int)
 
 const SHEET := Vector2(1040, 600)
 const COLS := [64, 108, 196, 150, 72, 72]  # night, date, shift, result, score, stars; notes take the rest
@@ -247,7 +248,27 @@ func _night_row(i: int) -> Control:
 			cells.append(dash.call())
 	var notes := Style.ink(note, 13, Style.INK_SOFT, "ui_italic" if tonight else "ui")
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cells.append(notes)
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not result.is_empty() and built and career.has_week():
+		# A played night can be replayed for practice: no strikes, nothing saved.
+		var cell := Style.hbox(8)
+		cell.add_child(notes)
+		var replay := Style.paper_button("Practise")
+		replay.add_theme_font_size_override("font_size", 12)
+		for st: String in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = replay.get_theme_stylebox(st).duplicate()
+			sb.set_content_margin_all(4)
+			sb.content_margin_left = 8
+			sb.content_margin_right = 8
+			replay.add_theme_stylebox_override(st, sb)
+		replay.tooltip_text = "Replay this night for practice. No strikes, and nothing is saved."
+		replay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var idx := i
+		replay.pressed.connect(func() -> void: practice_requested.emit(idx))
+		cell.add_child(replay)
+		cells.append(cell)
+	else:
+		cells.append(notes)
 	var row := PanelContainer.new()
 	var sb := Style.box(Style.HIGHLIGHTER if tonight else Color.TRANSPARENT, Color.TRANSPARENT, 1, 0)
 	sb.content_margin_top = 6
