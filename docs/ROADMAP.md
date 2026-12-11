@@ -70,6 +70,14 @@ We build in small steps and decide the next one after playing the last.
 - [ ] Nights 3-5
 - [ ] Playtest: is the pass mark (50%) fair? Is two strikes right?
 
+## Sprint 6: look and feel (current)
+
+- [x] Title screen: pixel-art street at night; clock in with a time card
+- [x] Design system: two palettes (screens vs physical world), Atkinson Hyperlegible type
+- [x] The rota and Morgan's review as printed forms with stamps
+- [x] Workstation lock screen; SIEM, Mail and Chat restyled; Nightjar logo
+- [ ] Playtest the new look
+
 ## Candidates for milestone 5 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline

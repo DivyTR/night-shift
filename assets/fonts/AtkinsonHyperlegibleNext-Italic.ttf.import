@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bf8mo8x80ke81"
-path="res://.godot/imported/Inter-SemiBold.ttf-2476b72dc3bdc4343a5fa47023b61433.fontdata"
+uid="uid://ud554csccwsa"
+path="res://.godot/imported/AtkinsonHyperlegibleNext-Italic.ttf-46a5be4799a51c4bb3e05e44394bb408.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Inter-SemiBold.ttf"
-dest_files=["res://.godot/imported/Inter-SemiBold.ttf-2476b72dc3bdc4343a5fa47023b61433.fontdata"]
+source_file="res://assets/fonts/AtkinsonHyperlegibleNext-Italic.ttf"
+dest_files=["res://.godot/imported/AtkinsonHyperlegibleNext-Italic.ttf-46a5be4799a51c4bb3e05e44394bb408.fontdata"]
 
 [params]
 

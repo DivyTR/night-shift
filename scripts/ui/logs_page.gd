@@ -180,7 +180,7 @@ func _build_main() -> Control:
 	_range.tooltip_text = "Logs arrive as they happen: nothing newer than the shift clock is in yet."
 	bar.add_child(_range)
 	update_range()
-	var run := Style.button("▶  Run", true)
+	var run := Style.button("Run query", true)
 	run.tooltip_text = "Run the query (Ctrl+Enter)"
 	run.pressed.connect(run_query)
 	bar.add_child(run)
@@ -210,7 +210,7 @@ func _build_main() -> Control:
 	_count = Style.label("No results yet", 13, Style.MUTED, true)
 	rbar.add_child(_count)
 	rbar.add_child(Style.spacer())
-	rbar.add_child(Style.label("Click a cell: Ctrl+C copies it · double-click filters on it", 12, Style.FAINT))
+	rbar.add_child(Style.label("Ctrl+C copies a cell. Double-click a cell to filter on it.", 12, Style.FAINT))
 	_pin_btn = Style.button("Pin row as evidence", true)
 	_pin_btn.tooltip_text = "Add the selected row to the incident's evidence (P). Press again to remove it."
 	_pin_btn.pressed.connect(pin_selected)
@@ -236,14 +236,14 @@ func _build_main() -> Control:
 
 func _make_highlighter() -> CodeHighlighter:
 	var h := CodeHighlighter.new()
-	h.number_color = Style.AMBER
+	h.number_color = Style.CODE_NUMBER
 	h.symbol_color = Style.MUTED
 	h.function_color = Style.TEXT
 	h.member_variable_color = Style.TEXT
 	for k: String in NQL_KEYWORDS:
-		h.add_keyword_color(k, Style.ACCENT)
-	h.add_color_region("\"", "\"", Style.AMBER)
-	h.add_color_region("'", "'", Style.AMBER)
+		h.add_keyword_color(k, Style.CODE_KEYWORD)
+	h.add_color_region("\"", "\"", Style.CODE_STRING)
+	h.add_color_region("'", "'", Style.CODE_STRING)
 	h.add_color_region("//", "", Style.FAINT, true)
 	for name: String in session.tables:
 		h.add_keyword_color(name, Style.BLUE)
@@ -276,7 +276,7 @@ func _fill_results(result: Dictionary) -> void:
 		var values: Array = result.rows[r]
 		var item := _results.create_item(root)
 		item.set_metadata(0, ids[r] if r < ids.size() else "")
-		item.set_custom_color(0, Style.ACCENT)
+		item.set_custom_color(0, Style.TEXT)
 		item.set_selectable(0, false)
 		for i in values.size():
 			var v: Variant = values[i]
@@ -385,7 +385,7 @@ func _on_completion_requested() -> void:
 				kind = CodeEdit.KIND_MEMBER
 			"operator", "keyword":
 				kind = CodeEdit.KIND_FUNCTION
-				color = Style.ACCENT
+				color = Style.CODE_KEYWORD
 		var insert: String = s.text
 		if s.kind == "operator" and s.text not in ["count"]:
 			insert += " "

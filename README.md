@@ -27,7 +27,8 @@ You are a new Tier 1 analyst on a week of night shifts at Halden & Rowe, working
 the **Nightjar SIEM** (a fictional product). Get through five nights to be promoted to
 Tier 2.
 
-**The week.** The game opens on the night rota. Each night ends with a review by
+**The week.** Clock in on the title screen (Enter, or click the time card), and the
+night rota opens. Each night ends with a review by
 Morgan, your shift lead. A night passes with at least 50% of its points, as long as no
 real attack was closed as harmless or left open. A failed night is a strike, and the
 second strike gets you dismissed. What you do carries over: a rule you ask to have
@@ -130,7 +131,8 @@ scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, 
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  One night: loading, evidence, tasks, scoring, carried-over flags
 scripts/case/career.gd      The week: strikes, pass or fail, promotion, saving progress
-assets/fonts/               Inter and JetBrains Mono NL (SIL Open Font License)
+assets/fonts/               Atkinson Hyperlegible Next and Mono (Braille Institute; SIL Open Font
+                            License) and Inter (SIL OFL), used only for symbols Atkinson lacks
 data/campaign.json          The five nights; generated
 data/shifts/night*.json     Each night: dataset, incidents, mail, dialogue; generated, do not edit
 tools/build_shifts.py       Seeded generator for the whole week (shared world + stories)

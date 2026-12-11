@@ -238,8 +238,8 @@ func _draw_hud(k: float, cam: int) -> void:
 		var anchor := Vector2((s.pos.x - cam) * k, (s.pos.y - 44) * k)
 		var r := Rect2(anchor.x - w / 2, anchor.y - 34, w, 30)
 		r.position.x = clampf(r.position.x, 8, size.x - w - 8)
-		draw_rect(r, Color("161b22", 0.95))
-		draw_rect(r, Color("3fb68b"), false, 2)
+		draw_rect(r, Color(Style.NIGHT, 0.95))
+		draw_rect(r, Style.SODIUM, false, 2)
 		draw_string(f, r.position + Vector2(11, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
 	# Clock and focus, bottom-left.
 	var o := Vector2(16, size.y - 96)
@@ -254,7 +254,7 @@ func _draw_hud(k: float, cam: int) -> void:
 	draw_rect(Rect2(o + Vector2(60, 37), Vector2(150 * focus / 100.0, 9)), Color("e5534b") if tired else (Color("e0a43a") if focus < 50 else Color("3fb68b")))
 	if tired:
 		draw_string(f, o + Vector2(216, 46), "tired", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e5534b"))
-	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "WASD / arrows to move   ·   E to use",
+	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "Move with WASD or the arrow keys.   Press E to use things.",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.78, 0.82, 0.8))
 
 
@@ -262,12 +262,12 @@ func _draw_hud(k: float, cam: int) -> void:
 
 func _build_dialogue() -> void:
 	_dialogue = PanelContainer.new()
-	_dialogue.add_theme_stylebox_override("panel", Style.box(Color("0d1117", 0.95), Style.ACCENT, 6, 16))
+	_dialogue.add_theme_stylebox_override("panel", Style.box(Color(Style.NIGHT, 0.96), Style.SODIUM, 2, 16, 2))
 	_dialogue.visible = false
 	add_child(_dialogue)
 	var v := Style.vbox(8)
 	_dialogue.add_child(v)
-	_dlg_name = Style.label("", 14, Style.ACCENT, true)
+	_dlg_name = Style.label("", 14, Style.SODIUM, true)
 	v.add_child(_dlg_name)
 	_dlg_text = Style.rich("", false)
 	_dlg_text.add_theme_font_size_override("normal_font_size", 16)

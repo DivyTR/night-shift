@@ -128,8 +128,8 @@ func _build_queue_view() -> Control:
 	var head := Style.hbox(10)
 	var titles := Style.vbox(2)
 	titles.add_child(Style.label("Incidents", 22, Style.TEXT, true))
-	titles.add_child(Style.label("Workspace hr-prod · Night %d · %s · 02:30–08:30 UTC" % [
-		int(session.data.get("night", 1)), str(session.data.get("date_label", ""))], 12, Style.MUTED))
+	titles.add_child(Style.label("Night %d, %s. Shift 02:30 to 08:30 UTC." % [
+		int(session.data.get("night", 1)), str(session.data.get("date_label", ""))], 13, Style.MUTED))
 	head.add_child(titles)
 	head.add_child(Style.spacer())
 	_open_pill = Style.pill("", Style.AMBER)
@@ -248,26 +248,26 @@ func _on_queue_selected() -> void:
 		var t := Style.label(a.rule, 16, Style.TEXT, true)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_preview.add_child(t)
-		_preview.add_child(Style.rich("[color=#%s]%s · %s[/color]\n\n%s" % [
-			Style.hex(Style.MUTED), Style.esc(a.id), Style.short_time(a.time), Style.esc(a.summary)]))
+		_preview.add_child(Style.rich("%s   [color=#%s]%s UTC[/color]\n\n%s" % [
+			Style.mono(Style.esc(a.id), 13), Style.hex(Style.MUTED), Style.short_time(a.time), Style.esc(a.summary)]))
 		var row := Style.hbox(8)
 		if not session.is_assigned(i) and not session.is_closed(i):
 			var assign := Style.button("Assign to me")
 			assign.pressed.connect(func() -> void: session.assign(i))
 			row.add_child(assign)
-		var open := Style.button("Open incident  →", true)
+		var open := Style.button("Open incident", true)
 		open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		open.pressed.connect(func() -> void: open_incident(i))
 		row.add_child(open)
 		_preview.add_child(row)
 	else:
 		var q: Dictionary = meta
-		_preview.add_child(Style.pill("Closed · %s" % CaseSession.CLASSIFICATION_LABELS.get(q.classification, q.classification), Style.MUTED))
+		_preview.add_child(Style.pill("Closed: %s" % CaseSession.CLASSIFICATION_LABELS.get(q.classification, q.classification), Style.MUTED))
 		var t := Style.label(q.title, 16, Style.TEXT, true)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_preview.add_child(t)
-		_preview.add_child(Style.rich("[color=#%s]%s · created %s · closed by %s[/color]\n\n[b]Closing note[/b]\n%s" % [
-			Style.hex(Style.MUTED), Style.esc(q.id), Style.short_time(q.created), Style.esc(q.owner), Style.esc(q.note)]))
+		_preview.add_child(Style.rich("%s   [color=#%s]created %s, closed by %s[/color]\n\n[b]Closing note[/b]\n%s" % [
+			Style.mono(Style.esc(q.id), 13), Style.hex(Style.MUTED), Style.short_time(q.created), Style.esc(q.owner), Style.esc(q.note)]))
 
 
 func _on_assigned() -> void:
@@ -340,7 +340,11 @@ func _build_detail() -> void:
 	var sv := Style.vbox(6)
 	sla_panel.add_child(sv)
 	var policy: Dictionary = inc.get("sla", {})
-	sv.add_child(Style.heading("SLA  ·  %s" % policy.get("name", "")))
+	var sla_head := Style.hbox(8)
+	sla_head.add_child(Style.heading("SLA"))
+	sla_head.add_child(Style.spacer())
+	sla_head.add_child(Style.label(str(policy.get("name", "")), 12, Style.FAINT))
+	sv.add_child(sla_head)
 	var sgrid := GridContainer.new()
 	sgrid.columns = 3
 	sgrid.add_theme_constant_override("h_separation", 16)
@@ -369,8 +373,8 @@ func _build_detail() -> void:
 		b.text = "%s   %s" % [e.type, e.value]
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = "Entity details"
-		b.add_theme_stylebox_override("normal", Style.box(Style.BG_INPUT, Style.BORDER, 14, 6))
-		b.add_theme_stylebox_override("hover", Style.box(Style.ACCENT_DIM, Style.ACCENT, 14, 6))
+		b.add_theme_stylebox_override("normal", Style.box(Style.BG_INPUT, Style.BORDER, Style.RADIUS, 6))
+		b.add_theme_stylebox_override("hover", Style.box(Style.BG_SELECT, Style.BORDER_STRONG, Style.RADIUS, 6))
 		var entity := e
 		b.pressed.connect(func() -> void: entity_selected.emit(entity))
 		flow.add_child(b)
@@ -440,11 +444,11 @@ func _fill_guide() -> void:
 	if session.mode == "guided":
 		var tasks := session.task_status()
 		var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()
-		_guide_heading.text = "TASKS   %d / %d" % [done, tasks.size()]
+		_guide_heading.text = "TASKS (%d OF %d)" % [done, tasks.size()]
 		_guide_box.add_child(_hint("A task is done when you pin evidence that supports it."))
 		for t: Dictionary in tasks:
 			var row := Style.hbox(8)
-			var mark := Style.label("✓" if t.done else "○", 15, Style.ACCENT if t.done else Style.FAINT, true)
+			var mark := Style.label("✓" if t.done else "○", 15, Style.OK if t.done else Style.FAINT, true)
 			mark.custom_minimum_size = Vector2(18, 0)
 			row.add_child(mark)
 			var text := Style.label(t.task, 14, Style.MUTED if t.done else Style.TEXT)
@@ -454,7 +458,7 @@ func _fill_guide() -> void:
 			_guide_box.add_child(row)
 	else:
 		var pb: Dictionary = session.incident().get("playbook", {"name": "Playbook", "steps": []})
-		_guide_heading.text = "PLAYBOOK  ·  %s" % str(pb.name).to_upper()
+		_guide_heading.text = "PLAYBOOK: %s" % str(pb.name).to_upper()
 		_guide_box.add_child(_hint("Your own checklist. Nothing here is checked for you; how well you did is revealed when you close the incident."))
 		var checks := session.playbook_checks()
 		for step: Dictionary in pb.steps:
@@ -478,7 +482,7 @@ func _fill_evidence() -> void:
 	for c in _evidence_box.get_children():
 		c.queue_free()
 	var items := session.pinned_evidence()
-	_evidence_heading.text = "EVIDENCE   %d" % items.size()
+	_evidence_heading.text = "EVIDENCE (%d)" % items.size()
 	if items.is_empty():
 		_evidence_box.add_child(_hint("Nothing pinned yet. Pin rows from Logs (select a row, press P) or emails from Mail."))
 		return
@@ -497,5 +501,5 @@ func _fill_evidence() -> void:
 			top.add_child(unpin)
 		v.add_child(top)
 		var parts := session.evidence_summary(e)
-		v.add_child(Style.rich("[font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]" % Style.esc("  ·  ".join(PackedStringArray(parts)))))
+		v.add_child(Style.rich(Style.mono(Style.esc("   ".join(PackedStringArray(parts))), 12)))
 		_evidence_box.add_child(card)

@@ -19,10 +19,16 @@ const ChatApp := preload("res://scripts/ui/chat_app.gd")
 const Career := preload("res://scripts/case/career.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
 const NightReview := preload("res://scripts/ui/night_review.gd")
+const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const APP_NAME := "Nightjar SIEM"
+
+## The title screen shows once per session (the scene reloads between nights).
+static var title_done := false
 
 ## Where progress is saved. Tests point this elsewhere before adding the scene.
 var career_path := Career.DEFAULT_SAVE
+## Tests switch the title screen off.
+var show_title := true
 var career: Career
 var night_index := 0
 var session := CaseSession.new()
@@ -38,6 +44,7 @@ var entity_card: EntityCard
 var room: OfficeRoom
 var week: WeekView
 var review: NightReview
+var title: TitleScreen
 var started := false
 var night_over := false
 
@@ -45,6 +52,7 @@ var _nav := {}
 var _clock: Label
 var _siem: Control
 var _title_label: Label
+var _title_sub: Label
 var _who_label: Label
 var _taskbar_user: Label
 var _taskbar_apps := {}
@@ -105,8 +113,12 @@ func show_page(name: String) -> void:
 	logs.visible = name == "logs"
 	for key: String in _nav:
 		var b: Button = _nav[key]
-		b.add_theme_stylebox_override("normal", Style.box(Style.ACCENT_DIM if key == name else Color.TRANSPARENT, Color.TRANSPARENT, 5, 8))
-		b.add_theme_color_override("font_color", Color.WHITE if key == name else Style.MUTED)
+		var sb := Style.box(Style.BG_SELECT if key == name else Color.TRANSPARENT, Color.TRANSPARENT, Style.RADIUS, 8)
+		if key == name:
+			sb.border_color = Style.TEXT
+			sb.border_width_left = 2
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_color_override("font_color", Style.TEXT if key == name else Style.MUTED)
 
 
 func current_page() -> String:
@@ -125,7 +137,7 @@ func is_review_visible() -> bool:
 
 func start_shift(mode: String, timed: bool, username := "") -> void:
 	session.start(mode, timed, username)
-	_who_label.text = "%s  ·  Tier 1 analyst" % session.analyst
+	_who_label.text = "Signed in as %s" % session.analyst
 	_taskbar_user.text = session.analyst
 	mail.update_account()
 	chat.on_shift_start()
@@ -142,11 +154,17 @@ func show_app(name: String) -> void:
 	_siem.visible = name == "siem"
 	mail.visible = name == "mail"
 	chat_app.visible = name == "chat"
-	_title_label.text = {"siem": "%s  —  Halden & Rowe Security Operations" % APP_NAME,
-		"mail": "Mail  —  " + session.analyst_email(), "chat": "Chat  —  " + session.analyst}[name]
+	_title_label.text = {"siem": APP_NAME, "mail": "Mail", "chat": "Chat"}[name]
+	_title_sub.text = {"siem": "Halden & Rowe Security Operations", "mail": session.analyst_email(),
+		"chat": "Halden & Rowe"}[name]
 	for key: String in _taskbar_apps:
 		var b: Button = _taskbar_apps[key]
-		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Style.ACCENT_DIM if key == name else Color.TRANSPARENT, 4, 4))
+		# The running app is marked with a line under its name, like a taskbar.
+		var sb := Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Color.TRANSPARENT, 2, 6)
+		sb.border_color = Style.TEXT
+		sb.border_width_bottom = 2 if key == name else 0
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_color_override("font_color", Style.TEXT if key == name else Style.MUTED)
 
 
 func is_in_room() -> bool:
@@ -249,7 +267,7 @@ func _build() -> void:
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	room = OfficeRoom.new()
 	room.setup(session)
-	room.night_label = "Night %d  ·  %s" % [int(session.data.get("night", 1)), str(session.data.get("date_label", ""))]
+	room.night_label = "Night %d, %s" % [int(session.data.get("night", 1)), str(session.data.get("date_label", ""))]
 	room.laptop_opened.connect(_on_laptop_opened)
 	_update_wallboard.call_deferred()
 	add_child(room)
@@ -266,19 +284,44 @@ func _build() -> void:
 		career.new_week()
 		get_tree().reload_current_scene())
 	add_child(week)
+	if show_title and not title_done:
+		title = TitleScreen.new()
+		title.status_line = _title_status()
+		title.clocked_in.connect(_on_clocked_in)
+		add_child(title)
+
+
+## The line above the time card on the title screen.
+func _title_status() -> String:
+	match career.status:
+		"fired":
+			return "YOUR WEEK IS OVER. START A NEW ONE."
+		"promoted":
+			return "PROMOTED. START A NEW WEEK?"
+	if career.waiting_for_content():
+		return "NIGHT %d ISN'T BUILT YET" % (career.current + 1)
+	return "TONIGHT: NIGHT %d OF %d" % [career.current + 1, career.nights.size()]
+
+
+func _on_clocked_in() -> void:
+	title_done = true
+	title.queue_free()
+	title = null
+	week.modulate.a = 0.0
+	create_tween().tween_property(week, "modulate:a", 1.0, 0.4)
 
 
 func _build_window() -> Control:
 	var win := PanelContainer.new()
-	var sb := Style.box(Style.BG_WINDOW, Color("323a46"), 8, 0)
+	var sb := Style.box(Style.BG_WINDOW, Style.BORDER, 4, 0)
 	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 14
+	sb.shadow_size = 16
 	win.add_theme_stylebox_override("panel", sb)
 	var v := Style.vbox(0)
 	win.add_child(v)
 
 	var title := PanelContainer.new()
-	var tsb := Style.box(Color("141a22"), Color.TRANSPARENT, 8, 0)
+	var tsb := Style.box(Style.BG_SURFACE, Color.TRANSPARENT, 4, 0)
 	tsb.corner_radius_bottom_left = 0
 	tsb.corner_radius_bottom_right = 0
 	tsb.content_margin_left = 12
@@ -287,9 +330,10 @@ func _build_window() -> Control:
 	tsb.content_margin_bottom = 7
 	title.add_theme_stylebox_override("panel", tsb)
 	var th := Style.hbox(10)
-	th.add_child(_window_dots())
-	_title_label = Style.label("", 13, Style.MUTED)
+	_title_label = Style.label("", 13, Style.TEXT, true)
 	th.add_child(_title_label)
+	_title_sub = Style.label("", 12, Style.FAINT)
+	th.add_child(_title_sub)
 	th.add_child(Style.spacer())
 	_who_label = Style.label("Not signed in", 12, Style.FAINT)
 	th.add_child(_who_label)
@@ -313,7 +357,7 @@ func _build_window() -> Control:
 	chat_app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chat_app.setup(chat)
 	apps.add_child(chat_app)
-	chat.new_message.connect(func(text: String) -> void: toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else "")))
+	chat.new_message.connect(func(text: String) -> void: toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else ""), Style.BLUE))
 	app.add_child(_build_nav())
 
 	var content := MarginContainer.new()
@@ -342,20 +386,25 @@ func _build_window() -> Control:
 
 func _build_nav() -> Control:
 	var panel := PanelContainer.new()
-	var sb := Style.box(Color("10151c"), Color.TRANSPARENT, 0, 10)
-	sb.corner_radius_bottom_left = 8
+	var sb := Style.box(Style.BG_INPUT, Color.TRANSPARENT, 0, 12)
+	sb.border_color = Style.BORDER
+	sb.border_width_right = 1
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.custom_minimum_size = Vector2(180, 0)
+	panel.custom_minimum_size = Vector2(184, 0)
 	var v := Style.vbox(4)
 	panel.add_child(v)
 
-	var brand := Style.hbox(8)
-	brand.add_child(Style.label("●", 16, Style.ACCENT))
-	brand.add_child(Style.label("NIGHTJAR", 15, Style.TEXT, true))
+	var brand := Style.hbox(9)
+	brand.add_child(_NightjarMark.new())
+	var names := Style.vbox(-2)
+	var word := Style.label("Nightjar", 17, Style.TEXT)
+	word.add_theme_font_override("font", Style.font("ui_heavy"))
+	names.add_child(word)
+	names.add_child(Style.label("hr-prod workspace", 11, Style.FAINT))
+	brand.add_child(names)
 	v.add_child(brand)
-	v.add_child(Style.label("hr-prod workspace", 11, Style.FAINT))
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 12)
+	gap.custom_minimum_size = Vector2(0, 14)
 	v.add_child(gap)
 
 	for entry: Array in [["incidents", "Incidents"], ["logs", "Logs"]]:
@@ -363,7 +412,8 @@ func _build_nav() -> Control:
 		b.text = entry[1]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Color.TRANSPARENT, 5, 8))
+		b.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Color.TRANSPARENT, Style.RADIUS, 8))
+		b.add_theme_font_override("font", Style.font("ui_medium"))
 		var key: String = entry[0]
 		b.pressed.connect(func() -> void:
 			if key == "incidents" and not incidents.is_detail_visible():
@@ -372,24 +422,27 @@ func _build_nav() -> Control:
 		_nav[key] = b
 		v.add_child(b)
 
-	v.add_child(HSeparator.new())
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 10)
+	v.add_child(gap2)
+	v.add_child(Style.heading("Not on your licence", Style.FAINT))
 	for name: String in ["Threat intel", "Playbooks", "Watchlists"]:
 		var b := Button.new()
 		b.text = name
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = true
 		b.tooltip_text = "Your account doesn't have access to this yet."
-		b.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 5, 8))
+		b.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, Style.RADIUS, 8))
+		b.add_theme_font_override("font", Style.font("ui"))
 		v.add_child(b)
 
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(fill)
-	var mono := "res://assets/fonts/JetBrainsMonoNL-Regular.ttf"
+	v.add_child(Style.heading("NQL quick reference", Style.FAINT))
 	var help := Style.rich(
-		"[font_size=11][color=#%s]NQL QUICK REFERENCE[/color][/font_size]\n" % Style.hex(Style.MUTED)
-		+ "[font=%s][font_size=10]SigninLogs\n| where City == \"x\"\n| where City contains \"x\"\n| where City in (\"a\",\"b\")\n| project City, Country\n| order by City desc\n| distinct City\n| count\n| take 20[/font_size][/font]\n" % mono
-		+ "[font_size=10][color=#%s]== != =~ > < >= <=\nNames ignore case.\nCtrl+Space: suggestions[/color][/font_size]" % Style.hex(Style.FAINT))
+		"[color=#%s]%s[/color]\n" % [Style.hex(Style.MUTED), Style.mono("SigninLogs\n| where City == \"x\"\n| where City contains \"x\"\n| where City in (\"a\",\"b\")\n| project City, Country\n| order by City desc\n| distinct City\n| count\n| take 20", 11)]
+		+ "[font_size=11][color=#%s]Compare with == != =~ > < >= <=\nNames ignore case.\nCtrl+Space shows suggestions.[/color][/font_size]" % Style.hex(Style.FAINT))
 	help.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(help)
 	return panel
@@ -397,8 +450,8 @@ func _build_nav() -> Control:
 
 func _build_taskbar() -> Control:
 	var bar := PanelContainer.new()
-	var sb := Style.box(Color("0b0f15"), Color.TRANSPARENT, 0, 0)
-	sb.border_color = Color("222a35")
+	var sb := Style.box(Style.BG_INPUT, Color.TRANSPARENT, 0, 0)
+	sb.border_color = Style.BORDER
 	sb.border_width_top = 1
 	sb.content_margin_left = 10
 	sb.content_margin_right = 14
@@ -416,7 +469,7 @@ func _build_taskbar() -> Control:
 	for entry: Array in [["siem", APP_NAME], ["mail", "Mail"]]:
 		var b := Style.button(entry[1])
 		b.add_theme_font_size_override("font_size", 12)
-		b.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Style.BORDER, 4, 4))
+		b.add_theme_stylebox_override("hover", Style.box(Style.BG_HOVER, Color.TRANSPARENT, 2, 6))
 		var key: String = entry[0]
 		b.pressed.connect(func() -> void: show_app(key))
 		_taskbar_apps[key] = b
@@ -426,15 +479,15 @@ func _build_taskbar() -> Control:
 	_taskbar_apps["mail"].text = "Mail (%d)" % mail.unread_count()
 	var chat_btn := Style.button("Chat")
 	chat_btn.add_theme_font_size_override("font_size", 12)
-	chat_btn.add_theme_stylebox_override("hover", Style.box(Style.BG_SURFACE_2, Style.BORDER, 4, 4))
+	chat_btn.add_theme_stylebox_override("hover", Style.box(Style.BG_HOVER, Color.TRANSPARENT, 2, 6))
 	chat_btn.pressed.connect(func() -> void: show_app("chat"))
 	_taskbar_apps["chat"] = chat_btn
 	h.add_child(chat_btn)
 	chat.changed.connect(func() -> void:
 		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat")
 	h.add_child(Style.spacer())
-	h.add_child(Style.label("●", 10, Style.ACCENT))
-	h.add_child(Style.label("VPN connected", 12, Style.MUTED))
+	h.add_child(Style.label("●", 9, Style.OK))
+	h.add_child(Style.label("VPN", 12, Style.MUTED))
 	h.add_child(VSeparator.new())
 	_taskbar_user = Style.label("—", 12, Style.MUTED)
 	h.add_child(_taskbar_user)
@@ -444,28 +497,17 @@ func _build_taskbar() -> Control:
 	_focus_label.tooltip_text = "Focus drains through the night. Coffee in the kitchen helps."
 	h.add_child(_focus_label)
 	h.add_child(VSeparator.new())
-	_clock = Style.label("--:--:--", 13, Style.AMBER, true)
+	_clock = Style.label("--:--:--", 14, Style.SODIUM, true)
 	_clock.add_theme_font_override("font", Style.font("mono_bold"))
 	_clock.tooltip_text = "Shift time (UTC)"
 	h.add_child(_clock)
 	return bar
 
 
-func _window_dots() -> Control:
-	var h := Style.hbox(6)
-	for c: Color in [Color("e5534b"), Color("e0a43a"), Color("3fb68b")]:
-		var dot := Panel.new()
-		dot.custom_minimum_size = Vector2(11, 11)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override("panel", Style.box(Color(c, 0.8), Color.TRANSPARENT, 6, 0))
-		h.add_child(dot)
-	return h
-
-
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
-	_toast.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE_2, Style.ACCENT, 6, 10))
-	_toast_label = Style.label("", 13, Style.TEXT, true)
+	_toast_label = Style.label("", 13, Style.TEXT)
+	_toast_label.add_theme_font_override("font", Style.font("ui_medium"))
 	_toast.add_child(_toast_label)
 	_toast.modulate.a = 0.0
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -475,10 +517,18 @@ func _build_toast() -> void:
 
 # --- Behaviour ---------------------------------------------------------------------
 
-func toast(text: String) -> void:
+## A short notification above the taskbar; the bar on its left is coloured by meaning.
+func toast(text: String, color := Style.MUTED) -> void:
+	var sb := Style.box(Style.BG_SURFACE_2, Color.TRANSPARENT, Style.RADIUS, 12)
+	sb.border_color = color
+	sb.border_width_left = 3
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 10
+	_toast.add_theme_stylebox_override("panel", sb)
 	_toast_label.text = text
 	_toast.reset_size()
-	_toast.position = size - _toast.size - Vector2(24, 52)
+	# Bottom-left: dialogs keep their buttons on the right, so a toast never covers them.
+	_toast.position = Vector2(24, size.y - _toast.size.y - 52)
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0
@@ -521,7 +571,8 @@ func _on_debrief_continue() -> void:
 
 func _on_incident_arrived(incident_id: String) -> void:
 	var inc := session.incident(session.index_of(incident_id))
-	toast("New incident: %s  ·  %s  ·  %s" % [incident_id, inc.alert.severity, inc.alert.rule])
+	toast("New %s incident %s: %s" % [str(inc.alert.severity).to_lower(), incident_id, inc.alert.rule],
+		Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
 	_update_wallboard()
 
 
@@ -568,3 +619,17 @@ func _show_fatal(msg: String) -> void:
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(l)
 	push_error(msg)
+
+
+## Nightjar's logo: a crescent moon with the bird's eye catching the light.
+class _NightjarMark extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(26, 26)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2.0
+		draw_circle(c, 12.0, Color("e3e5ea"))
+		draw_circle(c + Vector2(5, -4), 10.5, Color("0b0e15"))
+		draw_circle(c + Vector2(-3, 3), 2.2, Color("0b0e15"))

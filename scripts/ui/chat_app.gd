@@ -31,12 +31,12 @@ func _build_contacts() -> Control:
 	panel.add_child(v)
 	v.add_child(Style.label("Chat", 18, Style.TEXT, true))
 	v.add_child(Style.heading("People"))
-	for person: Array in [["Morgan Reyes", "Shift lead · on call", Style.ACCENT, true], ["Priya Shah", "Evening shift · offline", Style.FAINT, false]]:
+	for person: Array in [["Morgan Reyes", "Shift lead, on call", Style.OK, true], ["Priya Shah", "Evening shift, offline", Style.FAINT, false]]:
 		var b := Style.button("")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 46)
 		b.disabled = not person[3]
-		b.add_theme_stylebox_override("normal", Style.box(Style.ACCENT_DIM if person[3] else Color.TRANSPARENT, Color.TRANSPARENT, 5, 8))
+		b.add_theme_stylebox_override("normal", Style.box(Style.BG_SELECT if person[3] else Color.TRANSPARENT, Color.TRANSPARENT, Style.RADIUS, 8))
 		b.add_theme_stylebox_override("disabled", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 5, 8))
 		var row := Style.vbox(0)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,7 +53,10 @@ func _build_thread() -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var head := PanelContainer.new()
 	head.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE, Color.TRANSPARENT, 0, 12))
-	head.add_child(Style.label("Morgan Reyes  ·  SOC Shift Lead", 15, Style.TEXT, true))
+	var who := Style.hbox(10)
+	who.add_child(Style.label("Morgan Reyes", 15, Style.TEXT, true))
+	who.add_child(Style.label("SOC shift lead, on call from home", 12, Style.FAINT))
+	head.add_child(who)
 	v.add_child(head)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -86,13 +89,13 @@ func _refresh() -> void:
 		if mine:
 			row.add_child(Style.spacer())
 		var bubble := PanelContainer.new()
-		bubble.add_theme_stylebox_override("panel", Style.box(Style.ACCENT_DIM if mine else Style.BG_SURFACE_2, Color.TRANSPARENT, 10, 10))
+		bubble.add_theme_stylebox_override("panel", Style.box(Style.BG_SELECT if mine else Style.BG_SURFACE_2, Color.TRANSPARENT, 8, 10))
 		var inner := Style.vbox(2)
 		var text := Style.label(msg.text, 14, Style.TEXT)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size = Vector2(minf(520.0, 9.0 * float(str(msg.text).length()) + 20.0), 0)
 		inner.add_child(text)
-		inner.add_child(Style.label(CaseSession.format_clock(msg.time).left(5) + ("  ·  you" if mine else "  ·  Morgan"), 11, Style.FAINT))
+		inner.add_child(Style.label(("You, " if mine else "Morgan, ") + CaseSession.format_clock(msg.time).left(5), 11, Style.FAINT))
 		bubble.add_child(inner)
 		row.add_child(bubble)
 		if not mine:

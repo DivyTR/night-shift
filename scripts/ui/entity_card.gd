@@ -79,7 +79,7 @@ func setup() -> void:
 func open(entity: Dictionary, guided: bool) -> void:
 	_entity = entity
 	_type.text = str(entity.type).to_upper() + " ENTITY"
-	_value.text = "[font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=17]%s[/font_size][/font]" % Style.esc(entity.value)
+	_value.text = Style.mono(Style.esc(entity.value), 18)
 	_about.text = ABOUT.get(entity.type, "")
 	_lookup.visible = guided and entity.has("query")
 	visible = true

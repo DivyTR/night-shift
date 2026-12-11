@@ -76,8 +76,8 @@ func setup() -> void:
 ## Shows an incident's report. `last_one` is true when no incidents remain in the shift.
 func show_report(d: Dictionary, last_one := false) -> void:
 	last = d
-	_bar_title.text = "%s closed  ·  Incident report" % d.incident_id
-	_continue.text = "End of shift  →" if last_one else "Back to the queue"
+	_bar_title.text = "Incident report: %s, closed" % d.incident_id
+	_continue.text = "End the shift" if last_one else "Back to the queue"
 	_continue.visible = true
 	var stars := ""
 	for i in 3:
@@ -137,7 +137,10 @@ func show_report(d: Dictionary, last_one := false) -> void:
 			t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(r.why)]
 	t += "\n[b]What really happened[/b]\n%s\n\n" % Style.esc(d.summary)
 	for step: Dictionary in d.timeline:
-		t += "[color=#%s]%s[/color]   %s\n" % [muted, Style.esc(step.time), Style.esc(step.text)]
+		var when := str(step.time)
+		if when.length() >= 19 and when[10] == "T":
+			when = Style.short_time(when).left(-3)
+		t += "[color=#%s]%s[/color]   %s\n" % [muted, Style.mono(Style.esc(when), 13), Style.esc(step.text)]
 	t += "\n[b]Tasks[/b]\n"
 	for task: Dictionary in d.tasks:
 		if task.done:
@@ -148,8 +151,7 @@ func show_report(d: Dictionary, last_one := false) -> void:
 				bad, Style.esc(task.finding), muted, Style.esc(task.task)]
 			t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.why)]
 			if task.has("how"):
-				t += "[color=#%s]How to find it:[/color] [font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]\n" % [
-					muted, Style.esc(task.how)]
+				t += "[color=#%s]How to find it:[/color] %s\n" % [muted, Style.mono(Style.esc(task.how), 12)]
 			else:
 				t += "[color=#%s]Where to find it: %s[/color]\n" % [muted, Style.esc(task.get("how_mail", ""))]
 			if task.has("how_alt"):
@@ -158,7 +160,7 @@ func show_report(d: Dictionary, last_one := false) -> void:
 	if not d.techniques.is_empty():
 		t += "[b]MITRE ATT&CK techniques[/b]\n"
 		for tech: Dictionary in d.techniques:
-			t += "[font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf]%s[/font]  %s\n" % [Style.esc(tech.id), Style.esc(tech.name)]
+			t += "%s  %s\n" % [Style.mono(Style.esc(tech.id)), Style.esc(tech.name)]
 		t += "[color=#%s]See attack.mitre.org for each technique.[/color]\n\n" % muted
 	if not d.noise.is_empty():
 		t += "[b]Noise you pinned[/b]\n"
@@ -166,7 +168,7 @@ func show_report(d: Dictionary, last_one := false) -> void:
 			t += "[color=#%s]●[/color]  %s\n[color=#%s]%s[/color]\n\n" % [Style.hex(Style.AMBER), Style.esc(n.label), muted, Style.esc(n.why)]
 	if d.comment != "":
 		t += "[b]Your closing comment[/b]\n[color=#%s]%s[/color]\n\n" % [muted, Style.esc(d.comment)]
-	t += "[color=#%s]%s mode · %d %s run.[/color]" % [muted, CaseSession.MODE_LABELS.get(d.mode, d.mode),
+	t += "[color=#%s]%s mode, %d %s run.[/color]" % [muted, CaseSession.MODE_LABELS.get(d.mode, d.mode),
 		d.queries_run, "query" if d.queries_run == 1 else "queries"]
 	_body.text = t
 	visible = true

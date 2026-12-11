@@ -4,6 +4,7 @@ extends "res://tests/test_base.gd"
 
 const Career := preload("res://scripts/case/career.gd")
 const Session := preload("res://scripts/case/case_session.gd")
+const MainScript := preload("res://scripts/main.gd")
 const SAVE := "user://test_ui_career.json"
 
 var main: Node
@@ -34,6 +35,7 @@ func _load_main(mode := "", timed := true, keep_save := false) -> void:
 		_wipe_save()
 	main = load("res://scenes/main.tscn").instantiate()
 	main.career_path = SAVE
+	main.show_title = false
 	tree.root.add_child(main)
 	await tree.process_frame
 	if mode != "":
@@ -79,16 +81,36 @@ func _close_all_correctly() -> void:
 		main.debrief.continue_requested.emit()
 
 
-# --- The rota and the office -----------------------------------------------------------
+# --- The title screen, the rota and the office ---------------------------------------------
+
+func test_title_screen_clocks_in_to_the_rota() -> void:
+	_wipe_save()
+	MainScript.title_done = false
+	main = load("res://scenes/main.tscn").instantiate()
+	main.career_path = SAVE
+	tree.root.add_child(main)
+	await tree.process_frame
+	check(main.title != null and main.title.visible, "the title screen comes first")
+	check_eq(main.title.status_line, "TONIGHT: NIGHT 1 OF 5", "it says which night is next")
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	main.title._gui_input(key)
+	check(main.title.is_clocking_in(), "Enter punches the time card")
+	await tree.create_timer(1.8).timeout
+	check(main.title == null, "after the stamp and the fade, the title screen is gone")
+	check(main.week.visible, "and the rota is shown")
+	check(MainScript.title_done, "the title isn't shown again this session")
+
 
 func test_starts_with_the_rota() -> void:
 	await _load_main()
 	check(main.week.visible, "the night rota is shown first")
-	check_eq(main.week._start.text, "Start night 1  →", "night 1 is tonight")
+	check_eq(main.week._start.text, "Start night 1", "night 1 is tonight")
 	check(not main.week._new_week.visible, "nothing to wipe yet")
 	main.week._start.pressed.emit()
 	check(not main.week.visible and main.is_in_room(), "starting the night leads into the office")
-	check_eq(main.room.night_label, "Night 1  ·  Thu 10 Dec", "the office knows which night it is")
+	check_eq(main.room.night_label, "Night 1, Thu 10 Dec", "the office knows which night it is")
 
 
 func test_starts_in_the_office() -> void:
@@ -336,7 +358,7 @@ func test_night_two_follows_night_one() -> void:
 	c.save()
 	await _load_main("", true, true)
 	check_eq(main.session.data.id, "night2", "night 2 is loaded")
-	check_eq(main.week._start.text, "Start night 2  →", "the rota offers night 2")
+	check_eq(main.week._start.text, "Start night 2", "the rota offers night 2")
 	check(main.week._new_week.visible, "a week in progress can be wiped")
 	main.begin_night()
 	check(main.login._name.text == "test.analyst" and not main.login._name.editable, "same analyst, locked")

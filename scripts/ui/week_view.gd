@@ -1,19 +1,22 @@
 extends ColorRect
-## The night rota: the five nights of the week, how each one went, your strikes, and the
-## way into tonight's shift. Shown when the game starts and after every night.
+## The night rota: a printed sheet pinned to the wall of the SOC. One ruled row per
+## night (result stamps, scores, notes), your details as form fields, the strikes boxes,
+## and a note from Morgan. Shown when the game starts and after every night.
 
 const Style := preload("res://scripts/ui/style.gd")
 const Career := preload("res://scripts/case/career.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
+const Stamp := preload("res://scripts/ui/stamp.gd")
 
 signal start_requested
 signal new_week_requested
 
+const SHEET := Vector2(1040, 566)
+const COLS := [64, 108, 196, 150, 72, 72]  # night, date, shift, result, score, stars; notes take the rest
+
 var career: Career
-var _cards: HBoxContainer
-var _who: Label
-var _strikes: HBoxContainer
-var _banner: Label
+var _sheet_body: VBoxContainer
+var _over_stamp: Stamp
 var _start: Button
 var _new_week: Button
 var _confirming := false
@@ -21,116 +24,167 @@ var _confirming := false
 
 func setup(c: Career) -> void:
 	career = c
-	color = Color("070a10")
+	color = Style.NIGHT
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var m := MarginContainer.new()
-	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right"]:
-		m.add_theme_constant_override("margin_" + side, 64)
-	for side: String in ["top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 44)
-	add_child(m)
-	var v := Style.vbox(14)
-	m.add_child(v)
+	# A faint pool of light on the wall behind the sheet.
+	var glow := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color(Style.NIGHT_2, 1.0))
+	grad.set_color(1, Color(Style.NIGHT, 1.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.42)
+	tex.fill_to = Vector2(1.05, 1.05)
+	glow.texture = tex
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
 
-	v.add_child(Style.label("HALDEN & ROWE  ·  SECURITY OPERATIONS CENTRE", 13, Style.ACCENT, true))
-	var title := Style.hbox(14)
-	title.add_child(Style.label("Night rota", 34, Style.TEXT, true))
-	var dates := Style.label(str(career.campaign.get("dates", "")), 16, Style.MUTED)
-	dates.size_flags_vertical = Control.SIZE_SHRINK_END
-	title.add_child(dates)
-	v.add_child(title)
-	var goal := Style.label(("Five nights on the night shift. Get through them for promotion to %s. Each morning "
-		+ "Morgan Reyes, your shift lead, reviews your night: a bad night is a strike, and strike %d ends your time "
-		+ "on the team.") % [str(career.campaign.get("promotion", "Tier 2 analyst")), Career.STRIKES_TO_FIRE], 15, Style.MUTED)
-	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(goal)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var col := Style.vbox(22)
+	center.add_child(col)
 
-	var info := Style.hbox(12)
-	_who = Style.label("", 14, Style.TEXT)
-	info.add_child(_who)
-	info.add_child(Style.spacer())
-	info.add_child(Style.label("Strikes", 14, Style.MUTED, true))
-	_strikes = Style.hbox(6)
-	info.add_child(_strikes)
-	v.add_child(info)
+	var holder := Control.new()
+	holder.custom_minimum_size = SHEET
+	col.add_child(holder)
+	var sheet := Style.paper_sheet(30)
+	sheet.size = SHEET
+	holder.add_child(sheet)
+	_sheet_body = Style.vbox(10)
+	sheet.add_child(_sheet_body)
+	_over_stamp = Stamp.new()
+	holder.add_child(_over_stamp)
+	var pin := _Pin.new()
+	pin.position = Vector2(SHEET.x / 2.0 - 9, -9)
+	holder.add_child(pin)
 
-	_cards = Style.hbox(12)
-	_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(_cards)
-
-	_banner = Style.label("", 15, Style.TEXT, true)
-	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(_banner)
-
-	var buttons := Style.hbox(10)
+	var buttons := Style.hbox(12)
 	buttons.add_child(Style.spacer())
-	_new_week = Style.button("Start a new week")
+	_new_week = Style.paper_button("Start a new week")
+	_new_week.add_theme_color_override("font_color", Style.PAPER)
+	_new_week.add_theme_color_override("font_hover_color", Style.PAPER)
+	_new_week.add_theme_stylebox_override("normal", Style.box(Color.TRANSPARENT, Color(Style.PAPER, 0.4), 2, 10, 1))
+	_new_week.add_theme_stylebox_override("hover", Style.box(Color(Style.PAPER, 0.08), Color(Style.PAPER, 0.7), 2, 10, 1))
+	_new_week.custom_minimum_size = Vector2(0, 46)
 	_new_week.pressed.connect(_on_new_week)
 	buttons.add_child(_new_week)
-	_start = Style.button("", true)
-	_start.custom_minimum_size = Vector2(220, 44)
-	_start.add_theme_font_size_override("font_size", 16)
+	_start = Style.paper_button("", true)
+	_start.custom_minimum_size = Vector2(230, 46)
+	_start.add_theme_font_size_override("font_size", 17)
 	_start.pressed.connect(_on_start)
 	buttons.add_child(_start)
-	v.add_child(buttons)
+	col.add_child(buttons)
 	refresh()
 
 
 func refresh() -> void:
 	_confirming = false
-	if career.has_week():
-		_who.text = "Analyst %s  ·  %s  ·  %s clock" % [career.username, CaseSession.MODE_LABELS.get(career.mode, career.mode),
-			"running" if career.timed else "relaxed"]
-	else:
-		_who.text = "New week. You'll sign in at your laptop and choose a difficulty."
-	for c in _strikes.get_children():
+	for c in _sheet_body.get_children():
 		c.queue_free()
+	var b := _sheet_body
+	b.add_child(Style.letterhead("FORM SOC-07"))
+	b.add_child(Style.rule(Style.INK, 2))
+
+	var title := Style.hbox(14)
+	title.add_child(Style.ink("Night rota", 34, Style.INK, "ui_heavy"))
+	var dates := Style.ink(str(career.campaign.get("dates", "")), 17, Style.INK_SOFT)
+	dates.size_flags_vertical = Control.SIZE_SHRINK_END
+	title.add_child(dates)
+	b.add_child(title)
+
+	var fields := Style.hbox(26)
+	var week := career.has_week()
+	fields.add_child(Style.form_field("Analyst", career.username if week else "", 170))
+	fields.add_child(Style.form_field("Difficulty", CaseSession.MODE_LABELS.get(career.mode, career.mode) if week else "", 120))
+	fields.add_child(Style.form_field("Clock", ("Running" if career.timed else "Relaxed") if week else "", 110))
+	fields.add_child(Style.form_field("Goal", str(career.campaign.get("promotion", "Tier 2 analyst")), 170))
+	var strikes := Style.vbox(4)
+	strikes.add_child(Style.form_label("Strikes"))
+	var boxes := Style.hbox(6)
 	for i in Career.STRIKES_TO_FIRE:
-		_strikes.add_child(_dot(i < career.strikes))
-	for c in _cards.get_children():
-		c.queue_free()
+		var box := _Box.new()
+		box.crossed = i < career.strikes
+		boxes.add_child(box)
+	strikes.add_child(boxes)
+	fields.add_child(strikes)
+	b.add_child(fields)
+
+	var table := Style.vbox(0)
+	table.add_child(_row(["Night", "Date", "Shift", "Result", "Score", "Stars", "Notes"], true))
+	var head_gap := Control.new()
+	head_gap.custom_minimum_size = Vector2(0, 5)
+	table.add_child(head_gap)
+	table.add_child(Style.rule(Style.INK, 2))
 	for i in career.nights.size():
-		_cards.add_child(_card(i))
+		table.add_child(_night_row(i))
+		table.add_child(Style.rule())
+	b.add_child(table)
+
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.add_child(fill)
+	var note := Style.ink(_note(), 15, Style.INK, "ui_italic")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_child(note)
+
+	_over_stamp.visible = career.status in ["fired", "promoted"]
+	if career.status == "fired":
+		_over_stamp.setup("DISMISSED", Style.STAMP_RED, 54, -0.14)
+	elif career.status == "promoted":
+		_over_stamp.setup("PROMOTED", Style.STAMP_GREEN, 54, -0.14)
+	_over_stamp.size = _over_stamp.custom_minimum_size
+	_over_stamp.position = Vector2(SHEET.x - _over_stamp.size.x - 40, 74)
 
 	_new_week.visible = career.has_week() and career.status == "active" and career.current > 0
 	_new_week.text = "Start a new week"
 	_start.disabled = false
-	_banner.add_theme_color_override("font_color", Style.TEXT)
 	match career.status:
-		"fired":
-			_banner.text = "Dismissed after night %d with %d strikes." % [career.current, career.strikes]
-			_banner.add_theme_color_override("font_color", Style.RED)
-			_start.text = "Start a new week"
-		"promoted":
-			_banner.text = "Promoted to %s. Well done." % str(career.campaign.get("promotion", "Tier 2 analyst"))
-			_banner.add_theme_color_override("font_color", Style.GOLD)
+		"fired", "promoted":
 			_start.text = "Start a new week"
 		_:
 			if career.is_playable():
-				var n: Dictionary = career.night()
-				_banner.text = "Tonight: night %d, %s." % [int(n.number), n.date]
-				_start.text = "Start night %d  →" % int(n.number)
+				_start.text = "Start night %d" % int(career.night().number)
 			else:
-				_banner.text = ("That's every night built so far. Your progress is saved in this browser; "
-					+ "the remaining nights arrive in later updates.")
-				_banner.add_theme_color_override("font_color", Style.AMBER)
 				_start.text = "Night %d isn't built yet" % (career.current + 1)
 				_start.disabled = true
 
 
-func _dot(filled: bool) -> Control:
-	var dot := Panel.new()
-	dot.custom_minimum_size = Vector2(18, 18)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.add_theme_stylebox_override("panel", Style.box(Style.RED if filled else Color.TRANSPARENT,
-		Style.RED if filled else Style.FAINT, 9, 0, 2))
-	return dot
+## Morgan's handwritten note at the foot of the rota.
+func _note() -> String:
+	var who := career.username if career.has_week() else "new starter"
+	match career.status:
+		"fired":
+			return "Sorry it didn't work out, %s. Clear your desk before the day shift comes in. M. Reyes" % who
+		"promoted":
+			return "Tier 2 suits you, %s. Drinks on me. M. Reyes" % who
+	if career.waiting_for_content():
+		return "That's every night we've rostered so far, %s. The rest of the week is still being planned, and your sheet is kept on file. M. Reyes" % who
+	var strike_rule := "the second one ends it" if Career.STRIKES_TO_FIRE == 2 else "strike %d ends it" % Career.STRIKES_TO_FIRE
+	var opener := "%s: five nights" % who if career.has_week() else "Welcome to nights. Five of them"
+	return "%s, then we talk about Tier 2. I review every night in the morning. A bad night is a strike, and %s. M. Reyes" % [opener, strike_rule]
 
 
-func _card(i: int) -> Control:
+func _row(cells: Array, header := false) -> Control:
+	var h := Style.hbox(0)
+	for i in cells.size():
+		var cell: Control = cells[i] if cells[i] is Control else (
+			Style.form_label(str(cells[i]), Style.INK_SOFT) if header else Style.ink(str(cells[i]), 15))
+		if i < COLS.size():
+			cell.custom_minimum_size.x = COLS[i]
+		else:
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(cell)
+	return h
+
+
+func _night_row(i: int) -> Control:
 	var n: Dictionary = career.nights[i]
 	var result: Dictionary = {}
 	for r: Dictionary in career.results:
@@ -138,45 +192,42 @@ func _card(i: int) -> Control:
 			result = r
 	var built := str(n.get("shift", "")) != ""
 	var tonight: bool = i == career.current and career.is_playable()
-	var border := Style.BORDER
-	if tonight:
-		border = Style.ACCENT
-	elif not result.is_empty():
-		border = Style.ACCENT_DIM if result.passed else Color(Style.RED, 0.7)
-	var card := PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE if built else Color("0d1117"), border, 8, 14,
-		2 if tonight else 1))
-	var v := Style.vbox(6)
-	card.add_child(v)
-	v.add_child(Style.label("NIGHT %d" % int(n.number), 12, Style.ACCENT if tonight else Style.MUTED, true))
-	v.add_child(Style.label(str(n.date), 13, Style.MUTED))
-	var title := Style.label(str(n.title) if built else "In development", 17, Style.TEXT if built else Style.FAINT, true)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(title)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	v.add_child(gap)
+	var dash := func() -> Label: return Style.ink("—", 15, Style.PENCIL)
+	var cells: Array = [Style.ink(str(int(n.number)), 15, Style.INK, "mono"), Style.ink(str(n.date), 15, Style.INK_SOFT)]
+	cells.append(Style.ink(str(n.title) if built else "In development", 15,
+		Style.INK if built else Style.PENCIL, "ui_bold" if built else "ui_italic"))
+	var note := ""
 	if not result.is_empty():
-		v.add_child(Style.pill("PASSED" if result.passed else "STRIKE", Style.ACCENT if result.passed else Style.RED, true))
-		v.add_child(Style.label("Score %d%%" % roundi(float(result.score) * 100.0), 14, Style.TEXT, true))
-		v.add_child(Style.label("★ %d / %d" % [int(result.stars), int(result.max_stars)], 14, Style.GOLD))
-		var note := Style.label(_grade_text(result), 12, Style.MUTED)
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(note)
+		var stamp := Stamp.new()
+		stamp.setup("PASSED" if result.passed else "STRIKE", Style.STAMP_GREEN if result.passed else Style.STAMP_RED, 14, -0.05)
+		stamp.left = true
+		cells.append(stamp)
+		cells.append(Style.ink("%d%%" % roundi(float(result.score) * 100.0), 15, Style.INK, "mono"))
+		cells.append(Style.ink("%d/%d" % [int(result.stars), int(result.max_stars)], 15, Style.INK, "mono"))
+		note = _result_note(result)
 	elif tonight:
-		v.add_child(Style.pill("TONIGHT", Style.ACCENT, true))
-		var teaser := Style.label(str(n.get("teaser", "")), 12, Style.MUTED)
-		teaser.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(teaser)
-	elif built:
-		v.add_child(Style.label("Coming up", 13, Style.FAINT))
+		cells.append(Style.ink("Tonight", 15, Style.INK, "ui_heavy"))
+		cells.append(dash.call())
+		cells.append(dash.call())
+		note = str(n.get("teaser", ""))
 	else:
-		v.add_child(Style.label("Not built yet", 13, Style.FAINT))
-	return card
+		for k in 3:
+			cells.append(dash.call())
+	var notes := Style.ink(note, 13, Style.INK_SOFT, "ui_italic" if tonight else "ui")
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cells.append(notes)
+	var row := PanelContainer.new()
+	var sb := Style.box(Style.HIGHLIGHTER if tonight else Color.TRANSPARENT, Color.TRANSPARENT, 1, 0)
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	sb.content_margin_left = 4
+	row.add_theme_stylebox_override("panel", sb)
+	row.custom_minimum_size = Vector2(0, 50)
+	row.add_child(_row(cells))
+	return row
 
 
-static func _grade_text(r: Dictionary) -> String:
+static func _result_note(r: Dictionary) -> String:
 	if not r.passed:
 		return str(r.reason)
 	return {"excellent": "Excellent night.", "good": "Good night.", "pass": "Scraped through."}.get(str(r.grade), "")
@@ -196,3 +247,34 @@ func _on_new_week() -> void:
 		_new_week.text = "Wipe this week? Click again"
 		return
 	new_week_requested.emit()
+
+
+## A drawing pin holding the rota to the wall.
+class _Pin extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(18, 18)
+		size = Vector2(18, 18)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_circle(Vector2(10, 11), 8.0, Color(0, 0, 0, 0.35))
+		draw_circle(Vector2(9, 9), 8.0, Color("a83a2c"))
+		draw_circle(Vector2(9, 9), 5.0, Color("c4513f"))
+		draw_circle(Vector2(7, 7), 2.0, Color(1, 1, 1, 0.55))
+
+
+## A printed tick box; crossed in red ink for a strike.
+class _Box extends Control:
+	var crossed := false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(22, 22)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(1, 1), size - Vector2(2, 2))
+		draw_rect(r, Color("24262e"), false, 1.5)
+		if crossed:
+			var red := Color("c0392b")
+			draw_line(r.position + Vector2(3, 3), r.end - Vector2(3, 3), red, 2.5)
+			draw_line(Vector2(r.end.x - 3, r.position.y + 3), Vector2(r.position.x + 3, r.end.y - 3), red, 2.5)

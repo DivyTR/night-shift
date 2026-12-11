@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cmgau7uatad6x"
-path="res://.godot/imported/JetBrainsMonoNL-Bold.ttf-337d6719d7727a5d260c929b39048670.fontdata"
+uid="uid://bterfrpxj6eoj"
+path="res://.godot/imported/AtkinsonHyperlegibleMono-Bold.ttf-6b4e76a019100e472298d9d648fe65bc.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/JetBrainsMonoNL-Bold.ttf"
-dest_files=["res://.godot/imported/JetBrainsMonoNL-Bold.ttf-337d6719d7727a5d260c929b39048670.fontdata"]
+source_file="res://assets/fonts/AtkinsonHyperlegibleMono-Bold.ttf"
+dest_files=["res://.godot/imported/AtkinsonHyperlegibleMono-Bold.ttf-6b4e76a019100e472298d9d648fe65bc.fontdata"]
 
 [params]
 

@@ -116,7 +116,7 @@ func open() -> void:
 	var pins := session.pinned_evidence().size()
 	var text := "[color=#%s]Evidence pinned: %d[/color]" % [Style.hex(Style.MUTED), pins]
 	if session.mode == "guided":
-		text = "[color=#%s]Evidence pinned: %d   ·   Tasks done: %d of %d[/color]" % [Style.hex(Style.MUTED), pins, done, tasks.size()]
+		text = "[color=#%s]Evidence pinned: %d.   Tasks done: %d of %d.[/color]" % [Style.hex(Style.MUTED), pins, done, tasks.size()]
 		if done < tasks.size():
 			text += "\n[color=#%s]⚠ %d task%s without evidence. You can close anyway.[/color]" % [
 				Style.hex(Style.AMBER), tasks.size() - done, "" if tasks.size() - done == 1 else "s"]

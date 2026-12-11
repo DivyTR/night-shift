@@ -78,7 +78,10 @@ func _build_folders() -> Control:
 	v.add_child(gap)
 	var inbox := Style.button("Inbox")
 	inbox.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	inbox.add_theme_stylebox_override("normal", Style.box(Style.ACCENT_DIM, Color.TRANSPARENT, 5, 8))
+	var inbox_sb := Style.box(Style.BG_SELECT, Color.TRANSPARENT, Style.RADIUS, 8)
+	inbox_sb.border_color = Style.TEXT
+	inbox_sb.border_width_left = 2
+	inbox.add_theme_stylebox_override("normal", inbox_sb)
 	v.add_child(inbox)
 	for name: String in ["Sent", "Archive"]:
 		var b := Style.button(name)
@@ -156,7 +159,7 @@ func _fill_list() -> void:
 		item.set_custom_font(0, Style.font("ui_bold") if unread else Style.font("ui"))
 		item.set_custom_color(0, Style.TEXT if unread else Style.MUTED)
 		item.set_text(1, Style.short_time(m.time).left(-3))
-		item.set_custom_color(1, Style.ACCENT if unread else Style.FAINT)
+		item.set_custom_color(1, Style.BLUE if unread else Style.FAINT)
 		item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
 	unread_changed.emit(unread_count())
 
@@ -166,7 +169,7 @@ func _show(m: Dictionary) -> void:
 	_empty.visible = false
 	_reader.visible = true
 	_subject.text = m.subject
-	_meta.text = "[b]%s[/b]  [color=#%s]to %s · %s UTC[/color]" % [
+	_meta.text = "[b]%s[/b]   [color=#%s]to %s, %s UTC[/color]" % [
 		Style.esc(m.from), Style.hex(Style.MUTED), Style.esc(m.to), Style.short_time(m.time)]
 	_body.text = Style.esc(m.body)
 	if not _read.has(m.id):

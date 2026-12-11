@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dvadglg230ndm"
-path="res://.godot/imported/JetBrainsMonoNL-Regular.ttf-5e2a8cec7bee80389859eefd03413116.fontdata"
+uid="uid://dnih4mafd3kmf"
+path="res://.godot/imported/AtkinsonHyperlegibleNext-Regular.ttf-c4fd0656ce33d719c6c70abdca8a8148.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/JetBrainsMonoNL-Regular.ttf"
-dest_files=["res://.godot/imported/JetBrainsMonoNL-Regular.ttf-5e2a8cec7bee80389859eefd03413116.fontdata"]
+source_file="res://assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf"
+dest_files=["res://.godot/imported/AtkinsonHyperlegibleNext-Regular.ttf-c4fd0656ce33d719c6c70abdca8a8148.fontdata"]
 
 [params]
 
