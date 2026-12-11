@@ -30,6 +30,7 @@ var _call_role: Label
 var _call_thread: VBoxContainer
 var _call_scroll: ScrollContainer
 var _call_bar: HFlowContainer
+var _call_end: HBoxContainer  # Right of the bar: Hang up.
 var _ring_timer: Timer
 var _ringing := ""  # The contact being rung, until the call connects.
 
@@ -224,10 +225,16 @@ func _build_call() -> Control:
 	v.add_child(_call_scroll)
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Style.box(Style.BG_SURFACE, Color.TRANSPARENT, 0, 12))
+	var row := Style.hbox(16)
 	_call_bar = HFlowContainer.new()
+	_call_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_call_bar.add_theme_constant_override("h_separation", 8)
 	_call_bar.add_theme_constant_override("v_separation", 8)
-	bar.add_child(_call_bar)
+	row.add_child(_call_bar)
+	_call_end = Style.hbox(0)
+	_call_end.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(_call_end)
+	bar.add_child(row)
 	v.add_child(bar)
 	return v
 
@@ -236,7 +243,8 @@ func _fill_call() -> void:
 	var c := phone.contact(selected)
 	var first: String = str(c.name).get_slice(" ", 0)
 	_call_name.text = c.name
-	_call_role.text = "%s, %s" % [c.role, "on the line" if phone.on_call == selected else str(c.status).to_lower()]
+	var status: String = "on the line" if phone.on_call == selected else str(c.status)
+	_call_role.text = "%s, %s" % [c.role, status.left(1).to_lower() + status.substr(1)]  # "On call for IT" keeps IT.
 	for n in _call_thread.get_children():
 		n.queue_free()
 	var lines := phone.transcript(selected)
@@ -252,7 +260,7 @@ func _fill_call() -> void:
 	if _ringing == selected:
 		_call_thread.add_child(_note("Calling %s…" % c.name))
 
-	for n in _call_bar.get_children():
+	for n in _call_bar.get_children() + _call_end.get_children():
 		n.queue_free()
 	call_button = null
 	hang_up_button = null
@@ -271,7 +279,9 @@ func _fill_call() -> void:
 		hang_up_button.pressed.connect(func() -> void:
 			phone.hang_up()
 			Audio.play("beep"))
-		_call_bar.add_child(hang_up_button)
+		hang_up_button.add_theme_color_override("font_color", Style.RED)
+		hang_up_button.add_theme_color_override("font_hover_color", Style.RED)
+		_call_end.add_child(hang_up_button)
 	else:
 		var id := selected
 		call_button = Style.button("Call %s" % first if lines.is_empty() else "Call again", true)

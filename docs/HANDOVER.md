@@ -321,6 +321,8 @@ secondary content, fewer borders, hand-picked type sizes.
 - Python patch scripts: match indentation exactly (tabs) and assert each replacement.
 - Don't chain `tests/run.sh | grep && export`: grep succeeds even when tests fail.
   Capture the exit code first.
+- Never pipe the export into `head`: SIGPIPE kills Godot mid-export and leaves an old
+  index.pck plus a temp `index.pck-XXXX`. Redirect to a log file instead.
 - Web clipboard is async: call `DisplayServer.clipboard_get()` early (focus, Ctrl down,
   click) so a single Ctrl+V pastes.
 - Default Godot radio/checkbox icons are invisible on the dark theme; Tree needs

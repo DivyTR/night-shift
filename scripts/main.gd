@@ -580,7 +580,8 @@ func _build_window() -> Control:
 	apps.add_child(chat_app)
 	chat.new_message.connect(func(text: String) -> void:
 		Audio.play("message")
-		toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else ""), Style.BLUE))
+		if current_app() != "chat" or chat_app.selected != "":  # No toast for what you're reading.
+			toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else ""), Style.BLUE))
 	app.add_child(_build_nav())
 
 	var content := MarginContainer.new()

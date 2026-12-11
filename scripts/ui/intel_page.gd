@@ -92,6 +92,8 @@ func _fill_recent() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.tooltip_text = v
 		b.add_theme_font_override("font", Style.font("mono"))
 		b.add_theme_font_size_override("font_size", 12)
 		b.add_theme_color_override("font_color", Style.MUTED)
