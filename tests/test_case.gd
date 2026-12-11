@@ -514,3 +514,15 @@ func test_relaxed_mode_keeps_focus() -> void:
 	s.advance(10000.0)
 	check_eq(s.focus, 100.0, "no drain when the clock is paused")
 	check(not s.is_tired(), "never tired when relaxed")
+
+
+func test_sounds_are_generated() -> void:
+	const Audio := preload("res://scripts/audio/audio.gd")
+	for name: String in Audio.EFFECTS.keys() + ["amb_office", "amb_street"]:
+		var w: AudioStreamWAV = Audio._stream(name)
+		check(w != null and w.data.size() > 100, "%s has samples" % name)
+		var peak := 0
+		for i in range(0, w.data.size(), 2):
+			peak = maxi(peak, absi(w.data.decode_s16(i)))
+		check(peak < 32767, "%s doesn't clip (peak %d)" % [name, peak])
+	check(Audio._stream("amb_office").loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience loops")

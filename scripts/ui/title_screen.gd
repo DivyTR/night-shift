@@ -5,6 +5,7 @@ extends Control
 
 const Style := preload("res://scripts/ui/style.gd")
 const Sprites := preload("res://scripts/room/pixel_sprites.gd")
+const Audio := preload("res://scripts/audio/audio.gd")
 
 signal clocked_in
 
@@ -39,6 +40,7 @@ func _ready() -> void:
 func clock_in() -> void:
 	if _stamped_at < 0.0:
 		_stamped_at = _time
+		Audio.play("stamp", 1.25)
 
 
 func is_clocking_in() -> bool:

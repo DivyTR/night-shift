@@ -4,6 +4,7 @@ extends HBoxContainer
 
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
+const Audio := preload("res://scripts/audio/audio.gd")
 
 signal toast_requested(text: String)
 signal unread_changed(count: int)
@@ -60,6 +61,7 @@ func pin_current() -> bool:
 	if not session.pin(_current):
 		toast_requested.emit("%s is closed: open an active incident to pin evidence" % session.incident().alert.id)
 		return false
+	Audio.play("pin")
 	toast_requested.emit("Email pinned to %s as evidence" % session.incident().alert.id)
 	return true
 

@@ -5,6 +5,7 @@ extends HBoxContainer
 const Style := preload("res://scripts/ui/style.gd")
 const Completion := preload("res://scripts/query/nql_completion.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
+const Audio := preload("res://scripts/audio/audio.gd")
 
 const NQL_KEYWORDS := ["where", "project", "take", "limit", "order", "sort", "by", "asc", "desc",
 	"distinct", "count", "summarize", "and", "or", "not", "in", "contains", "startswith", "true", "false"]
@@ -150,6 +151,7 @@ func pin_selected() -> bool:
 		for t: Dictionary in session.task_status():
 			if t.done and not before.has(t.id):
 				newly.append(t.task)
+	Audio.play("pin")
 	if newly.is_empty():
 		toast_requested.emit("Pinned to %s as evidence" % session.incident().alert.id)
 	else:
@@ -405,6 +407,7 @@ func _on_editor_input(event: InputEvent) -> void:
 
 ## Show suggestions while a word is being typed, and right after "| ".
 func _on_text_changed() -> void:
+	Audio.key_tap()
 	var before := text_before_caret()
 	if before == "":
 		return

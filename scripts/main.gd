@@ -21,6 +21,7 @@ const WeekView := preload("res://scripts/ui/week_view.gd")
 const NightReview := preload("res://scripts/ui/night_review.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const DesktopIcon := preload("res://scripts/ui/desktop_icon.gd")
+const Audio := preload("res://scripts/audio/audio.gd")
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
 
@@ -87,6 +88,11 @@ func _ready() -> void:
 	session.data.queue = queue
 	_build()
 	show_page("incidents")
+	# Every button clicks; buttons made later (rebuilt pages, dialogs) are hooked as they appear.
+	get_tree().node_added.connect(_hook_sound)
+	for n: Node in find_children("*", "BaseButton", true, false):
+		_hook_sound(n)
+	Audio.ambience("street" if title != null else "office")
 
 
 ## The next night to play. If it isn't built yet (or the week is over), the last built
@@ -172,6 +178,7 @@ func show_app(name: String) -> void:
 	_window_icon.queue_redraw()
 	_window.visible = true
 	if was_hidden:
+		Audio.play("open")
 		# Open with a quick zoom and fade, like a window does.
 		_window.pivot_offset = _window.size / 2.0
 		_window.scale = Vector2(0.97, 0.97)
@@ -396,6 +403,7 @@ func _title_status() -> String:
 
 func _on_clocked_in() -> void:
 	title_done = true
+	Audio.ambience("office")
 	title.queue_free()
 	title = null
 	week.modulate.a = 0.0
@@ -466,7 +474,9 @@ func _build_window() -> Control:
 	chat_app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chat_app.setup(chat)
 	apps.add_child(chat_app)
-	chat.new_message.connect(func(text: String) -> void: toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else ""), Style.BLUE))
+	chat.new_message.connect(func(text: String) -> void:
+		Audio.play("message")
+		toast("Morgan: " + text.left(70) + ("…" if text.length() > 70 else ""), Style.BLUE))
 	app.add_child(_build_nav())
 
 	var content := MarginContainer.new()
@@ -688,8 +698,18 @@ func _on_debrief_continue() -> void:
 	incidents.show_queue()
 
 
+func _hook_sound(n: Node) -> void:
+	if n is BaseButton and is_ancestor_of(n) and not n.pressed.is_connected(_click):
+		n.pressed.connect(_click)
+
+
+func _click() -> void:
+	Audio.play("click")
+
+
 func _on_incident_arrived(incident_id: String) -> void:
 	var inc := session.incident(session.index_of(incident_id))
+	Audio.play("alert_high" if inc.alert.severity == "High" else "alert")
 	toast("New %s incident %s: %s" % [str(inc.alert.severity).to_lower(), incident_id, inc.alert.rule],
 		Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
 	_update_wallboard()
@@ -725,6 +745,7 @@ func end_night() -> void:
 		_toast_tween.kill()
 	_toast.modulate.a = 0.0
 	review.show_review(outcome, summary, session.analyst)
+	get_tree().create_timer(0.35).timeout.connect(func() -> void: Audio.play("stamp"))
 
 
 ## After the review: a fresh scene shows the rota with the next night.

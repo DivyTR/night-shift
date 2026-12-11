@@ -7,6 +7,7 @@ extends Control
 const Style := preload("res://scripts/ui/style.gd")
 const Sprites := preload("res://scripts/room/pixel_sprites.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
+const Audio := preload("res://scripts/audio/audio.gd")
 
 signal laptop_opened
 signal message(text: String)
@@ -27,6 +28,8 @@ var worst_severity := "Medium"
 var night_label := "Night shift"
 var _walk := 0.0
 var _moving := false
+var _step_timer := 0.0
+var paused := false  ## The pause menu is open: nobody moves.
 var _time := 0.0
 var _opening := false
 var _bg: ImageTexture
@@ -104,6 +107,8 @@ func interact() -> String:
 			laptop_opened.emit()
 		"coffee":
 			var why := session.drink_coffee() if session else ""
+			if why == "":
+				Audio.play("coffee")
 			_say("" if why != "" else "Coffee machine", why if why != "" else
 				"You make a coffee. The machine wheezes like it hates you. (+%d focus, %d min)" % [
 				int(CaseSession.COFFEE_FOCUS), int(CaseSession.COFFEE_MINUTES)])
@@ -139,7 +144,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	var dir := Vector2.ZERO
-	if not _opening and not _talking:
+	if not _opening and not _talking and not paused:
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 			dir.x -= 1
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
@@ -154,8 +159,13 @@ func _process(delta: float) -> void:
 			facing = signf(dir.x)
 		player = (player + dir.normalized() * SPEED * delta).clamp(WALK_MIN, WALK_MAX)
 		_walk += delta * 8.0
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = 0.34
+			Audio.play("step", 1.0 if int(_walk) % 2 == 0 else 0.9)
 	else:
 		_walk = 0.0
+		_step_timer = 0.0
 	queue_redraw()
 
 

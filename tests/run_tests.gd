@@ -48,4 +48,5 @@ func _run() -> void:
 			if suite.has_method("teardown"):
 				suite.teardown()
 	print("\n%d passed, %d failed" % [passed, failed])
+	preload("res://scripts/audio/audio.gd").shutdown()
 	quit(1 if failed > 0 else 0)
