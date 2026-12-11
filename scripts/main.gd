@@ -717,7 +717,7 @@ func end_night() -> void:
 	night_over = true
 	session.finish_shift()
 	var summary := session.night_summary()
-	var outcome := career.record_night(night_index, summary)
+	var outcome := career.record_night(night_index, summary, {"timed": session.timed, "coffees": session.coffees})
 	for overlay: Control in [close_dialog, debrief, entity_card]:
 		overlay.visible = false
 	_update_wallboard()

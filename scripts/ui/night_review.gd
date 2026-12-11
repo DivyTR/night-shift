@@ -9,6 +9,7 @@ const CaseSession := preload("res://scripts/case/case_session.gd")
 const Sprites := preload("res://scripts/room/pixel_sprites.gd")
 const Stamp := preload("res://scripts/ui/stamp.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
+const Commendations := preload("res://scripts/case/commendations.gd")
 
 signal continue_requested
 
@@ -155,6 +156,11 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 	var t := ""
 	if not outcome.passed and str(outcome.reason) != "":
 		t += "[color=#%s][b]Why it's a strike:[/b] %s[/color]\n\n" % [red, Style.esc(outcome.reason)]
+	for id: String in outcome.get("new_commendations", []):
+		var c: Dictionary = Commendations.info(id)
+		t += "[color=#%s][b]Commendation: %s.[/b] %s[/color]\n" % [Style.hex(Style.STAMP_GREEN), Style.esc(c.name), Style.esc(c.desc)]
+	if not (outcome.get("new_commendations", []) as Array).is_empty():
+		t += "\n"
 	t += "[b]Tonight's incidents[/b]\n"
 	for r: Dictionary in summary.incidents:
 		var stars := ""

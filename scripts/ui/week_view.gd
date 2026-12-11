@@ -7,11 +7,13 @@ const Style := preload("res://scripts/ui/style.gd")
 const Career := preload("res://scripts/case/career.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 const Stamp := preload("res://scripts/ui/stamp.gd")
+const Seal := preload("res://scripts/ui/seal.gd")
+const Commendations := preload("res://scripts/case/commendations.gd")
 
 signal start_requested
 signal new_week_requested
 
-const SHEET := Vector2(1040, 566)
+const SHEET := Vector2(1040, 600)
 const COLS := [64, 108, 196, 150, 72, 72]  # night, date, shift, result, score, stars; notes take the rest
 
 var career: Career
@@ -129,6 +131,7 @@ func refresh() -> void:
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.add_child(fill)
+	b.add_child(_commendations_row())
 	var note := Style.ink(_note(), 15, Style.INK, "ui_italic")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_child(note)
@@ -153,6 +156,26 @@ func refresh() -> void:
 			else:
 				_start.text = "Night %d isn't built yet" % (career.current + 1)
 				_start.disabled = true
+
+
+## The commendations strip: every seal, inked once earned. Hover for what each one is.
+func _commendations_row() -> Control:
+	var row := Style.hbox(8)
+	var label := Style.vbox(0)
+	label.add_child(Style.form_label("Commendations"))
+	label.add_child(Style.ink("%d of %d" % [career.commendations.size(), Commendations.LIST.size()], 13, Style.INK_SOFT))
+	label.custom_minimum_size = Vector2(128, 0)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	for c: Dictionary in Commendations.LIST:
+		var seal := Seal.new()
+		var got: bool = career.commendations.has(c.id)
+		var tip := "%s\n%s" % [c.name, c.desc]
+		if got:
+			tip += "\nEarned on night %d." % int(career.commendations[c.id])
+		seal.setup(c.mark, got, tip)
+		row.add_child(seal)
+	return row
 
 
 ## Morgan's handwritten note at the foot of the rota.

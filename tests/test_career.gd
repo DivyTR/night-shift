@@ -151,6 +151,30 @@ func test_night_two_consequences_reach_night_three() -> void:
 		"Morgan brings it up")
 
 
+func test_commendations() -> void:
+	const Commendations := preload("res://scripts/case/commendations.gd")
+	var r := {"correct": true, "truth": "FalsePositive", "severity": "Medium", "picked_actions": ["tune_rule"],
+		"missed_actions": [], "tasks_done": 4, "noise_count": 0, "unfinished": false}
+	var night := {"incidents": [r], "stars": 3, "max_stars": 3, "response_mistakes": 0, "sla_breaches": 0}
+	var got := Commendations.earned(night, {"timed": true, "coffees": 4})
+	for id: String in ["clean_sweep", "steady_hand", "on_the_clock", "signal", "by_the_book", "caffeine"]:
+		check(got.has(id), "earns %s" % id)
+	check(not got.has("first_responder") and not got.has("cool_head"), "not the ones it didn't do")
+	var high := {"correct": true, "truth": "BenignPositive", "severity": "High", "picked_actions": ["isolate_host"],
+		"missed_actions": [], "tasks_done": 1, "noise_count": 0}
+	check(not Commendations.earned({"incidents": [high], "stars": 1, "max_stars": 3, "response_mistakes": 1,
+		"sla_breaches": 0}).has("cool_head"), "isolating the false alarm loses Cool head")
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	var out := _play_night(c, true, {"ALR-10443": ["tune_rule"]})
+	check((out.new_commendations as Array).has("clean_sweep") and (out.new_commendations as Array).has("by_the_book"),
+		"a perfect night 1 with the tuning request earns both: %s" % [out.new_commendations])
+	c.new_week()
+	var again := _career()
+	check(again.commendations.has("clean_sweep"), "commendations outlast the week")
+
+
 func test_progress_is_saved_and_loaded() -> void:
 	teardown()
 	var c := _career()

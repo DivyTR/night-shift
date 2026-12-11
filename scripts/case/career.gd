@@ -5,6 +5,7 @@ extends RefCounted
 ## web build keeps in the browser). No UI code, so it can be tested headless.
 
 const CaseSession := preload("res://scripts/case/case_session.gd")
+const Commendations := preload("res://scripts/case/commendations.gd")
 
 const CAMPAIGN_PATH := "res://data/campaign.json"
 const DEFAULT_SAVE := "user://career.json"
@@ -30,6 +31,8 @@ var strikes := 0
 var results: Array = []  ## One entry per night played, in order.
 var flags: Dictionary = {}  ## Carried over between nights: name -> note.
 var status := "active"  ## active | fired | promoted
+## Earned on any week (kept when a new week starts): id -> night number it was earned on.
+var commendations: Dictionary = {}
 
 
 func _init(path := DEFAULT_SAVE) -> void:
@@ -69,6 +72,7 @@ func load_save() -> void:
 	results = d.get("results", [])
 	flags = d.get("flags", {})
 	status = str(d.get("status", "active"))
+	commendations = d.get("commendations", {})
 
 
 func save() -> bool:
@@ -84,7 +88,7 @@ func save() -> bool:
 func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "week_started": week_started, "username": username, "mode": mode,
 		"timed": timed, "current": current, "strikes": strikes, "results": results, "flags": flags,
-		"status": status}
+		"status": status, "commendations": commendations}
 
 
 func has_week() -> bool:
@@ -109,6 +113,7 @@ func new_week() -> void:
 	save()
 
 
+## Clears the week's progress. Commendations are kept: they last beyond a week.
 func _reset_progress() -> void:
 	week_started = false
 	mode = "standard"
@@ -160,12 +165,14 @@ static func evaluate(summary: Dictionary) -> Dictionary:
 		"wrong_calls": wrong}
 
 
-## Records the night just played: verdict, strike, carried-over flags, then moves on to
-## the next night and saves. Returns the outcome for the review screen.
-func record_night(night_index: int, summary: Dictionary) -> Dictionary:
+## Records the night just played: verdict, strike, carried-over flags, commendations, then
+## moves on to the next night and saves. Returns the outcome for the review screen.
+## ctx: {"timed": bool, "coffees": int} from the night's session.
+func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -> Dictionary:
 	assert(night_index == current, "Recording night %d, but night %d is next" % [night_index, current])
 	var verdict := evaluate(summary)
 	var n := night(night_index)
+	var flags_before := flags.duplicate()
 	var strike: bool = not verdict.passed
 	if strike:
 		strikes += 1
@@ -183,23 +190,32 @@ func record_night(night_index: int, summary: Dictionary) -> Dictionary:
 		closed.append({"id": r.incident_id, "title": r.title, "rule": r.get("rule", r.title),
 			"severity": r.get("severity", ""), "created": r.get("created", ""), "chosen": r.chosen,
 			"truth": r.truth, "correct": r.correct, "comment": r.get("comment", ""), "points": r.points,
-			"max_points": r.max_points, "star_count": r.star_count, "unfinished": r.get("unfinished", false)})
+			"max_points": r.max_points, "star_count": r.star_count, "unfinished": r.get("unfinished", false),
+			"response_mistakes": r.get("response_mistakes", 0), "sla_breaches": r.get("sla_breaches", 0)})
 	results.append({"night": night_index, "id": n.get("id", ""), "number": n.get("number", night_index + 1),
 		"date": n.get("date", ""), "title": n.get("title", ""), "passed": verdict.passed, "strike": strike,
 		"grade": verdict.grade, "reason": verdict.reason, "score": verdict.score, "points": summary.points,
 		"max_points": summary.max_points, "stars": summary.stars, "max_stars": summary.max_stars,
 		"sla_breaches": summary.sla_breaches, "response_mistakes": summary.response_mistakes,
-		"unfinished": summary.unfinished, "incidents": closed, "flags_set": new_flags})
+		"unfinished": summary.unfinished, "incidents": closed, "flags_set": new_flags,
+		"flags_before": flags_before})
 	current = night_index + 1
 	if strikes >= STRIKES_TO_FIRE:
 		status = "fired"
 	elif current >= nights.size():
 		status = "promoted"
+	var context := ctx.duplicate()
+	context["promoted"] = status == "promoted"
+	var new_commendations: Array = []
+	for id: String in Commendations.earned(summary, context):
+		if not commendations.has(id):
+			commendations[id] = int(n.get("number", night_index + 1))
+			new_commendations.append(id)
 	save()
 	var out := verdict.duplicate()
 	out.merge({"night": n, "strike": strike, "strikes": strikes, "fired": status == "fired",
 		"promoted": status == "promoted", "flags_set": new_flags, "next_playable": is_playable(),
-		"waiting": waiting_for_content()})
+		"waiting": waiting_for_content(), "new_commendations": new_commendations})
 	return out
 
 
