@@ -5940,6 +5940,105 @@
    ]
   }
  ],
+ "phone": [
+  {
+   "id": "owen",
+   "name": "Owen Pryce",
+   "role": "IT Administrator",
+   "status": "On call for IT",
+   "answers": true,
+   "greeting": "Owen. Two nights running, eh? Go on.",
+   "topics": [
+    {
+     "after": "ALR-10473",
+     "label": "Did you change a mailbox's permissions tonight?",
+     "text": "Yes, that was me, from home, about quarter to four. Ellie rang: she couldn't open the nightdesk mailbox for the new dispatch rota. It's change CHG-2207, approved last week. Did it trip something?"
+    },
+    {
+     "after": "ALR-10471",
+     "label": "What do I do about a phished account?",
+     "text": "Depends what they got. A password, you reset. A stolen signed-in session doesn't care about the password, so you revoke the sessions too. Then look for anything they changed, like mailbox rules."
+    },
+    {
+     "after": "ALR-10474",
+     "label": "Is the office still showing up in Iceland?",
+     "text": "Still? The new line's addresses are registered in Reykjavik, so the location databases put us there. I've asked the provider to fix it. Till then, anyone signing in from the office looks Icelandic."
+    }
+   ],
+   "voicemail": "Owen Pryce, IT. Leave a message and I'll call you back."
+  },
+  {
+   "id": "ellie",
+   "name": "Ellie Ward",
+   "role": "Night Dispatch Clerk",
+   "status": "At work",
+   "answers": true,
+   "greeting": "Dispatch, Ellie.",
+   "topics": [
+    {
+     "after": "ALR-10473",
+     "label": "Did you ask IT for mailbox access tonight?",
+     "text": "I did! The new night rota has me answering the nightdesk mailbox and I couldn't open it. I rang Owen about half three and he sorted it from home. Works now."
+    },
+    {
+     "label": "Busy night?",
+     "text": "Quarter-end, so everyone wants everything yesterday. The Friday routes aren't even planned yet; Nadia's coming in early for that."
+    }
+   ],
+   "voicemail": "Dispatch, Ellie Ward. I'm on the floor, leave a message."
+  },
+  {
+   "id": "nadia",
+   "name": "Nadia Ferreira",
+   "role": "Planner",
+   "status": "Not in yet",
+   "answers": false,
+   "later": [
+    {
+     "from": "2026-12-11T04:25:00Z",
+     "status": "At her desk",
+     "answers": true
+    }
+   ],
+   "voicemail": "Nadia Ferreira, Planning. Leave a message and I'll get back to you.",
+   "greeting": "Planning, Nadia speaking. You're up early. Or late?",
+   "topics": [
+    {
+     "after": "ALR-10474",
+     "label": "Where are you working from this morning?",
+     "text": "My desk, downstairs in Manchester. I got in just before half four to plan the Friday routes. Why, where do you think I am?"
+    },
+    {
+     "label": "Busy morning?",
+     "text": "Quarter-end Friday. Forty trucks, and I've planned six of them."
+    }
+   ]
+  },
+  {
+   "id": "aisha",
+   "name": "Aisha Karim",
+   "role": "Finance Analyst",
+   "status": "Asleep",
+   "answers": false,
+   "voicemail": "Hi, this is Aisha Karim in Finance. It's quarter-end, so I'm in from seven. Leave a message."
+  },
+  {
+   "id": "mei",
+   "name": "Mei Tanaka",
+   "role": "Procurement Lead",
+   "status": "Asleep",
+   "answers": false,
+   "voicemail": "Mei Tanaka, Procurement. I'm in at eight for the payment run. Please leave a message."
+  },
+  {
+   "id": "priya",
+   "name": "Priya Shah",
+   "role": "SOC analyst, evening shift",
+   "status": "Off shift",
+   "answers": false,
+   "voicemail": "Hi, Priya Shah. If you're the night shift: my handover's in your mail, and it's better than anything I'll say half asleep. Leave a message."
+  }
+ ],
  "lead_intro": {
   "lines": [
    {

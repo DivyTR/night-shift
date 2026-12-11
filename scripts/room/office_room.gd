@@ -345,25 +345,16 @@ func _talk_to_dev() -> void:
 	var dev: Dictionary = session.data.get("room", {}).get("dev", {}) if session else {}
 	var greeting := "Alright?"
 	for g: Dictionary in dev.get("greetings", []):
-		if _line_on(g):
+		if session.line_on(g):
 			greeting = g.text
 			break
 	var opts: Array = []
 	for t: Dictionary in dev.get("topics", []):
-		if _line_on(t):
+		if session.line_on(t):
 			var text: String = t.text
 			opts.append([t.label, func() -> void: _show_dialogue("Dev Chauhan", text, [["Back", _talk_to_dev]])])
 	opts.append(["See you later.", close_dialogue])
 	_show_dialogue("Dev Chauhan", greeting, opts)
-
-
-func _line_on(item: Dictionary) -> bool:
-	if not session.included(item):
-		return false
-	if item.has("after"):
-		var i := session.index_of(item.after)
-		return i >= 0 and session.is_arrived(i)
-	return true
 
 
 # --- Background painting (once) ------------------------------------------------------

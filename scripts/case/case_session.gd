@@ -210,12 +210,29 @@ func is_tired() -> bool:
 func drink_coffee() -> String:
 	if focus > COFFEE_MAX_FOCUS:
 		return "You're buzzing already. Maybe later."
-	if timed and not all_closed():
-		_pass_time(COFFEE_MINUTES * 60.0)
+	spend_minutes(COFFEE_MINUTES)
 	focus = minf(100.0, focus + COFFEE_FOCUS)
 	coffees += 1
 	focus_changed.emit()
 	return ""
+
+
+## Spends shift time on something that takes a while (a coffee, a phone call), when the
+## clock is running and there's still work open.
+func spend_minutes(minutes: float) -> void:
+	if timed and not ended and not all_closed():
+		_pass_time(minutes * 60.0)
+
+
+## Whether a line of shift data applies now: its flags match ("if"/"unless") and, with
+## "after", that incident has come in. Used for Dev's lines and the phone book.
+func line_on(item: Dictionary) -> bool:
+	if not included(item):
+		return false
+	if item.has("after"):
+		var i := index_of(item.after)
+		return i >= 0 and is_arrived(i)
+	return true
 
 
 func _check_arrivals() -> void:

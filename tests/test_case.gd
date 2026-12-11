@@ -4,6 +4,7 @@ extends "res://tests/test_base.gd"
 ## response actions, SLA, outcome rules and the night summary.
 
 const Session := preload("res://scripts/case/case_session.gd")
+const Phone := preload("res://scripts/case/phone.gd")
 const NIGHT1 := "res://data/shifts/night1.json"
 const NIGHT2 := "res://data/shifts/night2.json"
 const NIGHT3 := "res://data/shifts/night3.json"
@@ -581,3 +582,73 @@ func test_hints_follow_the_evidence() -> void:
 	var alone = _session(NIGHT1)
 	alone.data["lead_on_call"] = false
 	check(not alone.can_hint(0), "no hints when Morgan is off")
+
+
+# --- Phone --------------------------------------------------------------------------
+
+func _phone(s) -> RefCounted:
+	var p = Phone.new()
+	p.setup(s)
+	return p
+
+
+func test_phone_books_are_well_formed() -> void:
+	for path: String in [NIGHT1, NIGHT2, NIGHT3]:
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var incident_ids: Array = raw.incidents.map(func(i): return i.id)
+		check(raw.get("phone", []).size() >= 3, "%s has a phone book" % path)
+		var ids := {}
+		for c: Dictionary in raw.get("phone", []):
+			var where := "%s/%s: " % [raw.id, c.get("id", "?")]
+			check(not ids.has(c.id), where + "unique id")
+			ids[c.id] = true
+			for key: String in ["name", "role", "status", "voicemail"]:
+				check(str(c.get(key, "")) != "", where + "has a %s" % key)
+			var picks_up: bool = c.get("answers", false) or (c.get("later", []) as Array).any(func(l): return l.get("answers", false))
+			if picks_up:
+				check(str(c.get("greeting", "")) != "" and not (c.get("topics", []) as Array).is_empty(),
+					where + "someone who picks up has something to say")
+			for t: Dictionary in c.get("topics", []):
+				check(str(t.get("label", "")) != "" and str(t.get("text", "")) != "", where + "each topic has a question and an answer")
+				if t.has("after"):
+					check(incident_ids.has(t.after), where + "'%s' waits for a real incident (%s)" % [t.label, t.after])
+
+
+func test_phone_calls_take_time() -> void:
+	var s = _session(NIGHT1)
+	s.start("standard", true)
+	var p = _phone(s)
+	check_eq(p.contacts().map(func(c): return c.id), ["owen", "ellie", "lena", "priya"], "night 1's phone book")
+	var before: float = s.clock
+	check(not p.dial("lena"), "Lena's asleep")
+	check(p.transcript("lena")[-1].text.contains("Lisbon"), "but her voicemail says where she is")
+	check_eq(s.clock - before, Phone.RING_MINUTES * 60.0, "a call takes shift time")
+	check(p.dial("owen") and p.on_call == "owen", "Owen's on call and picks up")
+	var labels: Array = p.topics().map(func(t): return t.label)
+	check(not labels.any(func(l): return l.contains("registered")), "nothing about the new line before its alert: %s" % [labels])
+	p.ask(0)
+	check(p.transcript("owen")[-1].text.contains("CHG-2196"), "he mentions tonight's change")
+	check_eq(p.topics().size(), labels.size() - 1, "a question isn't offered twice")
+	p.hang_up()
+	check(p.on_call == "" and p.topics().is_empty(), "hung up, nothing to ask")
+
+
+func test_phone_book_follows_the_clock_and_flags() -> void:
+	var s = _session(NIGHT2)
+	s.start("standard", false)
+	var p = _phone(s)
+	check(not p.contact("nadia").answers, "Nadia isn't in at half two")
+	s.clock = float(Session.seconds_of_day("2026-12-11T04:40:00Z"))
+	s._check_arrivals()
+	check(p.contact("nadia").answers and p.contact("nadia").status == "At her desk", "she is by twenty to five")
+	check(p.dial("nadia"), "and picks up")
+	check(p.topics().any(func(t): return t.label.contains("working from")), "the location question, once her alert is in")
+	var before: float = s.clock
+	p.ask(0)
+	check_eq(s.clock, before, "with the clock relaxed, calls take no time")
+	var tuned = _session(NIGHT2, {"geo_rule_tuned": "tuned"})
+	tuned.clock = s.clock
+	tuned._check_arrivals()
+	var p2 = _phone(tuned)
+	p2.dial("nadia")
+	check(not p2.topics().any(func(t): return t.label.contains("working from")), "no alert, no question, when the rule was tuned")

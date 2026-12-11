@@ -3537,6 +3537,69 @@
    ]
   }
  ],
+ "phone": [
+  {
+   "id": "owen",
+   "name": "Owen Pryce",
+   "role": "IT Administrator",
+   "status": "On call for IT",
+   "answers": true,
+   "greeting": "Owen Pryce, IT on call. Go on.",
+   "topics": [
+    {
+     "label": "Anything planned on the network tonight?",
+     "text": "The Manchester office moves to the new internet line at three. It's change CHG-2196: the office's public address changes and there's a short outage. If things look odd after three, that's me."
+    },
+    {
+     "after": "ALR-10443",
+     "label": "Where is the new line's address registered?",
+     "text": "It's ours, in this building, but the provider registered the address range in Reykjavik. Location databases take ages to catch up with new lines."
+    },
+    {
+     "after": "ALR-10442",
+     "label": "Is Lena Marsh travelling?",
+     "text": "No idea, I'm IT, not her diary. Travel requests are in the TravelRequests table, and people usually set an out-of-office when they're away."
+    }
+   ],
+   "voicemail": "Owen Pryce, IT. Leave a message and I'll call you back."
+  },
+  {
+   "id": "ellie",
+   "name": "Ellie Ward",
+   "role": "Night Dispatch Clerk",
+   "status": "At work",
+   "answers": true,
+   "greeting": "Dispatch, Ellie speaking.",
+   "topics": [
+    {
+     "after": "ALR-10443",
+     "label": "Did your internet drop tonight?",
+     "text": "Just after three, for ten minutes or so. Outlook made me sign in again when it came back. I've been at my desk in dispatch all night, if that's what you're asking."
+    },
+    {
+     "label": "Busy down there?",
+     "text": "The four o'clock trucks are loading, so ask me again at five."
+    }
+   ],
+   "voicemail": "Dispatch, Ellie Ward. I'm on the floor, leave a message."
+  },
+  {
+   "id": "lena",
+   "name": "Lena Marsh",
+   "role": "Key Account Manager",
+   "status": "Asleep",
+   "answers": false,
+   "voicemail": "Hi, you've reached Lena Marsh. I'm at the Lisbon Logistics Expo until Saturday, so I'm slow on the phone. Jon Hale is covering for me. Leave a message!"
+  },
+  {
+   "id": "priya",
+   "name": "Priya Shah",
+   "role": "SOC analyst, evening shift",
+   "status": "Off shift",
+   "answers": false,
+   "voicemail": "Hi, Priya Shah. If you're the night shift: my handover's in your mail, and it's better than anything I'll say half asleep. Leave a message."
+  }
+ ],
  "lead_intro": {
   "lines": [
    {

@@ -1453,6 +1453,7 @@ def incident_jon(ids):
 
 def night3_people():
     return {
+        "phone": night3_phone(),
         "lead_intro": {
             "lines": [
                 {"text": "Saturday night, {name}. Weekends are usually quiet. I'm on call, but I'm at my sister's birthday, so "
@@ -1651,12 +1652,125 @@ QUEUE = [
      "note": "Changed by Procurement after a fraudulent email from Aisha's account. Payment already sent. Escalated to Finance."},
 ]
 
+# Phone books for the Chat app. People on call or at work pick up; everyone else is asleep,
+# so you get their voicemail, which sometimes says more than they would. Topics follow the
+# same rules as Dev's ("after", "if", "unless"). Calls take shift time; none gives a verdict.
+PRIYA_PHONE = {"id": "priya", "name": "Priya Shah", "role": "SOC analyst, evening shift", "status": "Off shift",
+               "answers": False,
+               "voicemail": "Hi, Priya Shah. If you're the night shift: my handover's in your mail, and it's better "
+                            "than anything I'll say half asleep. Leave a message."}
+
+
+def owen_phone(greeting, topics):
+    return {"id": "owen", "name": "Owen Pryce", "role": "IT Administrator", "status": "On call for IT", "answers": True,
+            "greeting": greeting, "topics": topics,
+            "voicemail": "Owen Pryce, IT. Leave a message and I'll call you back."}
+
+
+def ellie_phone(greeting, topics):
+    return {"id": "ellie", "name": "Ellie Ward", "role": "Night Dispatch Clerk", "status": "At work", "answers": True,
+            "greeting": greeting, "topics": topics,
+            "voicemail": "Dispatch, Ellie Ward. I'm on the floor, leave a message."}
+
+
+def night1_phone():
+    return [
+        owen_phone("Owen Pryce, IT on call. Go on.", [
+            {"label": "Anything planned on the network tonight?",
+             "text": "The Manchester office moves to the new internet line at three. It's change CHG-2196: the office's "
+                     "public address changes and there's a short outage. If things look odd after three, that's me."},
+            {"after": "ALR-10443", "label": "Where is the new line's address registered?",
+             "text": "It's ours, in this building, but the provider registered the address range in Reykjavik. "
+                     "Location databases take ages to catch up with new lines."},
+            {"after": "ALR-10442", "label": "Is Lena Marsh travelling?",
+             "text": "No idea, I'm IT, not her diary. Travel requests are in the TravelRequests table, and people usually "
+                     "set an out-of-office when they're away."},
+        ]),
+        ellie_phone("Dispatch, Ellie speaking.", [
+            {"after": "ALR-10443", "label": "Did your internet drop tonight?",
+             "text": "Just after three, for ten minutes or so. Outlook made me sign in again when it came back. I've been "
+                     "at my desk in dispatch all night, if that's what you're asking."},
+            {"label": "Busy down there?", "text": "The four o'clock trucks are loading, so ask me again at five."},
+        ]),
+        {"id": "lena", "name": "Lena Marsh", "role": "Key Account Manager", "status": "Asleep", "answers": False,
+         "voicemail": "Hi, you've reached Lena Marsh. I'm at the Lisbon Logistics Expo until Saturday, so I'm slow on "
+                      "the phone. Jon Hale is covering for me. Leave a message!"},
+        PRIYA_PHONE,
+    ]
+
+
+def night2_phone():
+    return [
+        owen_phone("Owen. Two nights running, eh? Go on.", [
+            {"after": "ALR-10473", "label": "Did you change a mailbox's permissions tonight?",
+             "text": "Yes, that was me, from home, about quarter to four. Ellie rang: she couldn't open the nightdesk "
+                     "mailbox for the new dispatch rota. It's change CHG-2207, approved last week. Did it trip something?"},
+            {"after": "ALR-10471", "label": "What do I do about a phished account?",
+             "text": "Depends what they got. A password, you reset. A stolen signed-in session doesn't care about the "
+                     "password, so you revoke the sessions too. Then look for anything they changed, like mailbox rules."},
+            {"after": "ALR-10474", "label": "Is the office still showing up in Iceland?",
+             "text": "Still? The new line's addresses are registered in Reykjavik, so the location databases put us "
+                     "there. I've asked the provider to fix it. Till then, anyone signing in from the office looks Icelandic."},
+        ]),
+        ellie_phone("Dispatch, Ellie.", [
+            {"after": "ALR-10473", "label": "Did you ask IT for mailbox access tonight?",
+             "text": "I did! The new night rota has me answering the nightdesk mailbox and I couldn't open it. I rang Owen "
+                     "about half three and he sorted it from home. Works now."},
+            {"label": "Busy night?",
+             "text": "Quarter-end, so everyone wants everything yesterday. The Friday routes aren't even planned yet; "
+                     "Nadia's coming in early for that."},
+        ]),
+        {"id": "nadia", "name": "Nadia Ferreira", "role": "Planner", "status": "Not in yet", "answers": False,
+         "later": [{"from": iso(D11 + timedelta(hours=4, minutes=25)), "status": "At her desk", "answers": True}],
+         "voicemail": "Nadia Ferreira, Planning. Leave a message and I'll get back to you.",
+         "greeting": "Planning, Nadia speaking. You're up early. Or late?",
+         "topics": [
+             {"after": "ALR-10474", "label": "Where are you working from this morning?",
+              "text": "My desk, downstairs in Manchester. I got in just before half four to plan the Friday routes. "
+                      "Why, where do you think I am?"},
+             {"label": "Busy morning?", "text": "Quarter-end Friday. Forty trucks, and I've planned six of them."},
+         ]},
+        {"id": "aisha", "name": "Aisha Karim", "role": "Finance Analyst", "status": "Asleep", "answers": False,
+         "voicemail": "Hi, this is Aisha Karim in Finance. It's quarter-end, so I'm in from seven. Leave a message."},
+        {"id": "mei", "name": "Mei Tanaka", "role": "Procurement Lead", "status": "Asleep", "answers": False,
+         "voicemail": "Mei Tanaka, Procurement. I'm in at eight for the payment run. Please leave a message."},
+        PRIYA_PHONE,
+    ]
+
+
+def night3_phone():
+    return [
+        owen_phone("Owen. On a Saturday? Go on, what's broken.", [
+            {"after": "ALR-10488", "label": "Are you running anything on FS-01?",
+             "text": "The 2024 archive job, change CHG-2212. It started at quarter past two and runs till about five: it "
+                     "compresses last year's dispatch files and renames each one to .arc. Please tell me nobody's "
+                     "pulled the plug on the file server."},
+            {"after": "ALR-10491", "label": "How do I stop a laptop that's been taken over?",
+             "text": "Isolate it in the endpoint console. That cuts it off the network but keeps it on, so the evidence "
+                     "survives. A password reset won't stop something that's already running on the machine."},
+        ]),
+        ellie_phone("Dispatch, Ellie. Quiet one so far.", [
+            {"after": "ALR-10488", "label": "Is the dispatch share working?",
+             "text": "Slow since about two, but working. Owen warned us he'd be archiving last year's files this weekend. "
+                     "This year's folders open fine."},
+            {"after": "ALR-10491", "label": "Do you know Jon Hale?",
+             "text": "Jon from Sales? He said the summit people emailed him a new agenda late on Friday. Keen, for a "
+                     "Friday night. Why?"},
+        ]),
+        {"id": "jon", "name": "Jon Hale", "role": "Sales Executive", "status": "Asleep", "answers": False,
+         "voicemail": "Hi, Jon Hale, Sales. I'm speaking at the Dublin Logistics Summit next week, so I may be slow to "
+                      "call back. Leave a message!"},
+        PRIYA_PHONE,
+    ]
+
+
 COFFEE_TOPIC = {"label": "How's the coffee?",
                 "text": "Terrible. Press the big button twice, it's moody. Don't drink more than three, trust me."}
 
 
 def night1_people():
     return {
+        "phone": night1_phone(),
         "lead_intro": {
             "lines": [{"text": "Hey {name}, Morgan here, on call from home tonight. This is the first of your five nights "
                                "on the rota: get through the week in good shape and we'll talk about Tier 2. Priya's "
@@ -1694,6 +1808,7 @@ def night1_people():
 
 def night2_people():
     return {
+        "phone": night2_phone(),
         "lead_intro": {
             "lines": [
                 {"text": "Night two, {name}. Finance's payment run is tomorrow morning, so expect invoice chatter, and "

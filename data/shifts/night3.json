@@ -8225,6 +8225,66 @@
    "summary": "Seen in a macro-document campaign this month: the macro starts hidden PowerShell that downloads from 198.51.100.77."
   }
  },
+ "phone": [
+  {
+   "id": "owen",
+   "name": "Owen Pryce",
+   "role": "IT Administrator",
+   "status": "On call for IT",
+   "answers": true,
+   "greeting": "Owen. On a Saturday? Go on, what's broken.",
+   "topics": [
+    {
+     "after": "ALR-10488",
+     "label": "Are you running anything on FS-01?",
+     "text": "The 2024 archive job, change CHG-2212. It started at quarter past two and runs till about five: it compresses last year's dispatch files and renames each one to .arc. Please tell me nobody's pulled the plug on the file server."
+    },
+    {
+     "after": "ALR-10491",
+     "label": "How do I stop a laptop that's been taken over?",
+     "text": "Isolate it in the endpoint console. That cuts it off the network but keeps it on, so the evidence survives. A password reset won't stop something that's already running on the machine."
+    }
+   ],
+   "voicemail": "Owen Pryce, IT. Leave a message and I'll call you back."
+  },
+  {
+   "id": "ellie",
+   "name": "Ellie Ward",
+   "role": "Night Dispatch Clerk",
+   "status": "At work",
+   "answers": true,
+   "greeting": "Dispatch, Ellie. Quiet one so far.",
+   "topics": [
+    {
+     "after": "ALR-10488",
+     "label": "Is the dispatch share working?",
+     "text": "Slow since about two, but working. Owen warned us he'd be archiving last year's files this weekend. This year's folders open fine."
+    },
+    {
+     "after": "ALR-10491",
+     "label": "Do you know Jon Hale?",
+     "text": "Jon from Sales? He said the summit people emailed him a new agenda late on Friday. Keen, for a Friday night. Why?"
+    }
+   ],
+   "voicemail": "Dispatch, Ellie Ward. I'm on the floor, leave a message."
+  },
+  {
+   "id": "jon",
+   "name": "Jon Hale",
+   "role": "Sales Executive",
+   "status": "Asleep",
+   "answers": false,
+   "voicemail": "Hi, Jon Hale, Sales. I'm speaking at the Dublin Logistics Summit next week, so I may be slow to call back. Leave a message!"
+  },
+  {
+   "id": "priya",
+   "name": "Priya Shah",
+   "role": "SOC analyst, evening shift",
+   "status": "Off shift",
+   "answers": false,
+   "voicemail": "Hi, Priya Shah. If you're the night shift: my handover's in your mail, and it's better than anything I'll say half asleep. Leave a message."
+  }
+ ],
  "lead_intro": {
   "lines": [
    {

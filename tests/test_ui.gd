@@ -543,6 +543,26 @@ func test_hint_from_chat() -> void:
 	check_eq(main.session.report(0).hints, 2, "the report counts the hints")
 
 
+func test_phone_call_from_chat() -> void:
+	await _load_main("standard", true)
+	main.show_app("chat")
+	var app = main.chat_app
+	app.ring_seconds = 0.0
+	app.select("owen")
+	check(app._call_view.visible and app.call_button != null, "Owen's page has a Call button")
+	app.call_button.pressed.emit()
+	check_eq(main.phone.on_call, "owen", "he picks up")
+	var asks: Array = app._call_bar.get_children().filter(func(n):
+		return n is Button and n != app.hang_up_button and not n.is_queued_for_deletion())
+	check(asks.size() >= 1, "with questions to ask")
+	asks[0].pressed.emit()
+	check_eq(main.phone.transcript("owen")[-1].from, "them", "Owen answers")
+	app.hang_up_button.pressed.emit()
+	check_eq(main.phone.on_call, "", "hung up")
+	app.select("")
+	check(app._chat_view.visible and not app._call_view.visible, "back to Morgan's chat")
+
+
 func test_threat_intel_page() -> void:
 	_wipe_save()
 	_save_week(2)

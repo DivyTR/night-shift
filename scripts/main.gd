@@ -17,6 +17,7 @@ const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
 const ChatScript := preload("res://scripts/case/chat_script.gd")
 const ChatApp := preload("res://scripts/ui/chat_app.gd")
+const Phone := preload("res://scripts/case/phone.gd")
 const Career := preload("res://scripts/case/career.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
 const NightReview := preload("res://scripts/ui/night_review.gd")
@@ -58,6 +59,7 @@ var debrief: DebriefView
 var login: LoginScreen
 var mail: MailApp
 var chat := ChatScript.new()
+var phone := Phone.new()
 var chat_app: ChatApp
 var entity_card: EntityCard
 var room: OfficeRoom
@@ -570,9 +572,10 @@ func _build_window() -> Control:
 	mail.toast_requested.connect(toast)
 	apps.add_child(mail)
 	chat.setup(session)
+	phone.setup(session)
 	chat_app = ChatApp.new()
 	chat_app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	chat_app.setup(chat)
+	chat_app.setup(chat, phone)
 	chat_app.search_requested.connect(func(q: String) -> void: _on_investigate(q))
 	apps.add_child(chat_app)
 	chat.new_message.connect(func(text: String) -> void:

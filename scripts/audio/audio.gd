@@ -11,7 +11,8 @@ const BUSES := ["SFX", "Ambience"]
 const EFFECTS := {
 	"click": [-20.0, 0.06], "key": [-27.0, 0.12], "pin": [-16.0, 0.0], "open": [-19.0, 0.0],
 	"alert": [-11.0, 0.0], "alert_high": [-9.0, 0.0], "message": [-15.0, 0.0], "stamp": [-6.0, 0.04],
-	"coffee": [-13.0, 0.0], "step": [-23.0, 0.15],
+	"coffee": [-13.0, 0.0], "step": [-23.0, 0.15], "ring": [-17.0, 0.0], "pickup": [-16.0, 0.0],
+	"beep": [-20.0, 0.0],
 }
 
 static var _streams := {}
@@ -158,6 +159,12 @@ static func _make(name: String) -> AudioStreamWAV:
 			return _wav(_coffee(rng))
 		"step":
 			return _wav(_step(rng))
+		"ring":
+			return _wav(_ring())
+		"pickup":
+			return _wav(_noise_burst(rng, 0.05, 0.008, false, 0.45))
+		"beep":
+			return _wav(_beep(1000.0, 0.3))
 		"amb_office":
 			return _wav(_office(rng), AMBIENCE_RATE, true)
 		"amb_street":
@@ -224,6 +231,34 @@ static func _notes(notes: Array, dur: float, tau: float, amp: float) -> PackedFl
 			var t := float(i - start) / RATE
 			var env := minf(1.0, t / 0.006) * exp(-t / tau)
 			out[i] += (sin(TAU * f * t) + 0.3 * sin(TAU * f * 2.0 * t) + 0.08 * sin(TAU * f * 3.01 * t)) * env * amp * 0.7
+	return out
+
+
+## A phone ringing at the other end (the UK double ring: 400 + 450 Hz, on 0.4 s, off 0.2 s,
+## on 0.4 s).
+static func _ring() -> PackedFloat32Array:
+	var n := int(1.0 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var local := t if t < 0.4 else t - 0.6
+		if local < 0.0 or local >= 0.4:
+			continue
+		var env := minf(1.0, local / 0.01) * minf(1.0, (0.4 - local) / 0.01)
+		out[i] = (sin(TAU * 400.0 * t) + sin(TAU * 450.0 * t)) * 0.22 * env
+	return out
+
+
+## A plain tone with soft edges: the voicemail beep, the line going dead.
+static func _beep(freq: float, dur: float) -> PackedFloat32Array:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var env := minf(1.0, t / 0.01) * minf(1.0, (dur - t) / 0.02)
+		out[i] = sin(TAU * freq * t) * 0.3 * env
 	return out
 
 
