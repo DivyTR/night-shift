@@ -140,6 +140,7 @@ func waiting_for_content() -> bool:
 static func evaluate(summary: Dictionary) -> Dictionary:
 	var score: float = summary.score
 	var missed: bool = summary.missed_attack
+	var wrong: int = (summary.incidents as Array).filter(func(r: Dictionary) -> bool: return not r.correct).size()
 	var passed := not missed and score >= PASS_SCORE
 	var grade := "strike"
 	var reason := ""
@@ -147,13 +148,16 @@ static func evaluate(summary: Dictionary) -> Dictionary:
 		reason = "A real attack was closed as harmless or left open."
 	elif score < PASS_SCORE:
 		reason = "%d%% of the night's points; the bar is %d%%." % [roundi(score * 100.0), roundi(PASS_SCORE * 100.0)]
+		if wrong == 0:
+			reason += " Every call was right, but too little evidence was pinned to back them up."
 	elif score >= GRADE_EXCELLENT:
 		grade = "excellent"
 	elif score >= GRADE_GOOD:
 		grade = "good"
 	else:
 		grade = "pass"
-	return {"passed": passed, "score": score, "grade": grade, "reason": reason, "missed_attack": missed}
+	return {"passed": passed, "score": score, "grade": grade, "reason": reason, "missed_attack": missed,
+		"wrong_calls": wrong}
 
 
 ## Records the night just played: verdict, strike, carried-over flags, then moves on to
@@ -225,6 +229,8 @@ static func review_line(outcome: Dictionary, name: String) -> String:
 		var warn := "One more and it's out of my hands." if left == 1 else "%d more and it's out of my hands." % left
 		if outcome.missed_attack:
 			return "We need to talk, %s. A real attack got closed as harmless tonight. On nights, that's the one thing we can't have. That's a strike. %s" % [name, warn]
+		if int(outcome.get("wrong_calls", 1)) == 0:
+			return "Every call was right tonight, %s, but there's almost no evidence behind them. In the morning your notes have to stand up on their own. That's a strike. %s" % [name, warn]
 		return "We need to talk, %s. Too many wrong calls and loose ends tonight. That's a strike. %s" % [name, warn]
 	match outcome.grade:
 		"excellent":

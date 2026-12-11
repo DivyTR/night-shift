@@ -14,6 +14,7 @@ const ABOUT := {
 	"IP": "A network address involved in the alert.",
 	"Inbox rule": "A mailbox rule that automatically moves, deletes or forwards mail. This is its name.",
 	"Mailbox": "A mailbox, here a shared one that several people can open.",
+	"Process": "A program that ran on a device, by its file name.",
 }
 
 var _type: Label

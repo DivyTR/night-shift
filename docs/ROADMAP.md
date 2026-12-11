@@ -79,6 +79,15 @@ We build in small steps and decide the next one after playing the last.
 - [x] A real desktop: three app icons, windows that open, minimise and close, taskbar states
 - [ ] Playtest the new look
 
+## Sprint 7: night 3, "Crying wolf" (current)
+
+- [x] Endpoint logs (DeviceEvents) arrive in the SIEM on Friday
+- [x] A frightening High that's an approved archive job; isolating the server hurts
+- [x] A quiet Medium that's a real foothold on Jon's laptop; isolating it is required
+- [x] Night 2's consequences reach night 3 (the Northgate payment, Aisha's mailbox)
+- [ ] Nights 4 and 5
+- [ ] Playtest: is evidence-light play failing night 3 fair?
+
 ## Candidates for milestone 5 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline

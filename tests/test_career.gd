@@ -55,6 +55,10 @@ func test_judging_a_night() -> void:
 	check_eq(Career.evaluate(_summary(0.9)).grade, "excellent", "excellent")
 	check_eq(Career.evaluate(_summary(0.7)).grade, "good", "good")
 	check_eq(Career.evaluate(_summary(0.55)).grade, "pass", "scraped through")
+	var thin := Career.evaluate(_summary(0.48))
+	check(str(thin.reason).contains("evidence"), "right calls with too little evidence say so: %s" % thin.reason)
+	check(Career.review_line(thin.merged({"fired": false, "promoted": false, "strikes": 1}), "j").contains("evidence"),
+		"and so does Morgan")
 	var missed := Career.evaluate(_summary(0.95, true))
 	check(not missed.passed, "a missed attack is a strike whatever the score")
 	check(str(missed.reason).contains("attack"), "and says why")
@@ -84,8 +88,11 @@ func test_good_nights_and_promotion() -> void:
 	check(c.is_playable(), "night 2 is playable")
 	var n2 := _play_night(c, true)
 	check(n2.passed, "night 2 passed")
-	# Nights 3-5 aren't built yet: the week waits for them.
-	check(c.waiting_for_content(), "waiting for night 3")
+	check(c.is_playable(), "night 3 is playable")
+	var n3 := _play_night(c, true)
+	check(n3.passed and n3.grade == "excellent", "a perfect night 3")
+	# Nights 4 and 5 aren't built yet: the week waits for them.
+	check(c.waiting_for_content(), "waiting for night 4")
 	check_eq(c.status, "active", "not promoted yet")
 	# A one-night campaign checks the end of the week.
 	var c2 := Career.new(SAVE)
@@ -125,6 +132,23 @@ func test_untuned_rule_fires_again_and_can_be_tuned_later() -> void:
 	check(s.incidents.any(func(i): return i.id == "ALR-10474"), "the Iceland alert fires again on night 2")
 	_play_night(c, true, {"ALR-10474": ["tune_rule"]})
 	check(c.flags.has("geo_rule_tuned") and not c.flags.has("geo_rule_untuned"), "tuned on night 2 instead")
+
+
+func test_night_two_consequences_reach_night_three() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	_play_night(c, true)
+	# Contain Aisha but don't warn Mei: Friday's payment goes to the attacker.
+	_play_night(c, true, {"ALR-10471": ["reset_password", "revoke_sessions", "remove_rule"]})
+	check(c.flags.has("mei_not_warned"), "nobody warned Mei")
+	var s := Session.new()
+	s.load_from_file(c.night().shift, c.flags)
+	var mail: Array = s.data.mail.map(func(m): return m.id)
+	check(mail.has("m-20") and not mail.has("m-21"), "Finance reports the lost payment")
+	check(s.data.queue.any(func(q): return q.id == "ALR-10486"), "the bank-details change is in the closed queue")
+	check(s.data.lead_intro.lines.filter(s.included).any(func(l): return str(l.text).contains("Bad news")),
+		"Morgan brings it up")
 
 
 func test_progress_is_saved_and_loaded() -> void:

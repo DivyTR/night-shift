@@ -2198,6 +2198,15 @@
      "Compliant": true,
      "EnrolledOn": "2024-03-02",
      "_id": "dv-013"
+    },
+    {
+     "DeviceId": "dvc-5e1f0a01",
+     "DeviceName": "FS-01",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "OS": "Windows Server 2022",
+     "Compliant": true,
+     "EnrolledOn": "2023-09-18",
+     "_id": "dv-014"
     }
    ]
   },
@@ -2331,6 +2340,16 @@
      "Status": "Pending",
      "Details": "Old printer keeps jamming.",
      "_id": "ch-005"
+    },
+    {
+     "ChangeId": "CHG-2212",
+     "Title": "Archive the 2024 dispatch records on FS-01",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "WindowStart": "2026-12-12T02:00:00Z",
+     "WindowEnd": "2026-12-12T05:00:00Z",
+     "Status": "Approved",
+     "Details": "One-off job: the archive agent compresses last year's dispatch files on FS-01 and marks them archived (.arc). Runs as svc-archive from a scheduled task. The dispatch share may be slow.",
+     "_id": "ch-006"
     }
    ]
   },
@@ -2342,7 +2361,8 @@
     "RecipientAddress",
     "Subject",
     "DeliveryAction",
-    "UrlCount"
+    "UrlCount",
+    "AttachmentName"
    ],
    "summary_columns": [
     "TimeGenerated",
@@ -2358,6 +2378,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-001"
     },
     {
@@ -2367,6 +2388,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-002"
     },
     {
@@ -2376,6 +2398,7 @@
      "Subject": "Fleet maintenance window",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-003"
     },
     {
@@ -2385,6 +2408,7 @@
      "Subject": "Re: delivery slot change",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-004"
     },
     {
@@ -2394,6 +2418,7 @@
      "Subject": "Quarter-end checklist",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "QE_checklist.xlsx",
      "_id": "em-005"
     },
     {
@@ -2403,6 +2428,7 @@
      "Subject": "Minutes: ops stand-up",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "standup_minutes.docx",
      "_id": "em-006"
     },
     {
@@ -2412,6 +2438,7 @@
      "Subject": "Re: delivery slot change",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-007"
     },
     {
@@ -2421,6 +2448,7 @@
      "Subject": "Re: pallet count",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-008"
     },
     {
@@ -2430,6 +2458,7 @@
      "Subject": "Re: pallet count",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-009"
     },
     {
@@ -2439,6 +2468,7 @@
      "Subject": "Re: customs paperwork",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "customs_forms.pdf",
      "_id": "em-010"
     },
     {
@@ -2448,6 +2478,7 @@
      "Subject": "Fleet maintenance window",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-011"
     },
     {
@@ -2457,6 +2488,7 @@
      "Subject": "Re: delivery slot change",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-012"
     },
     {
@@ -2466,6 +2498,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-013"
     },
     {
@@ -2475,6 +2508,7 @@
      "Subject": "Re: customs paperwork",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "customs_forms.pdf",
      "_id": "em-014"
     },
     {
@@ -2484,6 +2518,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-015"
     },
     {
@@ -2493,6 +2528,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-016"
     },
     {
@@ -2502,6 +2538,7 @@
      "Subject": "Re: delivery slot change",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-017"
     },
     {
@@ -2511,6 +2548,7 @@
      "Subject": "Re: customs paperwork",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "customs_forms.pdf",
      "_id": "em-018"
     },
     {
@@ -2520,6 +2558,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-019"
     },
     {
@@ -2529,6 +2568,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-020"
     },
     {
@@ -2538,6 +2578,7 @@
      "Subject": "Quarter-end checklist",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "QE_checklist.xlsx",
      "_id": "em-021"
     },
     {
@@ -2547,6 +2588,7 @@
      "Subject": "Re: pallet count",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-022"
     },
     {
@@ -2556,6 +2598,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-023"
     },
     {
@@ -2565,6 +2608,7 @@
      "Subject": "Weekly route plan",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "route_plan_wk50.xlsx",
      "_id": "em-024"
     },
     {
@@ -2574,6 +2618,7 @@
      "Subject": "Re: pallet count",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-025"
     },
     {
@@ -2583,6 +2628,7 @@
      "Subject": "Payroll reminder",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-026"
     },
     {
@@ -2592,6 +2638,7 @@
      "Subject": "Fleet maintenance window",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-027"
     },
     {
@@ -2601,6 +2648,7 @@
      "Subject": "Minutes: ops stand-up",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "standup_minutes.docx",
      "_id": "em-028"
     },
     {
@@ -2610,6 +2658,7 @@
      "Subject": "Minutes: ops stand-up",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "standup_minutes.docx",
      "_id": "em-029"
     },
     {
@@ -2619,6 +2668,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-030"
     },
     {
@@ -2628,6 +2678,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-031"
     },
     {
@@ -2637,6 +2688,7 @@
      "Subject": "Minutes: ops stand-up",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "standup_minutes.docx",
      "_id": "em-032"
     },
     {
@@ -2646,6 +2698,7 @@
      "Subject": "Quarter-end checklist",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "QE_checklist.xlsx",
      "_id": "em-033"
     },
     {
@@ -2655,6 +2708,7 @@
      "Subject": "Weekly route plan",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "route_plan_wk50.xlsx",
      "_id": "em-034"
     },
     {
@@ -2664,6 +2718,7 @@
      "Subject": "Re: customs paperwork",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "customs_forms.pdf",
      "_id": "em-035"
     },
     {
@@ -2673,6 +2728,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-036"
     },
     {
@@ -2682,6 +2738,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-037"
     },
     {
@@ -2691,6 +2748,7 @@
      "Subject": "Payroll reminder",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-038"
     },
     {
@@ -2700,6 +2758,7 @@
      "Subject": "Re: customs paperwork",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "customs_forms.pdf",
      "_id": "em-039"
     },
     {
@@ -2709,6 +2768,7 @@
      "Subject": "Re: pallet count",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-040"
     },
     {
@@ -2718,6 +2778,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-041"
     },
     {
@@ -2727,6 +2788,7 @@
      "Subject": "Customer escalation",
      "DeliveryAction": "Delivered",
      "UrlCount": 1,
+     "AttachmentName": "",
      "_id": "em-042"
     },
     {
@@ -2736,6 +2798,7 @@
      "Subject": "Payroll reminder",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-043"
     },
     {
@@ -2745,6 +2808,7 @@
      "Subject": "Lunch & learn: Excel tips",
      "DeliveryAction": "Delivered",
      "UrlCount": 2,
+     "AttachmentName": "",
      "_id": "em-044"
     },
     {
@@ -2754,6 +2818,7 @@
      "Subject": "Weekly route plan",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "route_plan_wk50.xlsx",
      "_id": "em-045"
     },
     {
@@ -2763,6 +2828,7 @@
      "Subject": "Fleet maintenance window",
      "DeliveryAction": "Delivered",
      "UrlCount": 0,
+     "AttachmentName": "",
      "_id": "em-046"
     }
    ]

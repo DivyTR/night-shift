@@ -410,7 +410,24 @@ func test_night_two_through_ui() -> void:
 		_close_all_correctly()
 	check(main.is_review_visible(), "review after the last incident")
 	check(main.review.last_outcome.passed, "a correct night 2 passes")
-	check(main.career.waiting_for_content(), "night 3 isn't built yet, so the week waits")
+	check(main.career.is_playable(), "night 3 is next")
+
+
+func test_night_three_through_ui() -> void:
+	_wipe_save()
+	_save_week(2)
+	await _load_main("", true, true)
+	check_eq(main.session.data.id, "night3", "night 3 is loaded")
+	check(main.session.tables.has("DeviceEvents"), "with the endpoint logs")
+	main.begin_night()
+	main.login._on_start()
+	var guard := 0
+	while not main.session.all_closed() and guard < 10:
+		guard += 1
+		_close_all_correctly()
+	check(main.is_review_visible(), "review after the last incident")
+	check(main.review.last_outcome.passed, "a correct night 3 passes")
+	check(main.career.waiting_for_content(), "night 4 isn't built yet, so the week waits")
 	check(main.review._body.text.contains("last night built"), "the review says so")
 
 

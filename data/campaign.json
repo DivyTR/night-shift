@@ -24,9 +24,9 @@
    "id": "night3",
    "number": 3,
    "date": "Sat 12 Dec",
-   "title": "",
-   "teaser": "",
-   "shift": ""
+   "title": "Crying wolf",
+   "teaser": "New tonight: endpoint logs from laptops and servers, and alerts that land on top of each other.",
+   "shift": "res://data/shifts/night3.json"
   },
   {
    "id": "night4",

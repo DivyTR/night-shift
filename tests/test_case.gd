@@ -6,6 +6,7 @@ extends "res://tests/test_base.gd"
 const Session := preload("res://scripts/case/case_session.gd")
 const NIGHT1 := "res://data/shifts/night1.json"
 const NIGHT2 := "res://data/shifts/night2.json"
+const NIGHT3 := "res://data/shifts/night3.json"
 const CAMPAIGN := "res://data/campaign.json"
 
 
@@ -317,7 +318,7 @@ func test_pins_belong_to_the_active_incident() -> void:
 
 
 func test_perfect_nights_get_every_star() -> void:
-	for path: String in [NIGHT1, NIGHT2]:
+	for path: String in [NIGHT1, NIGHT2, NIGHT3]:
 		var s = _session(path)
 		for i in s.incidents.size():
 			_pin_all_tasks(s, i)
@@ -399,6 +400,42 @@ func test_false_positive_case_wants_tuning_not_containment() -> void:
 	var fp: Dictionary = s2.close_case("FalsePositive", "", ["tune_rule"], 1)
 	check(fp.correct and fp.response_mistakes == 0, "False Positive with a tuning request is right")
 	check(fp.responses.any(func(r): return r.id == "tune_rule" and r.kind == "recommended" and r.picked), "tuning is a good call")
+
+
+func test_night_three_ransomware_alert_is_the_archive_job() -> void:
+	var s = _session(NIGHT3)
+	var i: int = s.index_of("ALR-10488")
+	check_eq(s.incident(i).alert.severity, "High", "it comes in as a High")
+	check_eq(s.incident(i).truth.classification, "BenignPositive", "but it's the approved archive job")
+	_pin_all_tasks(s, i)
+	var d: Dictionary = s.close_case("BenignPositive", "", ["isolate_host"], i)
+	check_eq(d.response_mistakes, 1, "isolating the file server is an over-reaction")
+	check(d.flags_set.has("fs01_isolated"), "and it's remembered")
+	check(d.lead_line.contains("Dispatch is down"), "Morgan reports the damage: %s" % d.lead_line)
+
+
+func test_night_three_jon_needs_isolating() -> void:
+	var s = _session(NIGHT3)
+	var i: int = s.index_of("ALR-10491")
+	check_eq(s.incident(i).alert.severity, "Medium", "the real attack comes in quieter than the false alarm")
+	_pin_all_tasks(s, i)
+	var missed: Dictionary = s.close_case("TruePositive", "", ["reset_password"], i)
+	check_eq(missed.response_mistakes, 1, "without isolating the laptop, the response is incomplete")
+	check(missed.flags_set.has("jon_foothold_live"), "the foothold stays live")
+	var s2 = _session(NIGHT3)
+	_pin_all_tasks(s2, i)
+	var tuned: Dictionary = s2.close_case("TruePositive", "", ["isolate_host", "tune_rule"], i)
+	check(tuned.responses.any(func(r): return r.id == "tune_rule" and r.kind == "harmful"),
+		"asking to tune the rule that caught a real attack is a mistake")
+	check(tuned.flags_set.has("jon_contained"), "the laptop was contained")
+
+
+func test_endpoint_logs_arrive_on_night_three() -> void:
+	check(not _session(NIGHT1).tables.has("DeviceEvents"), "no endpoint logs on night 1")
+	check(not _session(NIGHT2).tables.has("DeviceEvents"), "or night 2")
+	var s = _session(NIGHT3)
+	check(s.tables.has("DeviceEvents"), "IT connects them on Friday, in time for night 3")
+	check(s.data.mail.any(func(m): return m.id == "m-17"), "and says so in Mail")
 
 
 # --- SLA ----------------------------------------------------------------------------

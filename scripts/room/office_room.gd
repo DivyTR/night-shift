@@ -93,6 +93,11 @@ func interact() -> String:
 	if _opening or _talking:
 		return ""
 	var id := current_spot()
+	# Tonight's shift can give a spot its own line (the server room is noisy on night 3).
+	var tonight: Dictionary = session.data.get("room", {}).get("lines", {}) if session else {}
+	if tonight.has(id):
+		_say("", str(tonight[id]))
+		return id
 	match id:
 		"laptop":
 			_opening = true

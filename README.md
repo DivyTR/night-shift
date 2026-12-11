@@ -6,7 +6,7 @@ really happened, and classify the alert as a True Positive, Benign Positive or
 False Positive. The debrief then shows the ground truth and the evidence you
 found or missed.
 
-**Status:** a week-long campaign of five nights, of which nights 1 and 2 are built.
+**Status:** a week-long campaign of five nights, of which nights 1 to 3 are built.
 Progress is saved in your browser. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Play it
@@ -64,7 +64,8 @@ Logs arrive as they happen: the SIEM only holds data up to the shift clock.
 |---|---|
 | 1, Orientation | Two alerts from the same detection rule: one real but harmless, one wrong |
 | 2, Quarter-end | A High-severity incident, and Low alerts competing for your time |
-| 3 to 5 | Not built yet |
+| 3, Crying wolf | Endpoint logs, and two alerts at once: one loud, one quiet |
+| 4 and 5 | Not built yet |
 
 ### Difficulty
 
