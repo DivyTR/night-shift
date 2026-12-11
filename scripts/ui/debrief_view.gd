@@ -5,7 +5,6 @@ extends ColorRect
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
-signal replay_requested
 signal continue_requested
 
 var _stars: Label
@@ -14,7 +13,6 @@ var _criteria: VBoxContainer
 var _body: RichTextLabel
 var last: Dictionary = {}
 var _continue: Button
-var _replay: Button
 var _bar_title: Label
 
 
@@ -69,9 +67,6 @@ func setup() -> void:
 
 	var buttons := Style.hbox(8)
 	buttons.add_child(Style.spacer())
-	_replay = Style.button("Replay shift")
-	_replay.pressed.connect(func() -> void: replay_requested.emit())
-	buttons.add_child(_replay)
 	_continue = Style.button("Continue", true)
 	_continue.pressed.connect(func() -> void: continue_requested.emit())
 	buttons.add_child(_continue)
@@ -84,7 +79,6 @@ func show_report(d: Dictionary, last_one := false) -> void:
 	_bar_title.text = "%s closed  ·  Incident report" % d.incident_id
 	_continue.text = "End of shift  →" if last_one else "Back to the queue"
 	_continue.visible = true
-	_replay.visible = false
 	var stars := ""
 	for i in 3:
 		stars += "★" if i < d.star_count else "☆"
@@ -153,8 +147,11 @@ func show_report(d: Dictionary, last_one := false) -> void:
 			t += "[color=#%s]✗[/color]  [b]%s[/b]  [color=#%s](missed: %s)[/color]\n" % [
 				bad, Style.esc(task.finding), muted, Style.esc(task.task)]
 			t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.why)]
-			t += "[color=#%s]How to find it:[/color] [font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]\n" % [
-				muted, Style.esc(task.how)]
+			if task.has("how"):
+				t += "[color=#%s]How to find it:[/color] [font=res://assets/fonts/JetBrainsMonoNL-Regular.ttf][font_size=12]%s[/font_size][/font]\n" % [
+					muted, Style.esc(task.how)]
+			else:
+				t += "[color=#%s]Where to find it: %s[/color]\n" % [muted, Style.esc(task.get("how_mail", ""))]
 			if task.has("how_alt"):
 				t += "[color=#%s]%s[/color]\n" % [muted, Style.esc(task.how_alt)]
 			t += "\n"
@@ -213,32 +210,3 @@ func _add_criterion(ok: bool, title: String, detail: String) -> void:
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(d)
 	_criteria.add_child(row)
-
-
-## End-of-shift summary across all incidents.
-func show_summary(sum: Dictionary) -> void:
-	_bar_title.text = "Shift complete  ·  Shift report"
-	var stars := ""
-	for i in sum.max_stars:
-		stars += "★" if i < sum.stars else "☆"
-	_stars.text = stars
-	_stars.add_theme_font_size_override("font_size", 34 if sum.max_stars > 3 else 44)
-	_points.text = "%d / %d points" % [sum.points, sum.max_points]
-	for c in _criteria.get_children():
-		c.queue_free()
-	var t := ""
-	var muted := Style.hex(Style.MUTED)
-	for r: Dictionary in sum.incidents:
-		var s := ""
-		for i in 3:
-			s += "★" if i < r.star_count else "☆"
-		t += "[color=#%s]%s[/color]  [b]%s[/b]  %s\n[color=#%s]%s · %d / %d points · answer: %s[/color]\n\n" % [
-			Style.hex(Style.GOLD), s, Style.esc(r.incident_id), Style.esc(r.title), muted,
-			"Right call" if r.correct else "Wrong call", r.points, r.max_points,
-			CaseSession.CLASSIFICATION_LABELS[r.truth]]
-	_add_criterion(sum.stars == sum.max_stars, "Shift", "%d of %d stars across %d incidents." % [sum.stars, sum.max_stars, sum.incidents.size()])
-	t += "[color=#%s]Thanks for covering the night. Replay the shift to try a different approach.[/color]" % muted
-	_body.text = t
-	_continue.visible = false
-	_replay.visible = true
-	visible = true

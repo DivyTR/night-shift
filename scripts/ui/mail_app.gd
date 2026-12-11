@@ -28,6 +28,9 @@ func setup(s: CaseSession) -> void:
 	add_child(_build_list())
 	add_child(_build_reader())
 	session.pins_changed.connect(_refresh_pin)
+	for m: Dictionary in session.data.get("mail", []):
+		if m.get("read", false):
+			_read[m.id] = true  # Already in the inbox on an earlier night.
 	_fill_list()
 
 

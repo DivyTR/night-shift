@@ -1,15 +1,57 @@
 extends "res://tests/test_base.gd"
-## Validates the shipped shift file (a "linter" for every incident) and the shift rules:
-## arrivals, evidence, scoring, response actions, SLA and the shift summary.
+## Validates the shipped nights (a "linter" for every incident, in every variant that
+## carried-over flags can produce) and the shift rules: arrivals, evidence, scoring,
+## response actions, SLA, outcome rules and the night summary.
 
 const Session := preload("res://scripts/case/case_session.gd")
-const SHIFT_PATH := "res://data/shifts/shift01.json"
+const NIGHT1 := "res://data/shifts/night1.json"
+const NIGHT2 := "res://data/shifts/night2.json"
+const CAMPAIGN := "res://data/campaign.json"
 
 
-func _session() -> RefCounted:
+func _session(path := NIGHT1, flags: Dictionary = {}) -> RefCounted:
 	var s = Session.new()
-	check_eq(s.load_from_file(SHIFT_PATH), "", "shift loads")
+	check_eq(s.load_from_file(path, flags), "", "shift loads: %s" % path)
 	return s
+
+
+## Every playable night, loaded with no flags and with each flag its content mentions,
+## so that every conditional incident, mail and line is checked at least once.
+func _variants() -> Array:
+	var campaign: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CAMPAIGN))
+	var out: Array = []
+	for n: Dictionary in campaign.nights:
+		if str(n.shift) == "":
+			continue
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(n.shift))
+		var names := {}
+		_collect_flags(raw, names)
+		out.append({"path": n.shift, "flags": {}})
+		for f: String in names:
+			out.append({"path": n.shift, "flags": {f: "test"}})
+	return out
+
+
+func _collect_flags(v: Variant, into: Dictionary) -> void:
+	if v is Dictionary:
+		for k: String in ["if", "unless"]:
+			if (v as Dictionary).has(k):
+				into[v[k]] = true
+		for val: Variant in (v as Dictionary).values():
+			_collect_flags(val, into)
+	elif v is Array:
+		for val: Variant in v:
+			_collect_flags(val, into)
+
+
+## Sessions for every variant, with the clock at the end of the shift so every row is in.
+func _all_sessions() -> Array:
+	var out: Array = []
+	for variant: Dictionary in _variants():
+		var s = _session(variant.path, variant.flags)
+		s.clock = s.shift_end
+		out.append(s)
+	return out
 
 
 func _all_ids(s) -> Dictionary:
@@ -34,101 +76,189 @@ func _required(s, i: int) -> Array:
 
 # --- Linter ------------------------------------------------------------------------
 
-func test_shift_file_is_consistent() -> void:
-	var s = _session()
-	var seen := {}
-	for name: String in s.tables:
-		var t: Dictionary = s.tables[name]
-		for row: Dictionary in t.rows:
-			check(not seen.has(row._id), "row id %s is unique" % row._id)
-			seen[row._id] = true
-			for c: String in t.columns:
-				check(row.has(c), "%s row %s has column %s" % [name, row._id, c])
-	for m: Dictionary in s.data.mail:
-		check(not seen.has(m.id), "mail id %s is unique" % m.id)
-		seen[m.id] = true
-	check(s.incidents.size() >= 2, "the shift has at least two incidents")
+func test_campaign_lists_five_nights() -> void:
+	var campaign: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CAMPAIGN))
+	check_eq(campaign.nights.size(), 5, "a week of five nights")
+	var built: Array = campaign.nights.filter(func(n): return str(n.shift) != "")
+	check(built.size() >= 2, "at least two nights are playable")
+	for n: Dictionary in built:
+		check(FileAccess.file_exists(n.shift), "%s exists" % n.shift)
+
+
+func test_shift_files_are_consistent() -> void:
+	for s in _all_sessions():
+		var where := "%s %s: " % [s.data.id, s.flags.keys()]
+		var seen := {}
+		for name: String in s.tables:
+			var t: Dictionary = s.tables[name]
+			for row: Dictionary in t.rows:
+				check(not seen.has(row._id), where + "row id %s is unique" % row._id)
+				seen[row._id] = true
+				for c: String in t.columns:
+					check(row.has(c), where + "%s row %s has column %s" % [name, row._id, c])
+		for m: Dictionary in s.data.mail:
+			check(not seen.has(m.id), where + "mail id %s is unique" % m.id)
+			seen[m.id] = true
+			check(str(m.time) < str(s.data.shift_clock), where + "%s arrived before the shift" % m.id)
+		check(s.incidents.size() >= 2, where + "at least two incidents")
+		for inc: Dictionary in s.incidents:
+			check(str(inc.arrives_at) < str(s.data.shift_end), where + "%s arrives before the day shift" % inc.id)
 
 
 func test_every_incident_is_well_formed() -> void:
-	var s = _session()
-	var ids := _all_ids(s)
 	var actions: Array = Session.RESPONSE_ACTIONS.map(func(a): return a.id)
-	for inc: Dictionary in s.incidents:
-		var where := "%s: " % inc.id
-		check(inc.truth.classification in Session.CLASSIFICATIONS, where + "known classification")
-		for c: String in Session.CLASSIFICATIONS:
-			check(inc.feedback.has(c), where + "feedback for %s" % c)
-		check(inc.has("playbook") and inc.playbook.steps.size() > 0, where + "playbook")
-		check(inc.has("sla"), where + "SLA policy")
-		var task_rows := {}
-		for cp: Dictionary in inc.checkpoints:
-			for key: String in ["task", "finding", "why", "how"]:
-				check(str(cp.get(key, "")) != "", where + "%s has %s" % [cp.id, key])
-			for id: String in cp.row_ids:
-				check(ids.has(id), where + "%s points at existing %s" % [cp.id, id])
-				task_rows[id] = true
-		for d: Dictionary in inc.get("decoys", []):
-			for id: String in d.row_ids:
-				check(ids.has(id), where + "decoy %s exists" % id)
-				check(not task_rows.has(id), where + "decoy %s is not also evidence" % id)
-		var r: Dictionary = inc.responses
-		var named: Array = r.get("required", []) + r.get("recommended", []) + r.get("harmful", {}).keys()
-		for id: String in named:
-			check(actions.has(id), where + "response action '%s' exists" % id)
-		for id: String in r.get("required", []):
-			check(not r.get("harmful", {}).has(id), where + "%s is not both required and harmful" % id)
+	for s in _all_sessions():
+		var ids := _all_ids(s)
+		for inc: Dictionary in s.incidents:
+			var where := "%s/%s: " % [s.data.id, inc.id]
+			check(inc.truth.classification in Session.CLASSIFICATIONS, where + "known classification")
+			for c: String in Session.CLASSIFICATIONS:
+				check(inc.feedback.has(c), where + "feedback for %s" % c)
+			check(inc.has("playbook") and inc.playbook.steps.size() > 0, where + "playbook")
+			check(inc.has("sla"), where + "SLA policy")
+			var task_rows := {}
+			for cp: Dictionary in inc.checkpoints:
+				for key: String in ["task", "finding", "why"]:
+					check(str(cp.get(key, "")) != "", where + "%s has %s" % [cp.id, key])
+				check(cp.has("how") or cp.has("how_mail"), where + "%s says how to find it" % cp.id)
+				for id: String in cp.row_ids:
+					check(ids.has(id), where + "%s points at existing %s" % [cp.id, id])
+					task_rows[id] = true
+			for d: Dictionary in inc.get("decoys", []):
+				for id: String in d.row_ids:
+					check(ids.has(id), where + "decoy %s exists" % id)
+					check(not task_rows.has(id), where + "decoy %s is not also evidence" % id)
+			var r: Dictionary = inc.responses
+			var named: Array = r.get("required", []) + r.get("recommended", []) + r.get("harmful", {}).keys()
+			for id: String in named:
+				check(actions.has(id), where + "response action '%s' exists" % id)
+			for id: String in r.get("required", []):
+				check(not r.get("harmful", {}).has(id), where + "%s is not both required and harmful" % id)
+
+
+func test_evidence_is_in_the_logs_when_the_incident_arrives() -> void:
+	# Logs arrive as they happen, so a task can only need rows from before its alert.
+	for s in _all_sessions():
+		for inc: Dictionary in s.incidents:
+			var arrive := str(inc.arrives_at)
+			for cp: Dictionary in inc.checkpoints:
+				var any_ready := false
+				for id: String in cp.row_ids:
+					var row: Dictionary = s._row_index[id].row
+					if str(row.get("TimeGenerated", row.get("time", ""))) <= arrive:
+						any_ready = true
+				check(any_ready, "%s/%s/%s has evidence logged before the alert" % [s.data.id, inc.id, cp.id])
 
 
 func test_every_task_is_solvable_with_its_hint_query() -> void:
-	var s = _session()
-	for inc: Dictionary in s.incidents:
-		for cp: Dictionary in inc.checkpoints:
-			var r: Dictionary = s.run_query(cp.how)
-			check(r.ok, "%s/%s hint runs: %s" % [inc.id, cp.id, r.error])
-			var hit := false
-			for id: String in r.row_ids:
-				if cp.row_ids.has(id):
-					hit = true
-			check(hit, "%s/%s hint query shows a supporting row" % [inc.id, cp.id])
+	for s in _all_sessions():
+		for inc: Dictionary in s.incidents:
+			for cp: Dictionary in inc.checkpoints:
+				if not cp.has("how"):
+					check(cp.row_ids.any(func(id: String) -> bool: return id.begins_with("m-")),
+						"%s/%s: a task without a query is found in Mail" % [inc.id, cp.id])
+					continue
+				var r: Dictionary = s.run_query(cp.how)
+				check(r.ok, "%s/%s hint runs: %s" % [inc.id, cp.id, r.error])
+				var hit := false
+				for id: String in r.row_ids:
+					if cp.row_ids.has(id):
+						hit = true
+				check(hit, "%s/%s hint query shows a supporting row" % [inc.id, cp.id])
 
 
 func test_entity_queries_run() -> void:
-	var s = _session()
-	for inc: Dictionary in s.incidents:
-		for e: Dictionary in inc.alert.entities:
-			var r: Dictionary = s.run_query(e.query)
-			check(r.ok and r.total > 0, "%s entity %s returns rows" % [inc.id, e.value])
+	for s in _all_sessions():
+		for inc: Dictionary in s.incidents:
+			for e: Dictionary in inc.alert.entities:
+				var r: Dictionary = s.run_query(e.query)
+				check(r.ok and r.total > 0, "%s entity %s returns rows" % [inc.id, e.value])
+
+
+func test_outcome_rules_are_well_formed() -> void:
+	# Morgan always has something to say, and every flag a later night asks about can be
+	# set by an earlier night.
+	var settable := {}
+	for s in _all_sessions():
+		for inc: Dictionary in s.incidents:
+			var reactions: Array = inc.get("lead_reactions", [])
+			check(not reactions.is_empty() and (reactions[-1].when as Dictionary).is_empty(),
+				"%s: Morgan's reactions end with a default" % inc.id)
+			for rule: Dictionary in inc.get("carry", []):
+				settable[rule.set] = true
+				check(str(rule.get("note", "")) != "", "%s: flag %s has a note for the review" % [inc.id, rule.set])
+	for variant: Dictionary in _variants():
+		for f: String in variant.flags:
+			check(settable.has(f), "flag '%s' used in %s is set by some incident" % [f, variant.path])
 
 
 func test_alert_rows_exist() -> void:
 	var s = _session()
+	s.clock = s.shift_end
 	var lena: Dictionary = s.incidents[0].alert
 	var r: Dictionary = s.run_query('SigninLogs | where TimeGenerated == "%s" and UserPrincipalName == "%s" | project Country, ResultType, DeviceName' % [lena.time, lena.user])
-	check_eq(r.rows, [["PT", 0, lena.host]], "case 1 alert row is a successful PT sign-in from the alerted host")
-	var rule: Dictionary = s.run_query('MailboxAuditLogs | where Operation == "New-InboxRule" and ClientIP == "198.51.100.150"')
-	check_eq(rule.total, 1, "case 2's malicious rule comes from the attacker's IP")
+	check_eq(r.rows, [["PT", 0, lena.host]], "Lena's alert row is a successful PT sign-in from the alerted host")
+	var s2 = _session(NIGHT2)
+	s2.clock = s2.shift_end
+	var rule: Dictionary = s2.run_query('MailboxAuditLogs | where Operation == "New-InboxRule" and ClientIP == "198.51.100.150"')
+	check_eq(rule.total, 1, "Aisha's malicious rule comes from the attacker's IP")
 
 
 func test_mail_and_comments_do_not_name_tables() -> void:
 	# Context should be discovered, not handed over.
+	for s in _all_sessions():
+		var texts: Array = []
+		for m: Dictionary in s.data.mail:
+			texts.append(m.subject + " " + m.body)
+		for inc: Dictionary in s.incidents:
+			for c: Dictionary in inc.get("comments", []):
+				texts.append(c.text)
+		for t: String in texts:
+			for name: String in s.tables:
+				check(not t.contains(name), "no table name '%s' in: %s" % [name, t.left(40)])
+
+
+# --- Carried-over flags ---------------------------------------------------------------
+
+func test_conditional_content_follows_flags() -> void:
+	var plain = _session(NIGHT2)
+	var tuned = _session(NIGHT2, {"geo_rule_tuned": "x"})
+	var ids := func(s) -> Array: return s.incidents.map(func(i): return i.id)
+	check(ids.call(plain).has("ALR-10474"), "the Iceland alert fires again if the rule wasn't tuned")
+	check(not ids.call(tuned).has("ALR-10474"), "and not once it was tuned")
+	var mail := func(s) -> Array: return s.data.mail.map(func(m): return m.id)
+	check(mail.call(tuned).has("m-14") and not mail.call(plain).has("m-14"), "detection engineering confirms the tuning")
+	check(mail.call(plain).has("m-11") and not mail.call(tuned).has("m-11"), "Priya's handover differs")
+	check(not mail.call(plain).has("m-12"), "no complaint from Ravi unless Lena was locked out")
+	check(mail.call(_session(NIGHT2, {"lena_locked_out": "x"})).has("m-12"), "Ravi complains if she was")
+
+
+func test_closing_sets_flags_and_morgans_line() -> void:
 	var s = _session()
-	var texts: Array = []
-	for m: Dictionary in s.data.mail:
-		texts.append(m.subject + " " + m.body)
-	for inc: Dictionary in s.incidents:
-		for c: Dictionary in inc.get("comments", []):
-			texts.append(c.text)
-	for t: String in texts:
-		for name: String in s.tables:
-			check(not t.contains(name), "no table name '%s' in: %s" % [name, t.left(40)])
+	var d: Dictionary = s.close_case("BenignPositive", "", ["disable_account"])
+	check(d.flags_set.has("lena_locked_out"), "locking Lena out is remembered")
+	check(d.lead_line.contains("disabled"), "Morgan reacts to it: %s" % d.lead_line)
+	var d2: Dictionary = s.close_case("FalsePositive", "", ["tune_rule"], 1)
+	check(d2.flags_set.has("geo_rule_tuned") and not d2.flags_set.has("geo_rule_untuned"), "tuning is remembered")
+	check(d2.lead_line.contains("tune"), "Morgan thanks you for the tuning request: %s" % d2.lead_line)
 
 
-# --- Arrivals and the clock ----------------------------------------------------------
+func test_outcome_conditions() -> void:
+	var r := {"correct": true, "chosen": "TruePositive", "picked_actions": ["reset_password"],
+		"missed_actions": ["revoke_sessions"]}
+	check(Session.outcome_matches({}, r), "empty matches")
+	check(Session.outcome_matches({"correct": true, "missed": "revoke_sessions"}, r), "all keys hold")
+	check(not Session.outcome_matches({"correct": false}, r), "correct differs")
+	check(Session.outcome_matches({"picked_any": ["escalate", "reset_password"]}, r), "picked_any")
+	check(Session.outcome_matches({"not_picked": "escalate"}, r), "not_picked")
+	check(not Session.outcome_matches({"chosen": "FalsePositive"}, r), "chosen differs")
+
+
+# --- Arrivals, the clock and visible logs ------------------------------------------------
 
 func test_only_the_first_incident_is_open_at_shift_start() -> void:
 	var s = _session()
-	check_eq(s.arrived_indices(), [0], "only incident 1 at 02:31")
+	check_eq(s.arrived_indices(), [0], "only Lena's alert at 02:31")
 	s.start("standard", true)
 	var arrived: Array = []
 	s.incident_arrived.connect(func(id: String) -> void: arrived.append(id))
@@ -149,6 +279,29 @@ func test_closing_early_skips_to_the_next_arrival() -> void:
 	check_eq(s.clock, float(Session.seconds_of_day(s.incidents[1].arrives_at)), "clock jumped to its arrival")
 
 
+func test_logs_arrive_as_they_happen() -> void:
+	var s = _session()
+	var q := 'SigninLogs | where UserPrincipalName == "dev.chauhan@haldenrowe.example" and Country == "IS"'
+	check_eq(s.run_query(q).total, 0, "at 02:31 Dev hasn't signed in from the new line yet")
+	s.clock = float(Session.seconds_of_day(s.incidents[1].arrives_at))
+	check(s.run_query(q).total >= 1, "by the time the alert arrives, his sign-in is in")
+	check(s.run_query("ChangeRequests | count").ok, "tables without timestamps are always there")
+
+
+func test_day_shift_takes_over_at_0830() -> void:
+	var s = _session()
+	s.start("standard", true)
+	var ended: Array = []
+	s.shift_ended.connect(func() -> void: ended.append(true))
+	s.advance((s.shift_end - s.clock) / Session.TIME_SCALE + 1.0)
+	check_eq(ended.size(), 1, "the shift ends at 08:30")
+	s.finish_shift()
+	var sum: Dictionary = s.night_summary()
+	check_eq(sum.unfinished, 2, "both incidents handed over unfinished")
+	check_eq(sum.points, 0, "unfinished work scores nothing")
+	check(sum.incidents[1].flags_set.has("geo_rule_untuned"), "leaving the Iceland alert open still carries over")
+
+
 # --- Evidence and scoring -------------------------------------------------------------
 
 func test_pins_belong_to_the_active_incident() -> void:
@@ -157,21 +310,33 @@ func test_pins_belong_to_the_active_incident() -> void:
 	s.close_case("BenignPositive")
 	s.set_active(1)
 	check(not s.is_pinned("m-01"), "incident 2 starts with no evidence")
-	check(s.pin("m-07"), "pin to incident 2")
+	check(s.pin("m-08"), "pin to incident 2")
 	check_eq(s.pinned_evidence(0).map(func(e): return e.id), ["m-01"], "incident 1 keeps its own pins")
 	s.set_active(0)
 	check(not s.pin("m-02"), "closed incidents take no more pins")
 
 
-func test_perfect_runs_get_three_stars() -> void:
-	var s = _session()
+func test_perfect_nights_get_every_star() -> void:
+	for path: String in [NIGHT1, NIGHT2]:
+		var s = _session(path)
+		for i in s.incidents.size():
+			_pin_all_tasks(s, i)
+			var d: Dictionary = s.close_case(s.incident(i).truth.classification, "", _required(s, i), i)
+			check_eq(d.star_count, 3, "%s: three stars" % s.incident(i).id)
+			check_eq(d.points, d.max_points, "%s: full points" % s.incident(i).id)
+		var sum: Dictionary = s.night_summary()
+		check_eq(sum.stars, sum.max_stars, "perfect night: %s" % path)
+		check_eq(sum.score, 1.0, "full score")
+		check(not sum.missed_attack, "no attack missed")
+
+
+func test_missing_the_attack_is_flagged() -> void:
+	var s = _session(NIGHT2)
 	for i in s.incidents.size():
-		_pin_all_tasks(s, i)
-		var d: Dictionary = s.close_case(s.incident(i).truth.classification, "", _required(s, i), i)
-		check_eq(d.star_count, 3, "%s: three stars" % s.incident(i).id)
-		check_eq(d.points, d.max_points, "%s: full points" % s.incident(i).id)
-	var sum: Dictionary = s.shift_summary()
-	check_eq(sum.stars, sum.max_stars, "perfect shift")
+		var guess: String = "BenignPositive" if s.incident(i).id == "ALR-10471" else s.incident(i).truth.classification
+		s.close_case(guess, "", [], i)
+	var sum: Dictionary = s.night_summary()
+	check(sum.missed_attack, "closing Aisha's compromise as benign misses an attack")
 
 
 func test_one_pin_and_a_guess_is_not_clean() -> void:
@@ -201,15 +366,17 @@ func test_overreaction_on_a_benign_case() -> void:
 
 
 func test_true_positive_needs_containment() -> void:
-	var s = _session()
-	s.close_case("BenignPositive")
-	_pin_all_tasks(s, 1)
-	var d: Dictionary = s.close_case("TruePositive", "", ["reset_password"], 1)
+	var s = _session(NIGHT2)
+	var i: int = s.index_of("ALR-10471")
+	_pin_all_tasks(s, i)
+	var d: Dictionary = s.close_case("TruePositive", "", ["reset_password"], i)
 	check(d.correct, "classification right")
 	check_eq(d.response_mistakes, 2, "missed session revocation and rule removal")
 	check(not d.stars.verdict, "no right-call star without full containment")
 	var missed: Array = d.responses.filter(func(r): return not r.ok).map(func(r): return r.id)
 	check_eq(missed, ["revoke_sessions", "remove_rule"], "the missing required actions are reported")
+	check(d.flags_set.has("aisha_token_live"), "the live stolen session carries over")
+	check(d.lead_line.contains("sessions are still live"), "Morgan points it out: %s" % d.lead_line)
 
 
 func test_no_action_is_right_for_the_benign_case() -> void:
@@ -218,6 +385,20 @@ func test_no_action_is_right_for_the_benign_case() -> void:
 	var d: Dictionary = s.close_case("BenignPositive")
 	check(d.no_action and d.none_needed, "no action, and none was needed")
 	check_eq(d.response_mistakes, 0, "no mistakes")
+
+
+func test_false_positive_case_wants_tuning_not_containment() -> void:
+	var s = _session()
+	s.close_case("BenignPositive")
+	_pin_all_tasks(s, 1)
+	var bp: Dictionary = s.close_case("BenignPositive", "", ["tune_rule"], 1)
+	check(not bp.correct, "the Iceland alert is not a Benign Positive")
+	var s2 = _session()
+	s2.close_case("BenignPositive")
+	_pin_all_tasks(s2, 1)
+	var fp: Dictionary = s2.close_case("FalsePositive", "", ["tune_rule"], 1)
+	check(fp.correct and fp.response_mistakes == 0, "False Positive with a tuning request is right")
+	check(fp.responses.any(func(r): return r.id == "tune_rule" and r.kind == "recommended" and r.picked), "tuning is a good call")
 
 
 # --- SLA ----------------------------------------------------------------------------
@@ -233,9 +414,12 @@ func test_sla_acknowledge_breach_costs_points() -> void:
 	check_eq(d.points, Session.POINTS_VERDICT - Session.PENALTY_PER_SLA_BREACH, "one breach penalty")
 
 
-func test_high_severity_has_a_tighter_sla() -> void:
-	var s = _session()
-	check(s.incidents[1].sla.acknowledge_minutes < s.incidents[0].sla.acknowledge_minutes, "faster acknowledgement for High")
+func test_severity_sets_the_sla() -> void:
+	var s = _session(NIGHT2)
+	var by_sev := {}
+	for inc: Dictionary in s.incidents:
+		by_sev[inc.alert.severity] = int(inc.sla.acknowledge_minutes)
+	check(by_sev.High < by_sev.Medium and by_sev.Medium < by_sev.Low, "High is fastest, Low slowest: %s" % by_sev)
 
 
 func test_relaxed_mode_never_breaches() -> void:
@@ -244,6 +428,7 @@ func test_relaxed_mode_never_breaches() -> void:
 	var before: float = s.clock
 	s.advance(100000)
 	check_eq(s.clock, before, "clock paused")
+	check(not s.ended, "the day shift never arrives in relaxed mode")
 	check_eq(s.close_case("BenignPositive").sla_breaches, 0, "no breaches")
 
 

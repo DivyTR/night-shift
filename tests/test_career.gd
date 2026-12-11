@@ -1,0 +1,162 @@
+extends "res://tests/test_base.gd"
+## The week on nights: judging a night, strikes, being fired, promotion, carried-over
+## flags, and saving and loading progress.
+
+const Career := preload("res://scripts/case/career.gd")
+const Session := preload("res://scripts/case/case_session.gd")
+const SAVE := "user://test_career.json"
+
+
+func _career() -> Career:
+	var c := Career.new(SAVE)
+	check_eq(c.load_campaign(), "", "campaign loads")
+	c.load_save()
+	return c
+
+
+func _summary(score: float, missed_attack := false) -> Dictionary:
+	return {"score": score, "missed_attack": missed_attack, "points": int(score * 100), "max_points": 100,
+		"stars": 3, "max_stars": 6, "sla_breaches": 0, "response_mistakes": 0, "unfinished": 0, "incidents": []}
+
+
+## Plays a night of the real data: every incident closed correctly, or deliberately badly.
+func _play_night(c: Career, good: bool, actions_for := {}) -> Dictionary:
+	var s := Session.new()
+	check_eq(s.load_from_file(c.night().shift, c.flags), "", "night loads")
+	for i in s.incidents.size():
+		var inc: Dictionary = s.incident(i)
+		if good:
+			s.set_active(i)
+			for cp: Dictionary in inc.checkpoints:
+				s.pin(cp.row_ids[0])
+		var chosen: String = inc.truth.classification if good else ("BenignPositive" if inc.truth.classification != "BenignPositive" else "TruePositive")
+		var actions: Array = actions_for.get(inc.id, inc.responses.get("required", []) if good else [])
+		s.close_case(chosen, "", actions, i)
+	return c.record_night(c.current, s.night_summary())
+
+
+func teardown() -> void:
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+
+
+func test_a_new_week_starts_at_night_one() -> void:
+	teardown()
+	var c := _career()
+	check(not c.has_week(), "no week yet")
+	check_eq(c.current, 0, "night 1 is next")
+	check(c.is_playable(), "and playable")
+	check_eq(c.strikes, 0, "no strikes")
+
+
+func test_judging_a_night() -> void:
+	check(Career.evaluate(_summary(0.5)).passed, "the pass mark passes")
+	check(not Career.evaluate(_summary(0.49)).passed, "below it is a strike")
+	check_eq(Career.evaluate(_summary(0.9)).grade, "excellent", "excellent")
+	check_eq(Career.evaluate(_summary(0.7)).grade, "good", "good")
+	check_eq(Career.evaluate(_summary(0.55)).grade, "pass", "scraped through")
+	var missed := Career.evaluate(_summary(0.95, true))
+	check(not missed.passed, "a missed attack is a strike whatever the score")
+	check(str(missed.reason).contains("attack"), "and says why")
+
+
+func test_two_strikes_and_you_are_fired() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	var first := _play_night(c, false)
+	check(first.strike and not first.fired, "a bad first night is strike one")
+	check_eq(c.current, 1, "the week moves on to night 2")
+	check(Career.review_line(first, "jane.doe").contains("One more"), "Morgan warns you")
+	var second := _play_night(c, false)
+	check(second.fired, "strike two: fired")
+	check_eq(c.status, "fired", "the week is over")
+	check(not c.is_playable(), "no more nights")
+	check(Career.review_line(second, "jane.doe").contains("last shift"), "Morgan breaks the news")
+
+
+func test_good_nights_and_promotion() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	var n1 := _play_night(c, true)
+	check(n1.passed and n1.grade == "excellent", "a perfect night 1 is excellent")
+	check(c.is_playable(), "night 2 is playable")
+	var n2 := _play_night(c, true)
+	check(n2.passed, "night 2 passed")
+	# Nights 3-5 aren't built yet: the week waits for them.
+	check(c.waiting_for_content(), "waiting for night 3")
+	check_eq(c.status, "active", "not promoted yet")
+	# A one-night campaign checks the end of the week.
+	var c2 := Career.new(SAVE)
+	c2.nights = [{"id": "a", "number": 1, "shift": "x"}]
+	c2.begin_week("jane.doe", "standard", true)
+	var out := c2.record_night(0, _summary(0.9))
+	check(out.promoted, "surviving the last night means promotion")
+	check(Career.review_line(out, "jane.doe").contains("Tier 2"), "Morgan says so")
+
+
+func test_flags_carry_over_to_the_next_night() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	var n1 := _play_night(c, true, {"ALR-10442": ["disable_account"], "ALR-10443": ["tune_rule"]})
+	check(c.flags.has("lena_locked_out"), "locking Lena out carries over")
+	check(c.flags.has("geo_rule_tuned"), "the tuning request carries over")
+	check(not c.flags.has("geo_rule_untuned"), "and the opposite flag isn't set")
+	check((n1.flags_set as Dictionary).has("geo_rule_tuned"), "the review lists it")
+	var s := Session.new()
+	s.load_from_file(c.night().shift, c.flags)
+	check(not s.incidents.any(func(i): return i.id == "ALR-10474"), "no repeat Iceland alert on night 2")
+	check(s.data.mail.any(func(m): return m.id == "m-12"), "Ravi's complaint about Lena is in the inbox")
+	var closed := c.previous_closures(1)
+	check_eq(closed.size(), 2, "last night's incidents join tonight's closed queue")
+	check_eq(closed[0].owner, "jane.doe", "closed by you")
+
+
+func test_untuned_rule_fires_again_and_can_be_tuned_later() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "standard", true)
+	_play_night(c, true)
+	check(c.flags.has("geo_rule_untuned"), "no tuning request on night 1")
+	var s := Session.new()
+	s.load_from_file(c.night().shift, c.flags)
+	check(s.incidents.any(func(i): return i.id == "ALR-10474"), "the Iceland alert fires again on night 2")
+	_play_night(c, true, {"ALR-10474": ["tune_rule"]})
+	check(c.flags.has("geo_rule_tuned") and not c.flags.has("geo_rule_untuned"), "tuned on night 2 instead")
+
+
+func test_progress_is_saved_and_loaded() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "expert", false)
+	_play_night(c, false)
+	var again := _career()
+	check(again.has_week(), "the week survives a reload")
+	check_eq([again.username, again.mode, again.timed], ["jane.doe", "expert", false], "settings")
+	check_eq(again.current, 1, "next night")
+	check_eq(again.strikes, 1, "strikes")
+	check_eq(again.results.size(), 1, "results")
+	check_eq(again.flags, c.flags, "flags")
+
+
+func test_a_new_week_wipes_progress_but_remembers_the_name() -> void:
+	teardown()
+	var c := _career()
+	c.begin_week("jane.doe", "guided", true)
+	_play_night(c, false)
+	c.new_week()
+	var again := _career()
+	check(not again.has_week(), "settings can be chosen again")
+	check_eq([again.current, again.strikes, again.results.size()], [0, 0, 0], "progress wiped")
+	check_eq(again.username, "jane.doe", "username remembered for the sign-in box")
+
+
+func test_a_broken_save_starts_fresh() -> void:
+	teardown()
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	f.store_string("{not json")
+	f.close()
+	var c := _career()
+	check(not c.has_week() and c.current == 0, "unreadable save: a fresh week")

@@ -19,6 +19,7 @@ var _results: Tree
 var _status: Label
 var _count: Label
 var _pin_btn: Button
+var _range: Label
 var _last_result: Dictionary = {}
 
 
@@ -46,6 +47,7 @@ func run_query() -> Dictionary:
 	var text := _editor.text.strip_edges()
 	var result: Dictionary = session.run_query(text)
 	_last_result = result
+	update_range()
 	if not result.ok:
 		_set_status(result.error, Style.RED)
 		return result
@@ -61,6 +63,12 @@ func run_query() -> Dictionary:
 	_count.text = "%d result%s" % [result.total, "" if result.total == 1 else "s"]
 	_fill_results(result)
 	return result
+
+
+## Shows how recent the searchable data is (it follows the shift clock).
+func update_range() -> void:
+	if _range:
+		_range.text = "Data up to %s UTC" % Style.short_time(session.now_iso()).left(-3)
 
 
 func last_result() -> Dictionary:
@@ -142,7 +150,7 @@ func _build_schema() -> Control:
 		ti.set_text(0, name)
 		ti.set_custom_color(0, Style.BLUE)
 		ti.set_custom_font(0, Style.font("ui_bold"))
-		ti.set_tooltip_text(0, "%s\n%d rows. Double-click to use in the query." % [t.description, t.rows.size()])
+		ti.set_tooltip_text(0, "%s\nDouble-click to use in the query." % t.description)
 		ti.set_metadata(0, name)
 		ti.collapsed = true
 		for c: String in t.columns:
@@ -168,7 +176,10 @@ func _build_main() -> Control:
 	bar.add_child(Style.label("New query", 14, Style.TEXT, true))
 	bar.add_child(Style.pill("NQL", Style.BLUE))
 	bar.add_child(Style.spacer())
-	bar.add_child(Style.label("Time range: 8 Dec 00:00 – 10 Dec 02:31 UTC", 12, Style.MUTED))
+	_range = Style.label("", 12, Style.MUTED)
+	_range.tooltip_text = "Logs arrive as they happen: nothing newer than the shift clock is in yet."
+	bar.add_child(_range)
+	update_range()
 	var run := Style.button("▶  Run", true)
 	run.tooltip_text = "Run the query (Ctrl+Enter)"
 	run.pressed.connect(run_query)

@@ -128,7 +128,8 @@ func _build_queue_view() -> Control:
 	var head := Style.hbox(10)
 	var titles := Style.vbox(2)
 	titles.add_child(Style.label("Incidents", 22, Style.TEXT, true))
-	titles.add_child(Style.label("Workspace hr-prod · Night shift 02:30–08:30 UTC", 12, Style.MUTED))
+	titles.add_child(Style.label("Workspace hr-prod · Night %d · %s · 02:30–08:30 UTC" % [
+		int(session.data.get("night", 1)), str(session.data.get("date_label", ""))], 12, Style.MUTED))
 	head.add_child(titles)
 	head.add_child(Style.spacer())
 	_open_pill = Style.pill("", Style.AMBER)

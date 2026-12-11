@@ -6,8 +6,8 @@ really happened, and classify the alert as a True Positive, Benign Positive or
 False Positive. The debrief then shows the ground truth and the evidence you
 found or missed.
 
-**Status:** milestone 0, a desk-mode prototype with one case. No 3D, NPCs or save
-games yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** a week-long campaign of five nights, of which nights 1 and 2 are built.
+Progress is saved in your browser. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Play it
 
@@ -23,8 +23,17 @@ Then:
 
 ## How to play
 
-You are the night-shift analyst at a desktop with the **Nightjar SIEM** open (a
-fictional product).
+You are a new Tier 1 analyst on a week of night shifts at Halden & Rowe, working in
+the **Nightjar SIEM** (a fictional product). Get through five nights to be promoted to
+Tier 2.
+
+**The week.** The game opens on the night rota. Each night ends with a review by
+Morgan, your shift lead. A night passes with at least 50% of its points, as long as no
+real attack was closed as harmless or left open. A failed night is a strike, and the
+second strike gets you dismissed. What you do carries over: a rule you ask to have
+tuned stops firing, and a colleague you lock out remembers it the next night. Your
+username, difficulty and clock are fixed for the week; *Start a new week* on the rota
+resets everything.
 
 1. **The office** (pixel art): walk with WASD or the arrow keys and press **E** to use
    things: your laptop, the coffee machine, Dev the warehouse supervisor, the doors.
@@ -42,11 +51,17 @@ fictional product).
 6. **Close the incident** with a classification, your response actions (reset password,
    revoke sessions, remove a mailbox rule, block a sender, warn users, disable the account,
    isolate the device, escalate) and a closing comment.
-7. **More incidents arrive during the shift.** The shift ends when all are closed.
+7. **More incidents arrive during the shift.** The night ends when all are closed, or
+   when the day shift arrives at 08:30 and takes over whatever is still open (it
+   scores nothing).
 
-The shift has two incidents: ALR-10442, a late-night sign-in from abroad, and
-ALR-10447, which arrives at 03:08: an inbox rule created after a sign-in from an
-unfamiliar IP.
+Logs arrive as they happen: the SIEM only holds data up to the shift clock.
+
+| Night | What's new |
+|---|---|
+| 1, Orientation | Two alerts from the same detection rule: one real but harmless, one wrong |
+| 2, Quarter-end | A High-severity incident, and Low alerts competing for your time |
+| 3 to 5 | Not built yet |
 
 ### Difficulty
 
@@ -59,8 +74,9 @@ unfamiliar IP.
 ### Shift clock and SLA
 
 With the clock running, game time moves 4× faster than real time. Each incident has
-an SLA: acknowledge (assign) within 30 minutes and resolve within 120 minutes of the
-alert, for Medium severity. Each breach costs 10 points. Relaxed mode pauses the
+an SLA, counted from the alert: acknowledge (assign) and resolve within 15 and 60
+minutes for High, 30 and 120 for Medium, 60 and 240 for Low. Each breach costs 10
+points. Relaxed mode pauses the
 clock and does not track SLAs.
 
 ### Scoring
@@ -112,10 +128,12 @@ scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
 scripts/room/                Pixel-art office (office_room.gd) and its sprites and pixel font
 scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, style
 scripts/query/              NQL lexer, parser, executor and autocomplete
-scripts/case/case_session.gd  Case loading, pinned evidence, tasks and scoring
+scripts/case/case_session.gd  One night: loading, evidence, tasks, scoring, carried-over flags
+scripts/case/career.gd      The week: strikes, pass or fail, promotion, saving progress
 assets/fonts/               Inter and JetBrains Mono NL (SIL Open Font License)
-data/shifts/shift01.json    The shift: dataset + incidents; generated, do not edit by hand
-tools/build_shift01.py      Seeded generator for the shift (shared world + one story per incident)
+data/campaign.json          The five nights; generated
+data/shifts/night*.json     Each night: dataset, incidents, mail, dialogue; generated, do not edit
+tools/build_shifts.py       Seeded generator for the whole week (shared world + stories)
 tests/                      Headless tests (no addon needed)
 ```
 
@@ -126,18 +144,20 @@ godot --headless --path . --import
 tests/run.sh
 ```
 
-Tests cover the query language and autocomplete, a consistency check of the case
-file (every task's evidence exists and its hint query finds it; decoys never overlap
-evidence), scoring and stars, and UI tests that play case 1 end to end. `tests/run.sh`
+Tests cover the query language and autocomplete, a consistency check of every night
+in every variant that carried-over flags can produce (every task's evidence exists, is
+logged before its alert and is found by its hint query; decoys never overlap evidence),
+scoring and stars, the career rules (strikes, dismissal, promotion, saving), and UI
+tests that play whole nights end to end. `tests/run.sh`
 also fails if the engine logs any script error, which GDScript otherwise swallows. CI runs them on every push and
-also checks that `data/shifts/` matches the output of its generator.
+also checks that `data/` matches the output of its generator.
 
-## Changing the shift
+## Changing the nights
 
-Edit `tools/build_shift01.py`, then run:
+Edit `tools/build_shifts.py`, then run:
 
 ```bash
-python3 tools/build_shift01.py
+python3 tools/build_shifts.py
 ```
 
 ## Safety

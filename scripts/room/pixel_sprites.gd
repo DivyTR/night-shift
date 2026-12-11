@@ -85,14 +85,49 @@ const DEV := [
 ]
 
 
+## Morgan Reyes, the shift lead: grey-streaked hair, navy blazer, amber lanyard.
+const MORGAN_PAL := {
+	"H": Color("2f3238"), "h": Color("8a8f99"), "S": Color("d9a37e"), "s": Color("b9845f"),
+	"E": Color("161a20"), "J": Color("3a4a6b"), "j": Color("2e3b56"), "W": Color("e9edf2"),
+	"L": Color("e0a43a"), "B": Color("e9edf2"), "P": Color("2a3140"), "O": Color("12141a"),
+}
+const MORGAN := [
+	"...HHHHH....",
+	"..HHHHHHH...",
+	"..HhHHHHHH..",
+	"..HSSSSSSH..",
+	"..SSESSESS..",
+	"..SSSSSSSS..",
+	"...SSssSS...",
+	"....SSSS....",
+	"..JJWLLWJJ..",
+	".JJJWLLWJJJ.",
+	".JJJJLLJJJJ.",
+	".JJJJBBJJJJ.",
+	".JJ.JBBJ.JJ.",
+	".JJ.JJJJ.JJ.",
+	".SS.jjjj.SS.",
+	"....jjjj....",
+	"....PPPP....",
+	"....PPPP....",
+	"....PP.PP...",
+	"....PP.PP...",
+	"....PP.PP...",
+	"....PP.PP...",
+	"...OOO.OOO..",
+	"...OOO.OOO..",
+	"............",
+]
+
+
 static func player_frame(frame: int) -> Array:
 	return PLAYER_BODY + PLAYER_LEGS[frame % PLAYER_LEGS.size()] + ["............", "............"]
 
 
-## Draws a sprite with its top-left at `pos` (world px). The palette is chosen from the
-## sprite's identity: the player's rows use PLAYER_PAL, Dev's use DEV_PAL.
-static func draw_sprite(ci: CanvasItem, rows: Array, pos: Vector2i, flip: bool) -> void:
-	var pal: Dictionary = DEV_PAL if rows == DEV else PLAYER_PAL
+## Draws a sprite with its top-left at `pos` (world px). Without a palette, the player's
+## rows use PLAYER_PAL and Dev's use DEV_PAL.
+static func draw_sprite(ci: CanvasItem, rows: Array, pos: Vector2i, flip: bool, palette: Dictionary = {}) -> void:
+	var pal: Dictionary = palette if not palette.is_empty() else (DEV_PAL if rows == DEV else PLAYER_PAL)
 	var w: int = (rows[0] as String).length()
 	for y in rows.size():
 		var row: String = rows[y]
@@ -102,6 +137,19 @@ static func draw_sprite(ci: CanvasItem, rows: Array, pos: Vector2i, flip: bool) 
 				continue
 			var px := (w - 1 - x) if flip else x
 			ci.draw_rect(Rect2(pos.x + px, pos.y + y, 1, 1), pal[c])
+
+
+## A sprite as a texture, for portraits in the UI (show it with nearest filtering).
+static func sprite_texture(rows: Array, pal: Dictionary) -> ImageTexture:
+	var w: int = (rows[0] as String).length()
+	var img := Image.create(w, rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in w:
+			if row[x] != ".":
+				img.set_pixel(x, y, pal[row[x]])
+	return ImageTexture.create_from_image(img)
 
 
 const FONT := {

@@ -1,9 +1,13 @@
 class_name CaseSession
 extends RefCounted
-## One shift: the shared dataset (tables, mail), the shift clock, and several incidents
-## that arrive over time. For each incident it keeps assignment, pinned evidence, the
-## player's playbook ticks and the final report. Holds no UI code, so it can be tested
-## headless. Most per-incident methods default to the active incident (index -1).
+## One night's shift: the shared dataset (tables, mail), the shift clock, and several
+## incidents that arrive over time. For each incident it keeps assignment, pinned
+## evidence, the player's playbook ticks and the final report. Holds no UI code, so it can
+## be tested headless. Most per-incident methods default to the active incident (index -1).
+##
+## Flags carried over from earlier nights decide which conditional content is in tonight's
+## shift ("if"/"unless" on incidents, mail and queue items), and closing an incident can
+## set new flags through the incident's "carry" rules.
 
 const Nql := preload("res://scripts/query/nql.gd")
 
@@ -23,6 +27,7 @@ const RESPONSE_ACTIONS := [
 	{"id": "disable_account", "label": "Disable the user's account"},
 	{"id": "isolate_host", "label": "Isolate the user's device"},
 	{"id": "escalate", "label": "Escalate to the shift lead"},
+	{"id": "tune_rule", "label": "Ask for the detection rule to be tuned"},
 ]
 const POINTS_VERDICT := 50
 const POINTS_PER_TASK := 10
@@ -50,6 +55,7 @@ signal assigned(incident_id: String)
 signal incident_arrived(incident_id: String)
 signal active_changed
 signal focus_changed
+signal shift_ended  ## The day shift took over with work still open (timed mode only).
 
 var data: Dictionary = {}
 var tables: Dictionary = {}
@@ -62,22 +68,27 @@ var active := 0  ## Index of the incident being worked on; new pins go to it.
 var analyst := "analyst"  ## The player's username, chosen at sign-in.
 var focus := 100.0  ## 0-100; see FOCUS_* constants.
 var coffees := 0
+var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
+var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
+var ended := false
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
 var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
 
 
 ## Returns "" on success, otherwise a readable error.
-func load_from_file(path: String) -> String:
+func load_from_file(path: String, p_flags: Dictionary = {}) -> String:
 	if not FileAccess.file_exists(path):
 		return "Shift file not found: %s" % path
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return "Shift file is not valid JSON: %s" % path
-	return load_from_dict(parsed)
+	return load_from_dict(parsed, p_flags)
 
 
-func load_from_dict(shift: Dictionary) -> String:
+## Loads a shift. `p_flags` are the flags carried over from earlier nights; they select
+## tonight's conditional incidents, mail and queue items.
+func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	for key: String in ["id", "tables", "incidents", "shift_clock"]:
 		if not shift.has(key):
 			return "Shift file is missing '%s'" % key
@@ -85,8 +96,11 @@ func load_from_dict(shift: Dictionary) -> String:
 		for key: String in ["id", "arrives_at", "alert", "truth", "checkpoints", "feedback", "responses"]:
 			if not inc.has(key):
 				return "Incident %s is missing '%s'" % [inc.get("id", "?"), key]
-	data = shift
-	incidents = shift.incidents
+	flags = p_flags.duplicate()
+	data = shift.duplicate()
+	for key: String in ["incidents", "mail", "queue"]:
+		data[key] = (shift.get(key, []) as Array).filter(included)
+	incidents = data.incidents
 	tables = {}
 	_row_index = {}
 	for name: String in shift.tables:
@@ -105,16 +119,31 @@ func load_from_dict(shift: Dictionary) -> String:
 				_row_index[clean._id] = {"table": name, "row": clean}
 		tables[name] = {"columns": t.columns, "rows": rows, "description": t.get("description", ""),
 			"summary_columns": t.get("summary_columns", (t.columns as Array).slice(0, 4))}
-	for m: Dictionary in shift.get("mail", []):
+	for m: Dictionary in data.mail:
 		_row_index[m.id] = {"table": "Mail", "row": m}
 	query_history.clear()
 	clock = float(seconds_of_day(shift.shift_clock))
+	shift_end = float(seconds_of_day(shift.shift_end)) if shift.has("shift_end") else clock + 6 * 3600.0
+	ended = false
 	_state = []
 	for inc: Dictionary in incidents:
 		_state.append({"assigned_at": -1.0, "closed_at": -1.0, "pins": [], "playbook_checks": {},
 			"report": {}, "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
 	active = 0
 	return ""
+
+
+## Whether a piece of conditional content is in tonight's shift: {"if": flag} needs the
+## flag, {"unless": flag} needs it absent. Items without either are always in.
+func included(item: Variant) -> bool:
+	if typeof(item) != TYPE_DICTIONARY:
+		return true
+	var d: Dictionary = item
+	if d.has("if") and not flags.has(d["if"]):
+		return false
+	if d.has("unless") and flags.has(d["unless"]):
+		return false
+	return true
 
 
 ## Sets difficulty, clock mode and the player's username at the start of the shift.
@@ -152,7 +181,7 @@ func analyst_email() -> String:
 ## Advances the shift clock by a real-time delta (no-op when relaxed).
 ## When tired, game time passes faster: you get less done per real second.
 func advance(real_seconds: float) -> void:
-	if timed and not all_closed():
+	if timed and not ended and not all_closed():
 		var game_seconds := real_seconds * TIME_SCALE * (TIRED_TIME_FACTOR if is_tired() else 1.0)
 		_pass_time(game_seconds)
 
@@ -164,6 +193,9 @@ func _pass_time(game_seconds: float) -> void:
 	if int(before) != int(focus):
 		focus_changed.emit()
 	_check_arrivals()
+	if timed and not ended and clock >= shift_end:
+		ended = true
+		shift_ended.emit()
 
 
 func is_tired() -> bool:
@@ -249,7 +281,7 @@ func report(i := -1) -> Dictionary:
 ## Runs a query and returns the result. Adds "truncated": true when more rows matched
 ## than are displayed.
 func run_query(query: String) -> Dictionary:
-	var result: Dictionary = Nql.run(query, tables)
+	var result: Dictionary = Nql.run(query, visible_tables())
 	query_history.append(query)
 	if result.ok:
 		result["truncated"] = result.rows.size() > DISPLAY_ROW_LIMIT
@@ -257,6 +289,27 @@ func run_query(query: String) -> Dictionary:
 			result.rows = result.rows.slice(0, DISPLAY_ROW_LIMIT)
 			result.row_ids = result.row_ids.slice(0, DISPLAY_ROW_LIMIT)
 	return result
+
+
+## The shift clock as an ISO timestamp, comparable with TimeGenerated values.
+func now_iso() -> String:
+	return "%sT%sZ" % [str(data.shift_clock).left(10), format_clock(clock)]
+
+
+## The tables as the SIEM sees them now: rows logged after the shift clock aren't in yet.
+## Tables without TimeGenerated (devices, travel, changes) are always complete.
+func visible_tables() -> Dictionary:
+	var now := now_iso()
+	var out := {}
+	for name: String in tables:
+		var t: Dictionary = tables[name]
+		if not (t.columns as Array).has("TimeGenerated"):
+			out[name] = t
+			continue
+		var copy := t.duplicate()
+		copy.rows = (t.rows as Array).filter(func(r: Dictionary) -> bool: return str(r.TimeGenerated) <= now)
+		out[name] = copy
+	return out
 
 
 # --- Evidence ----------------------------------------------------------------------
@@ -425,6 +478,10 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 	st.report = {
 		"incident_id": inc.id,
 		"title": inc.get("title", inc.alert.rule),
+		"rule": inc.alert.rule,
+		"severity": inc.alert.severity,
+		"created": inc.alert.time,
+		"unfinished": false,
 		"chosen": classification,
 		"truth": inc.truth.classification,
 		"correct": correct,
@@ -440,6 +497,8 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		"pins": st.pins.size(),
 		"responses": resp.items,
 		"response_mistakes": resp.mistakes,
+		"picked_actions": actions.duplicate(),
+		"missed_actions": (inc.responses.get("required", []) as Array).filter(func(a: String) -> bool: return not actions.has(a)),
 		"no_action": actions.is_empty(),
 		"none_needed": inc.responses.get("none_needed", false),
 		"points": points,
@@ -451,6 +510,7 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		"sla_breaches": breaches,
 		"mode": mode,
 	}
+	_apply_outcome_rules(inc, st.report)
 	# If nothing else is open, skip ahead to the next incident instead of waiting for it.
 	if open_count() == 0 and not all_closed():
 		var next := INF
@@ -461,6 +521,91 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 			clock = maxf(clock, next)
 			_check_arrivals()
 	return st.report
+
+
+## Ends the night: every incident not closed by now is handed over to the day shift
+## unfinished. It scores nothing, and counts as a wrong call. Safe to call twice.
+func finish_shift() -> void:
+	for i in incidents.size():
+		if is_closed(i):
+			continue
+		var inc := incident(i)
+		var st: Dictionary = _state[i]
+		st.closed_at = clock
+		var tasks := task_status(i)
+		st.report = {
+			"incident_id": inc.id,
+			"title": inc.get("title", inc.alert.rule),
+			"rule": inc.alert.rule,
+			"severity": inc.alert.severity,
+			"created": inc.alert.time,
+			"unfinished": true,
+			"chosen": "",
+			"truth": inc.truth.classification,
+			"correct": false,
+			"comment": "",
+			"points": 0,
+			"max_points": POINTS_VERDICT + tasks.size() * POINTS_PER_TASK,
+			"stars": {"verdict": false, "thorough": false, "clean": false},
+			"star_count": 0,
+			"sla_breaches": 0,
+			"response_mistakes": 0,
+			"picked_actions": [],
+			"missed_actions": inc.responses.get("required", []),
+		}
+		_apply_outcome_rules(inc, st.report)
+		if st.report.lead_line == "":
+			st.report.lead_line = "%s was left open for the day shift." % inc.id
+
+
+## Morgan's reaction and the flags to carry over, from the incident's rules. The first
+## matching "lead_reactions" entry gives the line; every matching "carry" rule sets a flag.
+func _apply_outcome_rules(inc: Dictionary, report: Dictionary) -> void:
+	report["lead_line"] = ""
+	if not report.unfinished:
+		for r: Dictionary in inc.get("lead_reactions", []):
+			if outcome_matches(r.get("when", {}), report):
+				report.lead_line = str(r.text).replace("{chosen}", CLASSIFICATION_LABELS.get(report.chosen, report.chosen)) \
+					.replace("{name}", analyst)
+				break
+	var set_flags := {}
+	var cleared: Array = []
+	for rule: Dictionary in inc.get("carry", []):
+		if outcome_matches(rule.get("when", {}), report):
+			set_flags[rule.set] = rule.get("note", "")
+			cleared.append_array(rule.get("clear", []))
+	report["flags_set"] = set_flags
+	report["flags_cleared"] = cleared
+
+
+## Whether a closed incident's outcome matches a rule's "when". Every key must hold:
+## correct (bool), chosen (classification), picked / not_picked (action id),
+## picked_any (action ids), missed (a required action not taken). {} always matches.
+static func outcome_matches(when: Dictionary, report: Dictionary) -> bool:
+	var picked: Array = report.get("picked_actions", [])
+	var missed: Array = report.get("missed_actions", [])
+	for key: String in when:
+		var v: Variant = when[key]
+		var ok := true
+		match key:
+			"correct":
+				ok = bool(v) == bool(report.correct)
+			"chosen":
+				ok = str(v) == str(report.chosen)
+			"picked":
+				ok = picked.has(v)
+			"not_picked":
+				ok = not picked.has(v)
+			"picked_any":
+				ok = (v as Array).any(func(a: String) -> bool: return picked.has(a))
+			"missed":
+				ok = missed.has(v)
+			_:
+				push_error("Unknown outcome condition: %s" % key)
+				ok = false
+		if not ok:
+			return false
+	return true
 
 
 ## Compares chosen actions with the incident's expectations.
@@ -496,22 +641,30 @@ func _assess_responses(expected: Dictionary, chosen: Array) -> Dictionary:
 	return {"items": items, "mistakes": mistakes}
 
 
-## One line per incident for the end-of-shift report.
-func shift_summary() -> Dictionary:
+## The night's totals for the end-of-shift review. Call after every incident is closed
+## (or finish_shift()). "missed_attack": a True Positive closed as anything else or left open.
+func night_summary() -> Dictionary:
 	var rows: Array = []
-	var stars := 0
-	var points := 0
-	var max_points := 0
+	var totals := {"stars": 0, "points": 0, "max_points": 0, "sla_breaches": 0, "response_mistakes": 0, "unfinished": 0}
+	var missed_attack := false
 	for i in incidents.size():
 		var r: Dictionary = _state[i].report
 		if r.is_empty():
 			continue
 		rows.append(r)
-		stars += r.star_count
-		points += r.points
-		max_points += r.max_points
-	return {"incidents": rows, "stars": stars, "max_stars": incidents.size() * 3,
-		"points": points, "max_points": max_points}
+		totals.stars += r.star_count
+		totals.points += r.points
+		totals.max_points += r.max_points
+		totals.sla_breaches += r.get("sla_breaches", 0)
+		totals.response_mistakes += r.get("response_mistakes", 0)
+		if r.get("unfinished", false):
+			totals.unfinished += 1
+		if r.truth == "TruePositive" and not r.correct:
+			missed_attack = true
+	var out := totals.duplicate()
+	out.merge({"incidents": rows, "max_stars": incidents.size() * 3, "missed_attack": missed_attack,
+		"score": float(totals.points) / float(totals.max_points) if totals.max_points > 0 else 0.0})
+	return out
 
 
 static func seconds_of_day(iso: String) -> int:

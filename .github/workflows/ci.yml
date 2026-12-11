@@ -14,10 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Case data is up to date with its generator
+      - name: Night data is up to date with its generator
         run: |
-          python3 tools/build_shift01.py
-          git diff --exit-code data/shifts/
+          python3 tools/build_shifts.py
+          git diff --exit-code data/
+          test -z "$(git status --porcelain data/)" || { git status --porcelain data/; exit 1; }
 
       - name: Install Godot (headless)
         run: |

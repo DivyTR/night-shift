@@ -24,6 +24,7 @@ var player := Vector2(150, 150)
 var facing := 1.0
 var open_incidents := 1
 var worst_severity := "Medium"
+var night_label := "Night shift"
 var _walk := 0.0
 var _moving := false
 var _time := 0.0
@@ -245,7 +246,7 @@ func _draw_hud(k: float, cam: int) -> void:
 	var clock := CaseSession.format_clock(session.clock) if session else "02:31:00"
 	draw_rect(Rect2(o, Vector2(250, 54)), Color("0d1117", 0.82))
 	draw_string(fm, o + Vector2(12, 26), clock.left(5), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("e0a43a"))
-	draw_string(f, o + Vector2(80, 24), "Night shift", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
+	draw_string(f, o + Vector2(80, 24), night_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
 	var focus := session.focus if session else 100.0
 	var tired := session != null and session.is_tired()
 	draw_string(f, o + Vector2(12, 46), "Focus", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8b949e"))
@@ -323,17 +324,31 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## Dev's lines come from tonight's shift data: greetings and topics can depend on flags
+## from earlier nights ("if"/"unless") and on which incidents have come in ("after").
 func _talk_to_dev() -> void:
-	var late := session != null and session.arrived_indices().size() > 1
-	var opts: Array = [
-		["First night shift?", func() -> void: _show_dialogue("Dev Chauhan", "Ha, no, I'm warehouse. Night supervisor. But you're the new SOC person, right? It's quiet until it isn't.", [["Back", _talk_to_dev]])],
-		["Seen anything odd tonight?", func() -> void: _show_dialogue("Dev Chauhan", "Tom's old phone keeps buzzing at him about his email password. He's asleep, so it'll keep at it till morning.", [["Back", _talk_to_dev]])],
-		["How's the coffee?", func() -> void: _show_dialogue("Dev Chauhan", "Terrible. Press the big button twice, it's moody. Don't drink more than three, trust me.", [["Back", _talk_to_dev]])],
-	]
-	if late:
-		opts.insert(0, ["Anything about Finance?", func() -> void: _show_dialogue("Dev Chauhan", "Funny you ask. Aisha was moaning yesterday that Northgate Freight sent an invoice she didn't recognise. Something about it looking 'a bit off'. Did they change suppliers?", [["Back", _talk_to_dev]])])
+	var dev: Dictionary = session.data.get("room", {}).get("dev", {}) if session else {}
+	var greeting := "Alright?"
+	for g: Dictionary in dev.get("greetings", []):
+		if _line_on(g):
+			greeting = g.text
+			break
+	var opts: Array = []
+	for t: Dictionary in dev.get("topics", []):
+		if _line_on(t):
+			var text: String = t.text
+			opts.append([t.label, func() -> void: _show_dialogue("Dev Chauhan", text, [["Back", _talk_to_dev]])])
 	opts.append(["See you later.", close_dialogue])
-	_show_dialogue("Dev Chauhan", "Alright? Grabbing a coffee before the 4 am trucks come in." if not late else "Still here? Busy night up there, huh.", opts)
+	_show_dialogue("Dev Chauhan", greeting, opts)
+
+
+func _line_on(item: Dictionary) -> bool:
+	if not session.included(item):
+		return false
+	if item.has("after"):
+		var i := session.index_of(item.after)
+		return i >= 0 and session.is_arrived(i)
+	return true
 
 
 # --- Background painting (once) ------------------------------------------------------

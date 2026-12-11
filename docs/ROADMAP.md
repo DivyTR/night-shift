@@ -56,6 +56,20 @@ We build in small steps and decide the next one after playing the last.
       how you closed each case, with consequences
 - [ ] Playtest
 
+## Sprint 5: a week on nights (current)
+
+- [x] Night rota: five nights, strikes, promotion to Tier 2 as the goal
+- [x] Morgan's end-of-shift review: pass mark, grade, strike, what carries over
+- [x] Two strikes and you're dismissed; a missed attack fails the night outright
+- [x] Saved progress (browser storage), fixed week settings, "Start a new week"
+- [x] Carry-over: flags from closing decisions change later nights (incidents, mail, Morgan, Dev)
+- [x] Night 1 "Orientation": Lena (Benign Positive) + the office's new internet line (False Positive)
+- [x] Night 2 "Quarter-end": Aisha's compromise (High) + Low alerts + the rule that wasn't tuned
+- [x] ChangeRequests table (IT change calendar); "Ask for the rule to be tuned" action
+- [x] Logs arrive as they happen; the day shift takes over at 08:30
+- [ ] Nights 3-5
+- [ ] Playtest: is the pass mark (50%) fair? Is two strikes right?
+
 ## Candidates for milestone 5 (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline

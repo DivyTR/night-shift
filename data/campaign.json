@@ -1,0 +1,48 @@
+{
+ "format_version": 1,
+ "title": "Night rota",
+ "dates": "Thu 10 – Mon 14 December",
+ "promotion": "Tier 2 analyst",
+ "nights": [
+  {
+   "id": "night1",
+   "number": 1,
+   "date": "Thu 10 Dec",
+   "title": "Orientation",
+   "teaser": "Your first night. Two alerts from the same detection rule: find out what really happened behind each one.",
+   "shift": "res://data/shifts/night1.json"
+  },
+  {
+   "id": "night2",
+   "number": 2,
+   "date": "Fri 11 Dec",
+   "title": "Quarter-end",
+   "teaser": "New tonight: a High-severity incident, and Low alerts competing for your time.",
+   "shift": "res://data/shifts/night2.json"
+  },
+  {
+   "id": "night3",
+   "number": 3,
+   "date": "Sat 12 Dec",
+   "title": "",
+   "teaser": "",
+   "shift": ""
+  },
+  {
+   "id": "night4",
+   "number": 4,
+   "date": "Sun 13 Dec",
+   "title": "",
+   "teaser": "",
+   "shift": ""
+  },
+  {
+   "id": "night5",
+   "number": 5,
+   "date": "Mon 14 Dec",
+   "title": "",
+   "teaser": "",
+   "shift": ""
+  }
+ ]
+}

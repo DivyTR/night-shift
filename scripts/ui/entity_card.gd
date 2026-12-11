@@ -13,6 +13,7 @@ const ABOUT := {
 	"Host": "A device, identified by its name.",
 	"IP": "A network address involved in the alert.",
 	"Inbox rule": "A mailbox rule that automatically moves, deletes or forwards mail. This is its name.",
+	"Mailbox": "A mailbox, here a shared one that several people can open.",
 }
 
 var _type: Label

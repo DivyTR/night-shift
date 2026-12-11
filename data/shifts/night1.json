@@ -1,0 +1,3527 @@
+{
+ "format_version": 5,
+ "id": "night1",
+ "night": 1,
+ "date_label": "Thu 10 Dec",
+ "title": "Night 1: Orientation",
+ "company": "Halden & Rowe (placeholder name)",
+ "analyst": "j.doe",
+ "shift_clock": "2026-12-10T02:31:00Z",
+ "shift_end": "2026-12-10T08:30:00Z",
+ "queue": [
+  {
+   "id": "ALR-10440",
+   "title": "Malware detected: EICAR test file",
+   "severity": "Low",
+   "status": "Closed",
+   "owner": "Priya Shah",
+   "created": "2026-12-09T23:52:10Z",
+   "classification": "BenignPositive",
+   "note": "IT testing the antivirus on KIOSK-WH01."
+  },
+  {
+   "id": "ALR-10439",
+   "title": "Multiple failed sign-ins: tom.bryce",
+   "severity": "Low",
+   "status": "Closed",
+   "owner": "Priya Shah",
+   "created": "2026-12-09T22:35:41Z",
+   "classification": "BenignPositive",
+   "note": "Old phone retrying an expired password. Tracked in INC-5521."
+  },
+  {
+   "id": "ALR-10437",
+   "title": "Mass download from SharePoint",
+   "severity": "Medium",
+   "status": "Closed",
+   "owner": "Priya Shah",
+   "created": "2026-12-09T19:20:03Z",
+   "classification": "BenignPositive",
+   "note": "Month-end export by Finance, confirmed with Aisha Karim."
+  }
+ ],
+ "mail": [
+  {
+   "id": "m-01",
+   "from": "Ravi Menon",
+   "to": "All staff",
+   "time": "2026-12-08T09:12:00Z",
+   "subject": "Halden & Rowe at the Lisbon Logistics Expo",
+   "body": "Hi all,\n\nA quick note that Lena Marsh is representing us at the Lisbon Logistics Expo this week. She flies out on Wednesday 9 December and is back on Saturday. While she's away, Jon Hale is covering her key accounts.\n\nGood luck, Lena!\nRavi"
+  },
+  {
+   "id": "m-02",
+   "from": "Security Awareness",
+   "to": "All staff",
+   "time": "2026-12-08T08:00:00Z",
+   "subject": "Reminder: report suspicious emails",
+   "body": "If an email asks you to log in, pay an invoice or open an attachment you didn't expect, use the Report button. The SOC would rather check ten safe emails than miss one bad one."
+  },
+  {
+   "id": "m-03",
+   "from": "Warehouse Systems",
+   "to": "All staff",
+   "time": "2026-12-09T11:30:00Z",
+   "subject": "Warehouse Portal maintenance, Sun 13 Dec 02:00-04:00",
+   "body": "The Warehouse Portal will be unavailable during planned maintenance on Sunday 13 December between 02:00 and 04:00 UTC. Night shift: please use the paper fallback."
+  },
+  {
+   "id": "m-04",
+   "from": "Facilities",
+   "to": "All staff",
+   "time": "2026-12-09T16:00:00Z",
+   "subject": "Night canteen closed this week",
+   "body": "The night canteen is closed until Friday for repairs. Vending machines on floor 2 are stocked."
+  },
+  {
+   "id": "m-05",
+   "from": "IT Service Desk",
+   "to": "SOC team",
+   "time": "2026-12-09T21:40:00Z",
+   "subject": "INC-5521: repeated sign-in failures for tom.bryce",
+   "body": "Tom's old phone is still trying to sync mail with an expired password through his VPN app (exit node in Amsterdam). We've asked him to remove the account from the phone. Expect failures from 198.51.100.200 until he does. Ticket stays open until then."
+  },
+  {
+   "id": "m-06",
+   "from": "Priya Shah",
+   "to": "SOC team",
+   "time": "2026-12-10T02:28:00Z",
+   "subject": "Shift handover, Thu 10 Dec",
+   "body": "Evening, night shift!\n\n- Quiet evening. One open alert (ALR-10442) came in just after 02:00; I didn't get to it.\n- Known noise: Tom Bryce's old phone keeps failing sign-ins from Amsterdam. IT has it under INC-5521; ignore it unless a sign-in succeeds.\n- Dev and Ellie are on the night warehouse shift, so their sign-ins after midnight are normal.\n\nHave a good one,\nPriya"
+  },
+  {
+   "id": "m-07",
+   "from": "HR",
+   "to": "All staff",
+   "time": "2026-12-09T09:00:00Z",
+   "subject": "December payroll date",
+   "body": "December salaries will be paid on Friday 18 December because of the holidays."
+  },
+  {
+   "id": "m-08",
+   "from": "IT Service Desk",
+   "to": "All staff",
+   "time": "2026-12-09T15:10:00Z",
+   "subject": "Network change tonight: new internet line for the Manchester office",
+   "body": "Tonight, early on Thursday 10 December between 03:00 and 03:15 UTC, we're moving the Manchester office to a new internet line (change CHG-2196). Expect a short drop in connectivity; you may need to sign in again afterwards.\n\nFor the SOC: the office's public address changes from 203.0.113.10 to 203.0.113.80.\n\nIT Service Desk"
+  }
+ ],
+ "tables": {
+  "SigninLogs": {
+   "description": "One row per sign-in attempt to company apps.",
+   "columns": [
+    "TimeGenerated",
+    "UserPrincipalName",
+    "AppDisplayName",
+    "IPAddress",
+    "City",
+    "Country",
+    "DeviceName",
+    "DeviceId",
+    "ResultType",
+    "ResultDescription",
+    "MfaDetail"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "UserPrincipalName",
+    "IPAddress",
+    "City",
+    "DeviceName",
+    "MfaDetail"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T07:33:44Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T07:53:25Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-002"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:08:59Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-003"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:18:16Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.24",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-004"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:26:03Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-005"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:28:52Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-006"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:28:55Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-007"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:33:34Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-008"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:41:10Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-009"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:45:33Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.24",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-010"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:46:34Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-011"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:51:53Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-012"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:07:16Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-013"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:21:10Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-014"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:42:41Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-015"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:48:35Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.25",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-016"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:08:58Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-017"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:17:20Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-018"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:27:23Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.27",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-019"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:34:33Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-020"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:39:25Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-021"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:49:11Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.23",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-022"
+    },
+    {
+     "TimeGenerated": "2026-12-08T11:35:02Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.29",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-023"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:01:20Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-024"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:25:42Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.27",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-025"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:43:34Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-026"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:49:26Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-027"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:02:53Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-028"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:09:12Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-029"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:20:01Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-030"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:03:36Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-031"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:14:47Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-032"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:46:37Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-033"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:04:07Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-034"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:26:11Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-035"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:30:51Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-036"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:29:03Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-037"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:31:57Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-038"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:47:47Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.28",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-039"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:24:45Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-040"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:43:21Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-041"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:43:54Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-042"
+    },
+    {
+     "TimeGenerated": "2026-12-08T18:22:18Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-043"
+    },
+    {
+     "TimeGenerated": "2026-12-08T21:10:53Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-044"
+    },
+    {
+     "TimeGenerated": "2026-12-08T23:47:31Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-045"
+    },
+    {
+     "TimeGenerated": "2026-12-09T01:16:28Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-046"
+    },
+    {
+     "TimeGenerated": "2026-12-09T01:30:04Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-047"
+    },
+    {
+     "TimeGenerated": "2026-12-09T02:18:36Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-048"
+    },
+    {
+     "TimeGenerated": "2026-12-09T03:18:37Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-049"
+    },
+    {
+     "TimeGenerated": "2026-12-09T03:21:44Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-050"
+    },
+    {
+     "TimeGenerated": "2026-12-09T03:36:47Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-051"
+    },
+    {
+     "TimeGenerated": "2026-12-09T04:12:59Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-052"
+    },
+    {
+     "TimeGenerated": "2026-12-09T04:17:10Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-053"
+    },
+    {
+     "TimeGenerated": "2026-12-09T07:31:23Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-054"
+    },
+    {
+     "TimeGenerated": "2026-12-09T07:33:26Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.29",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-055"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:00:35Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-056"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:34:51Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-057"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:48:36Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.23",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-058"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:29:22Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.23",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-059"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:30:04Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-060"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:30:07Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-061"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:33:10Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-062"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:45:31Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-063"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:10:17Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-064"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:38:04Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "198.51.100.20",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-065"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:45:53Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-066"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:48:23Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-067"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:13:44Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-068"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:22:50Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.26",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-069"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:42:47Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-070"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:43:46Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-071"
+    },
+    {
+     "TimeGenerated": "2026-12-09T12:24:40Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.29",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-072"
+    },
+    {
+     "TimeGenerated": "2026-12-09T12:43:17Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-073"
+    },
+    {
+     "TimeGenerated": "2026-12-09T12:43:45Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-074"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:13:43Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-075"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:18:32Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-076"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:27:42Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-077"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:32:46Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.25",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-078"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:33:46Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-079"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:41:00Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-080"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:48:00Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "198.51.100.20",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-081"
+    },
+    {
+     "TimeGenerated": "2026-12-09T13:57:19Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-082"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:55:31Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-083"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:06:20Z",
+     "UserPrincipalName": "nadia.ferreira@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-NF10",
+     "DeviceId": "dvc-afdd271c",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-084"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:34:34Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-085"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:36:45Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-086"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:38:32Z",
+     "UserPrincipalName": "aisha.karim@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.22",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-AK03",
+     "DeviceId": "dvc-c9307bec",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-087"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:00:42Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "198.51.100.26",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-088"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:02:00Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.20",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-089"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:05:11Z",
+     "UserPrincipalName": "jon.hale@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-JH09",
+     "DeviceId": "dvc-e0b3027f",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-090"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:19:11Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-091"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:26:48Z",
+     "UserPrincipalName": "mei.tanaka@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "198.51.100.24",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-MT05",
+     "DeviceId": "dvc-9b98537e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-092"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:11:02Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-093"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:15:38Z",
+     "UserPrincipalName": "sam.okoro@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "198.51.100.25",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-SO06",
+     "DeviceId": "dvc-f30765a8",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-094"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:18:48Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-095"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:36:06Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-096"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:50:34Z",
+     "UserPrincipalName": "clara.voss@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "198.51.100.27",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-CV08",
+     "DeviceId": "dvc-e520ad2a",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-097"
+    },
+    {
+     "TimeGenerated": "2026-12-09T18:10:53Z",
+     "UserPrincipalName": "ravi.menon@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-RM07",
+     "DeviceId": "dvc-a7e0b4cd",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-098"
+    },
+    {
+     "TimeGenerated": "2026-12-09T21:20:17Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-099"
+    },
+    {
+     "TimeGenerated": "2026-12-09T22:03:00Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-100"
+    },
+    {
+     "TimeGenerated": "2026-12-09T22:31:00Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-101"
+    },
+    {
+     "TimeGenerated": "2026-12-09T22:32:21Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-102"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:02:04Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-103"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:05:15Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-104"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:32:34Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-105"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:59:56Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-106"
+    },
+    {
+     "TimeGenerated": "2026-12-10T00:02:24Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-107"
+    },
+    {
+     "TimeGenerated": "2026-12-10T00:31:33Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-108"
+    },
+    {
+     "TimeGenerated": "2026-12-10T00:32:14Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-109"
+    },
+    {
+     "TimeGenerated": "2026-12-10T01:01:48Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-110"
+    },
+    {
+     "TimeGenerated": "2026-12-10T01:31:21Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-111"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:01:47Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-112"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:05:19Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-113"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:12:05Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "192.0.2.44",
+     "City": "Lisbon",
+     "Country": "PT",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-114"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:14:37Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "192.0.2.44",
+     "City": "Lisbon",
+     "Country": "PT",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-115"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:19:50Z",
+     "UserPrincipalName": "lena.marsh@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "192.0.2.44",
+     "City": "Lisbon",
+     "Country": "PT",
+     "DeviceName": "LAPTOP-LM01",
+     "DeviceId": "dvc-cbf15150",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-116"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:31:10Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-117"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:47:12Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-118"
+    },
+    {
+     "TimeGenerated": "2026-12-10T02:52:30Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.10",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "Not required (trusted office network)",
+     "_id": "si-119"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:01:27Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-120"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:16:40Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-121"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:18:05Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-122"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:24:51Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-123"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:29:14Z",
+     "UserPrincipalName": "ellie.ward@haldenrowe.example",
+     "AppDisplayName": "Warehouse Portal",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "LAPTOP-EW12",
+     "DeviceId": "dvc-e9c2b431",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-124"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:31:39Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-125"
+    },
+    {
+     "TimeGenerated": "2026-12-10T03:39:23Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "KIOSK-WH01",
+     "DeviceId": "dvc-cac36134",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-126"
+    },
+    {
+     "TimeGenerated": "2026-12-10T04:01:56Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-127"
+    },
+    {
+     "TimeGenerated": "2026-12-10T04:28:13Z",
+     "UserPrincipalName": "dev.chauhan@haldenrowe.example",
+     "AppDisplayName": "Outlook",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "LAPTOP-DC11",
+     "DeviceId": "dvc-e1c29267",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-128"
+    },
+    {
+     "TimeGenerated": "2026-12-10T04:31:51Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-129"
+    },
+    {
+     "TimeGenerated": "2026-12-10T05:01:20Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-130"
+    },
+    {
+     "TimeGenerated": "2026-12-10T05:31:48Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-131"
+    },
+    {
+     "TimeGenerated": "2026-12-10T06:01:48Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-132"
+    },
+    {
+     "TimeGenerated": "2026-12-10T06:32:10Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-133"
+    },
+    {
+     "TimeGenerated": "2026-12-10T07:01:55Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-134"
+    },
+    {
+     "TimeGenerated": "2026-12-10T07:31:50Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-135"
+    },
+    {
+     "TimeGenerated": "2026-12-10T07:38:30Z",
+     "UserPrincipalName": "owen.pryce@haldenrowe.example",
+     "AppDisplayName": "Teams",
+     "IPAddress": "203.0.113.80",
+     "City": "Reykjavik",
+     "Country": "IS",
+     "DeviceName": "LAPTOP-OP04",
+     "DeviceId": "dvc-5fdd707e",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-136"
+    },
+    {
+     "TimeGenerated": "2026-12-10T07:49:28Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "SharePoint",
+     "IPAddress": "198.51.100.21",
+     "City": "Manchester",
+     "Country": "GB",
+     "DeviceName": "LAPTOP-TB02",
+     "DeviceId": "dvc-f1d5effe",
+     "ResultType": 0,
+     "ResultDescription": "Success",
+     "MfaDetail": "MFA completed (Authenticator app)",
+     "_id": "si-137"
+    },
+    {
+     "TimeGenerated": "2026-12-10T08:01:25Z",
+     "UserPrincipalName": "tom.bryce@haldenrowe.example",
+     "AppDisplayName": "Exchange ActiveSync",
+     "IPAddress": "198.51.100.200",
+     "City": "Amsterdam",
+     "Country": "NL",
+     "DeviceName": "(unregistered)",
+     "DeviceId": "",
+     "ResultType": 50126,
+     "ResultDescription": "Invalid username or password",
+     "MfaDetail": "Not reached",
+     "_id": "si-138"
+    }
+   ]
+  },
+  "Devices": {
+   "description": "Company-managed devices and their compliance state.",
+   "columns": [
+    "DeviceId",
+    "DeviceName",
+    "Owner",
+    "OS",
+    "Compliant",
+    "EnrolledOn"
+   ],
+   "summary_columns": [
+    "DeviceName",
+    "Owner",
+    "Compliant",
+    "OS"
+   ],
+   "rows": [
+    {
+     "DeviceId": "dvc-cbf15150",
+     "DeviceName": "LAPTOP-LM01",
+     "Owner": "lena.marsh@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-04-28",
+     "_id": "dv-001"
+    },
+    {
+     "DeviceId": "dvc-f1d5effe",
+     "DeviceName": "LAPTOP-TB02",
+     "Owner": "tom.bryce@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-09-13",
+     "_id": "dv-002"
+    },
+    {
+     "DeviceId": "dvc-c9307bec",
+     "DeviceName": "LAPTOP-AK03",
+     "Owner": "aisha.karim@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-07-24",
+     "_id": "dv-003"
+    },
+    {
+     "DeviceId": "dvc-5fdd707e",
+     "DeviceName": "LAPTOP-OP04",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "OS": "Windows 11 24H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-10-07",
+     "_id": "dv-004"
+    },
+    {
+     "DeviceId": "dvc-9b98537e",
+     "DeviceName": "LAPTOP-MT05",
+     "Owner": "mei.tanaka@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-01-24",
+     "_id": "dv-005"
+    },
+    {
+     "DeviceId": "dvc-f30765a8",
+     "DeviceName": "LAPTOP-SO06",
+     "Owner": "sam.okoro@haldenrowe.example",
+     "OS": "Windows 11 24H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-12-23",
+     "_id": "dv-006"
+    },
+    {
+     "DeviceId": "dvc-a7e0b4cd",
+     "DeviceName": "LAPTOP-RM07",
+     "Owner": "ravi.menon@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-09-24",
+     "_id": "dv-007"
+    },
+    {
+     "DeviceId": "dvc-e520ad2a",
+     "DeviceName": "LAPTOP-CV08",
+     "Owner": "clara.voss@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-01-19",
+     "_id": "dv-008"
+    },
+    {
+     "DeviceId": "dvc-e0b3027f",
+     "DeviceName": "LAPTOP-JH09",
+     "Owner": "jon.hale@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": false,
+     "EnrolledOn": "2025-11-14",
+     "_id": "dv-009"
+    },
+    {
+     "DeviceId": "dvc-afdd271c",
+     "DeviceName": "LAPTOP-NF10",
+     "Owner": "nadia.ferreira@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-02-28",
+     "_id": "dv-010"
+    },
+    {
+     "DeviceId": "dvc-e1c29267",
+     "DeviceName": "LAPTOP-DC11",
+     "Owner": "dev.chauhan@haldenrowe.example",
+     "OS": "Windows 11 24H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-07-19",
+     "_id": "dv-011"
+    },
+    {
+     "DeviceId": "dvc-e9c2b431",
+     "DeviceName": "LAPTOP-EW12",
+     "Owner": "ellie.ward@haldenrowe.example",
+     "OS": "Windows 11 23H2",
+     "Compliant": true,
+     "EnrolledOn": "2025-09-18",
+     "_id": "dv-012"
+    },
+    {
+     "DeviceId": "dvc-cac36134",
+     "DeviceName": "KIOSK-WH01",
+     "Owner": "dev.chauhan@haldenrowe.example",
+     "OS": "Windows 11 IoT",
+     "Compliant": true,
+     "EnrolledOn": "2024-03-02",
+     "_id": "dv-013"
+    }
+   ]
+  },
+  "TravelRequests": {
+   "description": "Business travel requests from the HR system.",
+   "columns": [
+    "RequestId",
+    "Employee",
+    "Destination",
+    "DepartDate",
+    "ReturnDate",
+    "Status",
+    "ApprovedBy"
+   ],
+   "summary_columns": [
+    "RequestId",
+    "Employee",
+    "Destination",
+    "DepartDate",
+    "ReturnDate",
+    "Status"
+   ],
+   "rows": [
+    {
+     "RequestId": "TR-2291",
+     "Employee": "ravi.menon@haldenrowe.example",
+     "Destination": "Rotterdam, NL",
+     "DepartDate": "2026-11-17",
+     "ReturnDate": "2026-11-19",
+     "Status": "Completed",
+     "ApprovedBy": "mei.tanaka@haldenrowe.example",
+     "_id": "tr-001"
+    },
+    {
+     "RequestId": "TR-2304",
+     "Employee": "lena.marsh@haldenrowe.example",
+     "Destination": "Lisbon, PT",
+     "DepartDate": "2026-12-09",
+     "ReturnDate": "2026-12-12",
+     "Status": "Approved",
+     "ApprovedBy": "ravi.menon@haldenrowe.example",
+     "_id": "tr-002"
+    },
+    {
+     "RequestId": "TR-2307",
+     "Employee": "jon.hale@haldenrowe.example",
+     "Destination": "Dublin, IE",
+     "DepartDate": "2026-12-15",
+     "ReturnDate": "2026-12-16",
+     "Status": "Pending",
+     "ApprovedBy": "",
+     "_id": "tr-003"
+    },
+    {
+     "RequestId": "TR-2310",
+     "Employee": "nadia.ferreira@haldenrowe.example",
+     "Destination": "Porto, PT",
+     "DepartDate": "2027-01-11",
+     "ReturnDate": "2027-01-14",
+     "Status": "Approved",
+     "ApprovedBy": "ravi.menon@haldenrowe.example",
+     "_id": "tr-004"
+    }
+   ]
+  },
+  "ChangeRequests": {
+   "description": "IT's change calendar: planned changes, their owners and time windows.",
+   "columns": [
+    "ChangeId",
+    "Title",
+    "Owner",
+    "WindowStart",
+    "WindowEnd",
+    "Status",
+    "Details"
+   ],
+   "summary_columns": [
+    "ChangeId",
+    "Title",
+    "Owner",
+    "WindowStart",
+    "Status"
+   ],
+   "rows": [
+    {
+     "ChangeId": "CHG-2188",
+     "Title": "Patch the Warehouse Portal servers",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "WindowStart": "2026-12-06T22:00:00Z",
+     "WindowEnd": "2026-12-06T23:30:00Z",
+     "Status": "Completed",
+     "Details": "Monthly security updates.",
+     "_id": "ch-001"
+    },
+    {
+     "ChangeId": "CHG-2196",
+     "Title": "Move the Manchester office to the new internet line",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "WindowStart": "2026-12-10T03:00:00Z",
+     "WindowEnd": "2026-12-10T03:15:00Z",
+     "Status": "Approved",
+     "Details": "Second provider's line goes live. The office's public address changes from 203.0.113.10 to 203.0.113.80. Expect a short outage.",
+     "_id": "ch-002"
+    },
+    {
+     "ChangeId": "CHG-2201",
+     "Title": "Warehouse Portal maintenance",
+     "Owner": "warehouse.systems@haldenrowe.example",
+     "WindowStart": "2026-12-13T02:00:00Z",
+     "WindowEnd": "2026-12-13T04:00:00Z",
+     "Status": "Approved",
+     "Details": "Planned maintenance. Night shift uses the paper fallback.",
+     "_id": "ch-003"
+    },
+    {
+     "ChangeId": "CHG-2207",
+     "Title": "Give night dispatch access to the nightdesk@ shared mailbox",
+     "Owner": "owen.pryce@haldenrowe.example",
+     "WindowStart": "2026-12-11T03:30:00Z",
+     "WindowEnd": "2026-12-11T04:30:00Z",
+     "Status": "Approved",
+     "Details": "Requested by Ellie Ward for the new night dispatch rota. Done remotely by the IT on-call admin.",
+     "_id": "ch-004"
+    },
+    {
+     "ChangeId": "CHG-2210",
+     "Title": "Replace the dispatch printer",
+     "Owner": "facilities@haldenrowe.example",
+     "WindowStart": "2026-12-15T09:00:00Z",
+     "WindowEnd": "2026-12-15T10:00:00Z",
+     "Status": "Pending",
+     "Details": "Old printer keeps jamming.",
+     "_id": "ch-005"
+    }
+   ]
+  },
+  "EmailEvents": {
+   "description": "One row per email delivered to or sent from company mailboxes.",
+   "columns": [
+    "TimeGenerated",
+    "SenderAddress",
+    "RecipientAddress",
+    "Subject",
+    "DeliveryAction",
+    "UrlCount"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "SenderAddress",
+    "RecipientAddress",
+    "Subject"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T07:04:27Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T07:39:35Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-002"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:19:53Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-003"
+    },
+    {
+     "TimeGenerated": "2026-12-08T08:47:13Z",
+     "SenderAddress": "owen.pryce@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-004"
+    },
+    {
+     "TimeGenerated": "2026-12-08T09:57:34Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-005"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:17:14Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-006"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:46:15Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-007"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:57:17Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-008"
+    },
+    {
+     "TimeGenerated": "2026-12-08T10:59:31Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-009"
+    },
+    {
+     "TimeGenerated": "2026-12-08T11:46:37Z",
+     "SenderAddress": "mei.tanaka@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-010"
+    },
+    {
+     "TimeGenerated": "2026-12-08T11:55:31Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-011"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:05:25Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-012"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:50:27Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-013"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:18:08Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-014"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:32:30Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-015"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:43:54Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-016"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:03:28Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Re: delivery slot change",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-017"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:38:19Z",
+     "SenderAddress": "owen.pryce@haldenrowe.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-018"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:59:31Z",
+     "SenderAddress": "clara.voss@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-019"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:12:40Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-020"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:27:29Z",
+     "SenderAddress": "events@freight-forum.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-021"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:44:16Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-022"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:05:47Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-023"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:08:33Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-024"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:17:31Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-025"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:29:14Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-026"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:47:52Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-027"
+    },
+    {
+     "TimeGenerated": "2026-12-09T08:51:16Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-028"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:19:34Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-029"
+    },
+    {
+     "TimeGenerated": "2026-12-09T09:45:57Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-030"
+    },
+    {
+     "TimeGenerated": "2026-12-09T10:44:49Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-031"
+    },
+    {
+     "TimeGenerated": "2026-12-09T11:47:33Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Minutes: ops stand-up",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-032"
+    },
+    {
+     "TimeGenerated": "2026-12-09T12:29:44Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "owen.pryce@haldenrowe.example",
+     "Subject": "Quarter-end checklist",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-033"
+    },
+    {
+     "TimeGenerated": "2026-12-09T12:36:38Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-034"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:14:20Z",
+     "SenderAddress": "mei.tanaka@haldenrowe.example",
+     "RecipientAddress": "sam.okoro@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-035"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:15:19Z",
+     "SenderAddress": "noreply@payroll-portal.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-036"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:23:55Z",
+     "SenderAddress": "nadia.ferreira@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-037"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:12:34Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "lena.marsh@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-038"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:37:04Z",
+     "SenderAddress": "sam.okoro@haldenrowe.example",
+     "RecipientAddress": "clara.voss@haldenrowe.example",
+     "Subject": "Re: customs paperwork",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-039"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:58:30Z",
+     "SenderAddress": "lena.marsh@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Re: pallet count",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-040"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:29:15Z",
+     "SenderAddress": "news@logistics-weekly.example",
+     "RecipientAddress": "aisha.karim@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-041"
+    },
+    {
+     "TimeGenerated": "2026-12-09T16:41:50Z",
+     "SenderAddress": "owen.pryce@haldenrowe.example",
+     "RecipientAddress": "mei.tanaka@haldenrowe.example",
+     "Subject": "Customer escalation",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 1,
+     "_id": "em-042"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:16:41Z",
+     "SenderAddress": "aisha.karim@haldenrowe.example",
+     "RecipientAddress": "ravi.menon@haldenrowe.example",
+     "Subject": "Payroll reminder",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-043"
+    },
+    {
+     "TimeGenerated": "2026-12-09T17:35:42Z",
+     "SenderAddress": "jon.hale@haldenrowe.example",
+     "RecipientAddress": "jon.hale@haldenrowe.example",
+     "Subject": "Lunch & learn: Excel tips",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 2,
+     "_id": "em-044"
+    },
+    {
+     "TimeGenerated": "2026-12-10T07:07:59Z",
+     "SenderAddress": "orders@harbourline.example",
+     "RecipientAddress": "tom.bryce@haldenrowe.example",
+     "Subject": "Weekly route plan",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-045"
+    },
+    {
+     "TimeGenerated": "2026-12-10T08:08:07Z",
+     "SenderAddress": "tom.bryce@haldenrowe.example",
+     "RecipientAddress": "nadia.ferreira@haldenrowe.example",
+     "Subject": "Fleet maintenance window",
+     "DeliveryAction": "Delivered",
+     "UrlCount": 0,
+     "_id": "em-046"
+    }
+   ]
+  },
+  "UrlClickEvents": {
+   "description": "Clicks on links in email, with the safe-links verdict.",
+   "columns": [
+    "TimeGenerated",
+    "AccountUpn",
+    "Url",
+    "ActionType"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "AccountUpn",
+    "Url",
+    "ActionType"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T08:20:35Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T12:52:17Z",
+     "AccountUpn": "jon.hale@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-002"
+    },
+    {
+     "TimeGenerated": "2026-12-08T13:48:25Z",
+     "AccountUpn": "mei.tanaka@haldenrowe.example",
+     "Url": "https://intranet.haldenrowe.example/routes",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-003"
+    },
+    {
+     "TimeGenerated": "2026-12-08T15:49:35Z",
+     "AccountUpn": "sam.okoro@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-004"
+    },
+    {
+     "TimeGenerated": "2026-12-08T16:59:40Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-005"
+    },
+    {
+     "TimeGenerated": "2026-12-08T17:20:09Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://payroll-portal.example/payslips",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-006"
+    },
+    {
+     "TimeGenerated": "2026-12-08T18:33:36Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-007"
+    },
+    {
+     "TimeGenerated": "2026-12-09T02:40:42Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-008"
+    },
+    {
+     "TimeGenerated": "2026-12-09T06:30:57Z",
+     "AccountUpn": "mei.tanaka@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-009"
+    },
+    {
+     "TimeGenerated": "2026-12-09T14:53:45Z",
+     "AccountUpn": "jon.hale@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-010"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:21:51Z",
+     "AccountUpn": "aisha.karim@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-011"
+    },
+    {
+     "TimeGenerated": "2026-12-09T20:47:06Z",
+     "AccountUpn": "clara.voss@haldenrowe.example",
+     "Url": "https://intranet.haldenrowe.example/routes",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-012"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:44:03Z",
+     "AccountUpn": "tom.bryce@haldenrowe.example",
+     "Url": "https://www.logistics-weekly.example/issue/412",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-013"
+    },
+    {
+     "TimeGenerated": "2026-12-09T23:48:45Z",
+     "AccountUpn": "jon.hale@haldenrowe.example",
+     "Url": "https://harbourline.example/track",
+     "ActionType": "ClickAllowed",
+     "_id": "uc-014"
+    }
+   ]
+  },
+  "MailboxAuditLogs": {
+   "description": "Changes to mailbox settings: rules, permissions, auto-replies.",
+   "columns": [
+    "TimeGenerated",
+    "UserId",
+    "Operation",
+    "ClientIP",
+    "Details"
+   ],
+   "summary_columns": [
+    "TimeGenerated",
+    "UserId",
+    "Operation",
+    "ClientIP",
+    "Details"
+   ],
+   "rows": [
+    {
+     "TimeGenerated": "2026-12-08T11:20:00Z",
+     "UserId": "clara.voss@haldenrowe.example",
+     "Operation": "New-InboxRule",
+     "ClientIP": "203.0.113.10",
+     "Details": "Name: 'Newsletters'; FromAddressContainsWords: news@; MoveToFolder: Newsletters",
+     "_id": "au-001"
+    },
+    {
+     "TimeGenerated": "2026-12-08T14:05:00Z",
+     "UserId": "owen.pryce@haldenrowe.example",
+     "Operation": "Add-MailboxPermission",
+     "ClientIP": "203.0.113.10",
+     "Details": "Grant FullAccess on shared mailbox dispatch@ to ellie.ward",
+     "_id": "au-002"
+    },
+    {
+     "TimeGenerated": "2026-12-09T15:58:00Z",
+     "UserId": "lena.marsh@haldenrowe.example",
+     "Operation": "Set-MailboxAutoReplyConfiguration",
+     "ClientIP": "198.51.100.20",
+     "Details": "AutoReplyState: Enabled; Message: 'I'm at the Lisbon Logistics Expo until 12 Dec. Jon Hale is covering.'",
+     "_id": "au-003"
+    }
+   ]
+  }
+ },
+ "incidents": [
+  {
+   "id": "ALR-10442",
+   "arrives_at": "2026-12-10T02:14:37Z",
+   "title": "Late-night sign-in from abroad",
+   "alert": {
+    "id": "ALR-10442",
+    "rule": "Sign-in from a country not seen for this user in 30 days",
+    "severity": "Medium",
+    "time": "2026-12-10T02:14:37Z",
+    "user": "lena.marsh@haldenrowe.example",
+    "host": "LAPTOP-LM01",
+    "summary": "Successful sign-in to Outlook from Lisbon, Portugal (PT). This user's sign-ins in the last 30 days were all from Great Britain (GB).",
+    "entities": [
+     {
+      "type": "Account",
+      "value": "lena.marsh@haldenrowe.example",
+      "query": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
+     },
+     {
+      "type": "Host",
+      "value": "LAPTOP-LM01",
+      "query": "Devices | where DeviceName == \"LAPTOP-LM01\""
+     },
+     {
+      "type": "IP",
+      "value": "192.0.2.44",
+      "query": "SigninLogs | where IPAddress == \"192.0.2.44\""
+     }
+    ]
+   },
+   "comments": [
+    {
+     "author": "Priya Shah (evening shift)",
+     "time": "2026-12-10T02:28:00Z",
+     "text": "Came in just after 02:00 and I didn't get to it before handover. My handover notes are in your mail."
+    }
+   ],
+   "sla": {
+    "name": "Medium severity",
+    "acknowledge_minutes": 30,
+    "resolve_minutes": 120
+   },
+   "playbook": {
+    "name": "Suspicious sign-in triage",
+    "steps": [
+     {
+      "id": "pb1",
+      "text": "Find the raw sign-in event behind the alert."
+     },
+     {
+      "id": "pb2",
+      "text": "Compare it with the user's normal sign-in pattern."
+     },
+     {
+      "id": "pb3",
+      "text": "Check whether the device is known and trusted."
+     },
+     {
+      "id": "pb4",
+      "text": "Look for a legitimate reason for the activity."
+     },
+     {
+      "id": "pb5",
+      "text": "Look for signs of password guessing or attacker follow-up."
+     },
+     {
+      "id": "pb6",
+      "text": "Decide on a proportionate response."
+     }
+    ]
+   },
+   "truth": {
+    "classification": "BenignPositive",
+    "summary": "Lena Marsh flew to Lisbon on 9 December for a trip her manager approved (TR-2304). At 02:12 she mistyped her password once, then signed in at 02:14 from her own company laptop and completed MFA. The rule fired correctly, because Portugal really was a new country for her, but the activity was legitimate. Correct outcome: Benign Positive, no containment.",
+    "timeline": [
+     {
+      "time": "2026-12-09T16:02:00Z",
+      "text": "Last sign-in from Manchester, on her own laptop."
+     },
+     {
+      "time": "2026-12-09 (evening)",
+      "text": "Flies to Lisbon; travel approved in TR-2304."
+     },
+     {
+      "time": "2026-12-10T02:12:05Z",
+      "text": "One failed sign-in from Lisbon: wrong password."
+     },
+     {
+      "time": "2026-12-10T02:14:37Z",
+      "text": "Successful sign-in with MFA from the same laptop. Alert fires."
+     },
+     {
+      "time": "2026-12-10T02:19:50Z",
+      "text": "Opens the Warehouse Portal from the same laptop."
+     }
+    ],
+    "techniques": []
+   },
+   "checkpoints": [
+    {
+     "id": "cp_alert",
+     "task": "Find the sign-in that triggered the alert",
+     "finding": "The alerting sign-in: Outlook from Lisbon on LAPTOP-LM01, MFA completed",
+     "row_ids": [
+      "si-115"
+     ],
+     "why": "Always start from the raw event behind the alert, not the alert's summary.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and Country == \"PT\""
+    },
+    {
+     "id": "cp_history",
+     "task": "Review the user's sign-in history before the alert",
+     "finding": "Her earlier sign-ins were from Manchester on the same laptop",
+     "row_ids": [
+      "si-001",
+      "si-002",
+      "si-003",
+      "si-007",
+      "si-041",
+      "si-043",
+      "si-054",
+      "si-062",
+      "si-065",
+      "si-068",
+      "si-081",
+      "si-089"
+     ],
+     "why": "Last UK sign-in at 16:02, roughly ten hours before the alert: enough time for a flight, so there is no impossible travel.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" | order by TimeGenerated desc"
+    },
+    {
+     "id": "cp_failed",
+     "task": "Explain the failed sign-in just before the alert",
+     "finding": "The failed attempt at 02:12 was a single wrong password",
+     "row_ids": [
+      "si-114"
+     ],
+     "why": "One failure followed by a success on the same device looks like a typo, not password guessing, which shows many failures.",
+     "how": "SigninLogs | where UserPrincipalName == \"lena.marsh@haldenrowe.example\" and ResultType != 0"
+    },
+    {
+     "id": "cp_device",
+     "task": "Verify the device used for the sign-in",
+     "finding": "The Lisbon sign-in came from Lena's own registered, compliant laptop",
+     "row_ids": [
+      "dv-001"
+     ],
+     "why": "Same DeviceId as her enrolled laptop in the Devices table. A stolen password alone does not give an attacker her managed device.",
+     "how": "Devices | where DeviceName == \"LAPTOP-LM01\""
+    },
+    {
+     "id": "cp_reason",
+     "task": "Look for a business reason for the location",
+     "finding": "Lena has approved travel to Lisbon for these dates",
+     "row_ids": [
+      "tr-002",
+      "m-01",
+      "au-003"
+     ],
+     "why": "TR-2304 places her in Lisbon from 9 to 12 December, approved by her manager; an all-staff email and her own out-of-office say the same.",
+     "how": "TravelRequests | where Employee contains \"lena\"",
+     "how_alt": "Or: the all-staff email from Ravi Menon in Mail, or her out-of-office setting in the mailbox audit log."
+    }
+   ],
+   "decoys": [
+    {
+     "label": "Tom Bryce's failed sign-ins from Amsterdam",
+     "row_ids": [
+      "si-100",
+      "si-102",
+      "si-103",
+      "si-105",
+      "si-107",
+      "si-109",
+      "si-110",
+      "si-111",
+      "si-112",
+      "si-117",
+      "si-120",
+      "si-125",
+      "si-127",
+      "si-129",
+      "si-130",
+      "si-131",
+      "si-132",
+      "si-133",
+      "si-134",
+      "si-135",
+      "si-138"
+     ],
+     "why": "Known noise from the handover (INC-5521), unrelated to Lena's alert."
+    },
+    {
+     "label": "Jon Hale's non-compliant laptop",
+     "row_ids": [
+      "dv-009"
+     ],
+     "why": "A real hygiene issue, but nothing to do with this alert."
+    },
+    {
+     "label": "The IT ticket about Tom's phone (INC-5521)",
+     "row_ids": [
+      "m-05"
+     ],
+     "why": "Explains known noise for a different user; not evidence about Lena."
+    }
+   ],
+   "responses": {
+    "required": [],
+    "recommended": [],
+    "none_needed": true,
+    "harmful": {
+     "reset_password": "Forces a travelling colleague to reset her password mid-trip for legitimate activity.",
+     "revoke_sessions": "Signs Lena out of everything abroad for legitimate activity.",
+     "disable_account": "Locks a Key Account Manager out during a customer expo, for approved travel.",
+     "isolate_host": "Cuts her laptop off the network although nothing on it is suspicious.",
+     "escalate": "Pages the shift lead at 3 am for approved business travel."
+    }
+   },
+   "feedback": {
+    "TruePositive": "Nothing here points to compromise: own managed laptop, approved travel, MFA completed, and a believable gap since the last UK sign-in.",
+    "BenignPositive": "The activity really happened and the rule matched it, but it was legitimate business travel.",
+    "FalsePositive": "False Positive is for when the rule fires on activity that did not happen or does not match the rule. Here the sign-in really came from a new country, so the rule worked; the activity was simply legitimate: Benign Positive."
+   },
+   "lead_reactions": [
+    {
+     "when": {
+      "picked": "disable_account"
+     },
+     "text": "Lena just messaged my personal phone from Lisbon: her account's disabled and she's presenting in five hours. Was that necessary? Re-enabling it."
+    },
+    {
+     "when": {
+      "picked_any": [
+       "reset_password",
+       "revoke_sessions"
+      ]
+     },
+     "text": "Lena's been kicked out of everything mid-trip. Her travel was approved; next time check that before resetting."
+    },
+    {
+     "when": {
+      "picked": "escalate"
+     },
+     "text": "You paged me at 3 am for approved business travel? It's fine, but check travel and devices before you call."
+    },
+    {
+     "when": {
+      "correct": false
+     },
+     "text": "You closed Lena's alert as {chosen}? Her trip was approved and it was her own laptop. Worth a second look in the morning."
+    },
+    {
+     "when": {},
+     "text": "Saw ALR-10442 closed as legitimate travel. Nice and tidy."
+    }
+   ],
+   "carry": [
+    {
+     "when": {
+      "picked_any": [
+       "reset_password",
+       "revoke_sessions",
+       "disable_account"
+      ]
+     },
+     "set": "lena_locked_out",
+     "note": "Lena was locked out of her account during the expo. Her manager will have questions."
+    }
+   ]
+  },
+  {
+   "id": "ALR-10443",
+   "arrives_at": "2026-12-10T03:19:40Z",
+   "title": "Night sign-in from Iceland",
+   "alert": {
+    "id": "ALR-10443",
+    "rule": "Sign-in from a country not seen for this user in 30 days",
+    "severity": "Medium",
+    "time": "2026-12-10T03:19:40Z",
+    "user": "dev.chauhan@haldenrowe.example",
+    "host": "KIOSK-WH01",
+    "summary": "Successful sign-in to Warehouse Portal from Reykjavik, Iceland (IS). This user's sign-ins in the last 30 days were all from Great Britain (GB). A similar alert for ellie.ward was grouped into this incident.",
+    "entities": [
+     {
+      "type": "Account",
+      "value": "dev.chauhan@haldenrowe.example",
+      "query": "SigninLogs | where UserPrincipalName == \"dev.chauhan@haldenrowe.example\" | order by TimeGenerated desc"
+     },
+     {
+      "type": "Account",
+      "value": "ellie.ward@haldenrowe.example",
+      "query": "SigninLogs | where UserPrincipalName == \"ellie.ward@haldenrowe.example\" | order by TimeGenerated desc"
+     },
+     {
+      "type": "Host",
+      "value": "KIOSK-WH01",
+      "query": "Devices | where DeviceName == \"KIOSK-WH01\""
+     },
+     {
+      "type": "IP",
+      "value": "203.0.113.80",
+      "query": "SigninLogs | where IPAddress == \"203.0.113.80\""
+     }
+    ]
+   },
+   "comments": [],
+   "sla": {
+    "name": "Medium severity",
+    "acknowledge_minutes": 30,
+    "resolve_minutes": 120
+   },
+   "playbook": {
+    "name": "Suspicious sign-in triage",
+    "steps": [
+     {
+      "id": "pb1",
+      "text": "Find the raw sign-in event behind the alert."
+     },
+     {
+      "id": "pb2",
+      "text": "Compare it with the user's normal sign-in pattern."
+     },
+     {
+      "id": "pb3",
+      "text": "Check whether the device is known and trusted."
+     },
+     {
+      "id": "pb4",
+      "text": "Look for a legitimate reason for the activity."
+     },
+     {
+      "id": "pb5",
+      "text": "Look for signs of password guessing or attacker follow-up."
+     },
+     {
+      "id": "pb6",
+      "text": "Decide on a proportionate response."
+     }
+    ]
+   },
+   "truth": {
+    "classification": "FalsePositive",
+    "summary": "At 03:00 IT moved the Manchester office to a new internet line (CHG-2196). The location database still places the new address, 203.0.113.80, in Reykjavik, Iceland. Dev never left the warehouse: he signed in from the office at 02:47 and again from the same kiosk at 03:16, and Ellie appears on the same address two minutes later. The alert describes a sign-in from Iceland that never happened, because the location data was wrong. Correct outcome: False Positive, no containment; ask for the rule to be tuned so the new office address counts as a known location.",
+    "timeline": [
+     {
+      "time": "2026-12-09T15:10:00Z",
+      "text": "IT announces the move to a new internet line (CHG-2196)."
+     },
+     {
+      "time": "2026-12-10T02:47:12Z",
+      "text": "Dev signs in on the warehouse kiosk from the old office address, in Manchester."
+     },
+     {
+      "time": "2026-12-10T03:00:00Z",
+      "text": "The office switches lines; connections drop for about 15 minutes."
+     },
+     {
+      "time": "2026-12-10T03:16:40Z",
+      "text": "Dev signs in again on the same kiosk, now from 203.0.113.80, which the location database places in Iceland."
+     },
+     {
+      "time": "2026-12-10T03:18:05Z",
+      "text": "Ellie signs in from the same address."
+     },
+     {
+      "time": "2026-12-10T03:19:40Z",
+      "text": "Alert fires, with Ellie's matching alert grouped in."
+     }
+    ],
+    "techniques": []
+   },
+   "checkpoints": [
+    {
+     "id": "cp_alert",
+     "task": "Find the sign-in that triggered the alert",
+     "finding": "Dev's sign-in on the warehouse kiosk at 03:16 from 203.0.113.80, placed in Reykjavik",
+     "row_ids": [
+      "si-121"
+     ],
+     "why": "Start from the raw event: the user, the device and the address behind the alert.",
+     "how": "SigninLogs | where UserPrincipalName == \"dev.chauhan@haldenrowe.example\" and Country == \"IS\""
+    },
+    {
+     "id": "cp_before",
+     "task": "Check where the user was just before",
+     "finding": "Half an hour earlier, Dev signed in from the office in Manchester on the same kiosk",
+     "row_ids": [
+      "si-118"
+     ],
+     "why": "Manchester at 02:47 and Iceland at 03:16, on a kiosk that stays in the warehouse: nobody travels that fast. Something is wrong with the location, not with Dev.",
+     "how": "SigninLogs | where UserPrincipalName == \"dev.chauhan@haldenrowe.example\" | order by TimeGenerated desc"
+    },
+    {
+     "id": "cp_scope",
+     "task": "Check who else is using that address",
+     "finding": "Ellie signed in from the same address two minutes later, after signing in from the office before it",
+     "row_ids": [
+      "si-122",
+      "si-123",
+      "si-124"
+     ],
+     "why": "Two night-shift staff 'in Iceland' at the same moment, both on office devices: the address belongs to the office.",
+     "how": "SigninLogs | where IPAddress == \"203.0.113.80\""
+    },
+    {
+     "id": "cp_change",
+     "task": "Find out why the office's address changed",
+     "finding": "IT moved the office to a new internet line at 03:00 (CHG-2196): new address 203.0.113.80",
+     "row_ids": [
+      "ch-002",
+      "m-08"
+     ],
+     "why": "The new address is so new that the location database still places it in Iceland. The rule trusted that wrong location.",
+     "how": "ChangeRequests | where Title contains \"internet\"",
+     "how_alt": "Or: the IT Service Desk's network change notice in Mail."
+    }
+   ],
+   "decoys": [
+    {
+     "label": "Lena Marsh's sign-ins from Lisbon",
+     "row_ids": [
+      "si-115",
+      "si-114",
+      "si-116"
+     ],
+     "why": "A different user and a different alert (ALR-10442)."
+    },
+    {
+     "label": "Tom Bryce's failed sign-ins from Amsterdam",
+     "row_ids": [
+      "si-100",
+      "si-102",
+      "si-103",
+      "si-105",
+      "si-107",
+      "si-109",
+      "si-110",
+      "si-111",
+      "si-112",
+      "si-117",
+      "si-120",
+      "si-125",
+      "si-127",
+      "si-129",
+      "si-130",
+      "si-131",
+      "si-132",
+      "si-133",
+      "si-134",
+      "si-135",
+      "si-138"
+     ],
+     "why": "Known noise (INC-5521), unrelated to the warehouse."
+    }
+   ],
+   "responses": {
+    "required": [],
+    "recommended": [
+     "tune_rule"
+    ],
+    "none_needed": true,
+    "harmful": {
+     "reset_password": "Dev did nothing wrong; a reset at 3 am locks the warehouse supervisor out.",
+     "revoke_sessions": "Signs the night warehouse staff out for a location glitch.",
+     "disable_account": "Locks the night warehouse supervisor out before the 4 am trucks arrive.",
+     "isolate_host": "Cuts the warehouse kiosk off the network for a location glitch.",
+     "escalate": "Pages the shift lead at 3 am for a location database problem."
+    },
+    "why": {
+     "tune_rule": "Until the new office address is a known location, the rule fires for everyone who signs in at the office."
+    }
+   },
+   "feedback": {
+    "TruePositive": "Nothing malicious happened: two warehouse staff on office devices, a planned network change, and a location database that's out of date.",
+    "BenignPositive": "Benign Positive would mean Dev really signed in from Iceland and it was fine. He didn't: the location was wrong, so the rule fired on something that never happened. That's a False Positive.",
+    "FalsePositive": "The location data was wrong, so the alert described a sign-in that never happened."
+   },
+   "lead_reactions": [
+    {
+     "when": {
+      "picked_any": [
+       "reset_password",
+       "revoke_sessions",
+       "disable_account"
+      ]
+     },
+     "text": "Dev's just rung me: he's locked out of the warehouse kiosk and the 4 am trucks are waiting. For a location glitch? Undoing it."
+    },
+    {
+     "when": {
+      "chosen": "TruePositive"
+     },
+     "text": "A True Positive? Dev was standing in the warehouse. That address is our new internet line; the location database is wrong."
+    },
+    {
+     "when": {
+      "chosen": "BenignPositive"
+     },
+     "text": "Close, but Dev never went to Iceland. The location was wrong, so the rule fired on something that didn't happen: that's a False Positive."
+    },
+    {
+     "when": {
+      "picked": "tune_rule"
+     },
+     "text": "Good catch on the new office line, and thanks for asking detection engineering to tune the rule. That'll save the day shift a pile of alerts."
+    },
+    {
+     "when": {},
+     "text": "Right call on the Iceland alert. Next time, ask for the rule to be tuned too, or it'll keep firing for everyone in the office."
+    }
+   ],
+   "carry": [
+    {
+     "when": {
+      "picked": "tune_rule"
+     },
+     "set": "geo_rule_tuned",
+     "clear": [
+      "geo_rule_untuned"
+     ],
+     "note": "You asked detection engineering to tune the 'new country' rule for the office's new address."
+    },
+    {
+     "when": {
+      "not_picked": "tune_rule"
+     },
+     "set": "geo_rule_untuned",
+     "note": "Nobody asked for the 'new country' rule to be tuned: it still thinks the office is in Iceland."
+    },
+    {
+     "when": {
+      "picked_any": [
+       "reset_password",
+       "revoke_sessions",
+       "disable_account"
+      ]
+     },
+     "set": "dev_locked_out",
+     "note": "Dev was locked out of the warehouse kiosk while the 4 am trucks waited."
+    }
+   ]
+  }
+ ],
+ "lead_intro": {
+  "lines": [
+   {
+    "text": "Hey {name}, Morgan here, on call from home tonight. This is the first of your five nights on the rota: get through the week in good shape and we'll talk about Tier 2. Priya's handover is in your mail. Shout if anything High comes in."
+   }
+  ],
+  "replies": [
+   {
+    "label": "Will do.",
+    "answer": "Cheers. Coffee machine's moody, by the way: press twice."
+   },
+   {
+    "label": "How will I be judged?",
+    "answer": "At the end of every night I review your shift: right calls, evidence, SLAs, and whether your response fitted the incident. A bad night is a strike. Two strikes and it's out of my hands."
+   },
+   {
+    "label": "Anything I should know?",
+    "answer": "Tom's phone is still noisy, ignore it unless something succeeds. Otherwise: read the handover, trust the logs, not your gut."
+   }
+  ]
+ },
+ "room": {
+  "dev": {
+   "greetings": [
+    {
+     "after": "ALR-10443",
+     "text": "Still here? Busy night up there, huh."
+    },
+    {
+     "text": "Alright? Grabbing a coffee before the 4 am trucks come in."
+    }
+   ],
+   "topics": [
+    {
+     "after": "ALR-10443",
+     "label": "Did the internet drop earlier?",
+     "text": "Yeah, around three! The kiosk went offline for ten minutes, then made me log in again. IT doing something, I reckon."
+    },
+    {
+     "label": "First night shift?",
+     "text": "Ha, no, I'm warehouse. Night supervisor. But you're the new SOC person, right? It's quiet until it isn't."
+    },
+    {
+     "label": "Seen anything odd tonight?",
+     "text": "Tom's old phone keeps buzzing at him about his email password. He's asleep, so it'll keep at it till morning."
+    },
+    {
+     "label": "How's the coffee?",
+     "text": "Terrible. Press the big button twice, it's moody. Don't drink more than three, trust me."
+    }
+   ]
+  }
+ }
+}

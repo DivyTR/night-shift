@@ -1,6 +1,8 @@
 extends Control
-## Desk mode: the analyst's desktop with the SIEM app open. Builds the desktop frame
-## (wallpaper, taskbar, window chrome) and wires the SIEM pages to one CaseSession.
+## One night of the week. Shows the night rota first, then the office; the laptop opens
+## the analyst's desktop (SIEM, Mail, Chat) wired to one CaseSession. When every incident
+## is closed, or the day shift arrives at 08:30, Morgan reviews the night and the career
+## records it. The next night starts from a fresh scene.
 
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
@@ -14,9 +16,15 @@ const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
 const ChatScript := preload("res://scripts/case/chat_script.gd")
 const ChatApp := preload("res://scripts/ui/chat_app.gd")
-const SHIFT_PATH := "res://data/shifts/shift01.json"
+const Career := preload("res://scripts/case/career.gd")
+const WeekView := preload("res://scripts/ui/week_view.gd")
+const NightReview := preload("res://scripts/ui/night_review.gd")
 const APP_NAME := "Nightjar SIEM"
 
+## Where progress is saved. Tests point this elsewhere before adding the scene.
+var career_path := Career.DEFAULT_SAVE
+var career: Career
+var night_index := 0
 var session := CaseSession.new()
 var incidents: IncidentsPage
 var logs: LogsPage
@@ -28,7 +36,10 @@ var chat := ChatScript.new()
 var chat_app: ChatApp
 var entity_card: EntityCard
 var room: OfficeRoom
+var week: WeekView
+var review: NightReview
 var started := false
+var night_over := false
 
 var _nav := {}
 var _clock: Label
@@ -46,13 +57,31 @@ var _toast_tween: Tween
 
 func _ready() -> void:
 	theme = Style.make_theme()
-	var err := session.load_from_file(SHIFT_PATH)
+	career = Career.new(career_path)
+	var err := career.load_campaign()
+	if err == "":
+		career.load_save()
+		night_index = _night_to_load()
+		err = session.load_from_file(str(career.nights[night_index].shift), career.flags)
 	if err != "":
 		_show_fatal(err)
 		return
+	# Last night's incidents, closed by you, sit at the top of the closed queue.
+	var queue: Array = career.previous_closures(night_index)
+	queue.append_array(session.data.get("queue", []))
+	session.data.queue = queue
 	_build()
 	show_page("incidents")
 	show_app("siem")
+
+
+## The next night to play. If it isn't built yet (or the week is over), the last built
+## night is loaded behind the rota so the desktop exists; the rota won't start it.
+func _night_to_load() -> int:
+	var i := mini(career.current, career.nights.size() - 1)
+	while i > 0 and str(career.nights[i].get("shift", "")) == "":
+		i -= 1
+	return i
 
 
 func _process(delta: float) -> void:
@@ -82,6 +111,16 @@ func show_page(name: String) -> void:
 
 func current_page() -> String:
 	return "logs" if logs.visible else "incidents"
+
+
+## Leaves the rota for the office (the shift itself starts at the laptop's sign-in).
+func begin_night() -> void:
+	week.visible = false
+	room.grab_focus()
+
+
+func is_review_visible() -> bool:
+	return review != null and review.visible
 
 
 func start_shift(mode: String, timed: bool, username := "") -> void:
@@ -196,24 +235,37 @@ func _build() -> void:
 	add_child(close_dialog)
 	debrief = DebriefView.new()
 	debrief.setup()
-	debrief.replay_requested.connect(func() -> void: get_tree().reload_current_scene())
 	debrief.continue_requested.connect(_on_debrief_continue)
 	session.incident_arrived.connect(_on_incident_arrived)
+	session.shift_ended.connect(func() -> void: end_night.call_deferred())
 	add_child(debrief)
 	_build_toast()
 
 	login = LoginScreen.new()
-	login.setup(session)
-	login.started.connect(start_shift)
+	login.setup(session, career)
+	login.started.connect(_on_sign_in)
 	add_child(login)
 
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	room = OfficeRoom.new()
 	room.setup(session)
+	room.night_label = "Night %d  ·  %s" % [int(session.data.get("night", 1)), str(session.data.get("date_label", ""))]
 	room.laptop_opened.connect(_on_laptop_opened)
 	_update_wallboard.call_deferred()
 	add_child(room)
-	room.grab_focus.call_deferred()
+
+	review = NightReview.new()
+	review.setup()
+	review.continue_requested.connect(_go_home)
+	add_child(review)
+	# The rota comes first; starting tonight's night leads into the office.
+	week = WeekView.new()
+	week.setup(career)
+	week.start_requested.connect(begin_night)
+	week.new_week_requested.connect(func() -> void:
+		career.new_week()
+		get_tree().reload_current_scene())
+	add_child(week)
 
 
 func _build_window() -> Control:
@@ -387,7 +439,7 @@ func _build_taskbar() -> Control:
 	_taskbar_user = Style.label("—", 12, Style.MUTED)
 	h.add_child(_taskbar_user)
 	h.add_child(VSeparator.new())
-	h.add_child(Style.label("Thu 10 Dec", 12, Style.MUTED))
+	h.add_child(Style.label(str(session.data.get("date_label", "")), 12, Style.MUTED))
 	_focus_label = Style.label("", 12, Style.MUTED)
 	_focus_label.tooltip_text = "Focus drains through the night. Coffee in the kitchen helps."
 	h.add_child(_focus_label)
@@ -451,9 +503,15 @@ func _on_close_confirmed(classification: String, comment: String, actions: Array
 	_update_wallboard()
 
 
+func _on_sign_in(mode: String, timed: bool, username: String) -> void:
+	if not career.has_week():
+		career.begin_week(username, mode, timed)
+	start_shift(career.mode, career.timed, career.username)
+
+
 func _on_debrief_continue() -> void:
 	if session.all_closed():
-		debrief.show_summary(session.shift_summary())
+		end_night()
 		return
 	debrief.visible = false
 	show_app("siem")
@@ -481,9 +539,32 @@ func _update_wallboard() -> void:
 	room.worst_severity = worst
 
 
+## Ends the night: hands anything still open to the day shift, records the night in the
+## career (strikes, flags, next night; saved) and shows Morgan's review.
+func end_night() -> void:
+	if night_over or not started:
+		return
+	night_over = true
+	session.finish_shift()
+	var summary := session.night_summary()
+	var outcome := career.record_night(night_index, summary)
+	for overlay: Control in [close_dialog, debrief, entity_card]:
+		overlay.visible = false
+	_update_wallboard()
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast.modulate.a = 0.0
+	review.show_review(outcome, summary, session.analyst)
+
+
+## After the review: a fresh scene shows the rota with the next night.
+func _go_home() -> void:
+	get_tree().reload_current_scene()
+
+
 func _show_fatal(msg: String) -> void:
 	var l := Label.new()
-	l.text = "Could not start the case:\n" + msg
+	l.text = "Could not start the night:\n" + msg
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(l)
 	push_error(msg)

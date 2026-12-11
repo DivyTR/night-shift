@@ -1,19 +1,99 @@
 extends "res://tests/test_base.gd"
-## Smoke tests: load the real main scene headless and play case 1 through the UI code.
+## Smoke tests: load the real main scene headless and play nights through the UI code.
+## Each test uses its own save file, so progress never leaks between tests.
+
+const Career := preload("res://scripts/case/career.gd")
+const Session := preload("res://scripts/case/case_session.gd")
+const SAVE := "user://test_ui_career.json"
 
 var main: Node
 
 
-func _load_main(mode := "", timed := true) -> void:
+func _wipe_save() -> void:
+	if FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+
+
+## Writes a week in progress: `current` nights played, with these strikes and flags.
+func _save_week(current: int, strikes := 0, flags: Dictionary = {}, mode := "standard") -> void:
+	var c := Career.new(SAVE)
+	c.load_campaign()
+	c.begin_week("test.analyst", mode, true)
+	c.current = current
+	c.strikes = strikes
+	c.flags = flags
+	for i in current:
+		c.results.append({"night": i, "number": i + 1, "passed": true, "strike": false, "grade": "good",
+			"reason": "", "score": 0.7, "stars": 4, "max_stars": 6, "incidents": []})
+	c.save()
+
+
+## Loads the game. With a mode, it leaves the rota and signs in straight away.
+func _load_main(mode := "", timed := true, keep_save := false) -> void:
+	if not keep_save:
+		_wipe_save()
 	main = load("res://scenes/main.tscn").instantiate()
+	main.career_path = SAVE
 	tree.root.add_child(main)
 	await tree.process_frame
 	if mode != "":
+		main.begin_night()
 		main.login.start_with(mode, timed)
+
+
+func teardown() -> void:
+	if is_instance_valid(main):
+		main.queue_free()
+	_wipe_save()
+
+
+func _pin_tasks_via_ui(i: int) -> void:
+	main.session.set_active(i)
+	for cp: Dictionary in main.session.incident(i).checkpoints:
+		if not cp.has("how") or str(cp.row_ids[0]).begins_with("m-"):
+			var mail_id: String = cp.row_ids.filter(func(id: String) -> bool: return id.begins_with("m-"))[0]
+			main.show_app("mail")
+			main.mail.open_message(mail_id)
+			check(main.mail.pin_current(), "%s pinned from Mail" % cp.id)
+			main.show_app("siem")
+			continue
+		var r: Dictionary = main.run_query(cp.how)
+		var index: int = -1
+		for j in r.row_ids.size():
+			if cp.row_ids.has(r.row_ids[j]):
+				index = j
+				break
+		check(index >= 0 and main.logs.pin_result_row(index), "%s pinned via UI" % cp.id)
+
+
+func _close_all_correctly() -> void:
+	for i in main.session.incidents.size():
+		if not main.session.is_arrived(i) or main.session.is_closed(i):
+			continue
+		main.incidents.open_incident(i)
+		main.session.assign()
+		_pin_tasks_via_ui(i)
+		var inc: Dictionary = main.session.incident(i)
+		var actions: Array = inc.responses.get("required", []) + inc.responses.get("recommended", [])
+		main.close_with(inc.truth.classification, "Checked.", actions)
+		main.debrief.continue_requested.emit()
+
+
+# --- The rota and the office -----------------------------------------------------------
+
+func test_starts_with_the_rota() -> void:
+	await _load_main()
+	check(main.week.visible, "the night rota is shown first")
+	check_eq(main.week._start.text, "Start night 1  →", "night 1 is tonight")
+	check(not main.week._new_week.visible, "nothing to wipe yet")
+	main.week._start.pressed.emit()
+	check(not main.week.visible and main.is_in_room(), "starting the night leads into the office")
+	check_eq(main.room.night_label, "Night 1  ·  Thu 10 Dec", "the office knows which night it is")
 
 
 func test_starts_in_the_office() -> void:
 	await _load_main()
+	main.begin_night()
 	check(main.is_in_room(), "the game starts in the office")
 	check(not main.room.near_desk(), "the player starts away from the desk")
 	check_eq(main.room.interact(), "", "nothing to use from where you start... or at least not the laptop")
@@ -50,8 +130,22 @@ func test_office_interactions() -> void:
 	check(not room.is_talking(), "conversation ends")
 
 
+func test_dev_knows_about_the_internet_drop() -> void:
+	await _load_main("standard", false)
+	var room = main.room
+	var labels := func() -> Array: return room._dlg_options.get_children().map(func(b): return b.text)
+	room.player = room.spots.dev.pos
+	room.interact()
+	check(not labels.call().any(func(t): return t.contains("internet")), "no clue before the alert")
+	room.close_dialogue()
+	main.close_with("BenignPositive")  # Lena's; the clock skips to the next alert
+	room.interact()
+	check(labels.call().any(func(t): return t.contains("internet")), "Dev mentions the internet drop once it's relevant")
+
+
 func test_starts_at_sign_in_with_clock_stopped() -> void:
 	await _load_main()
+	main.begin_night()
 	check(main.login.visible, "sign-in screen shown first")
 	check(not main.started, "shift not started")
 	var before: float = main.session.clock
@@ -60,9 +154,12 @@ func test_starts_at_sign_in_with_clock_stopped() -> void:
 	main.login.start_with("standard", true)
 	check(not main.login.visible, "sign-in screen hidden after start")
 	check_eq(main.session.mode, "standard", "mode applied")
+	check(main.career.has_week(), "signing in on night 1 starts the week")
 	main._process(10.0)
 	check(main.session.clock > before, "clock runs once the shift starts")
 
+
+# --- Investigating -----------------------------------------------------------------------
 
 func test_guided_play_through() -> void:
 	await _load_main("guided", true)
@@ -76,16 +173,7 @@ func test_guided_play_through() -> void:
 	check(main.status_text().contains("contains"), "zero rows after == hints at contains")
 
 	main.session.assign()
-	for cp: Dictionary in main.session.incident().checkpoints:
-		var r: Dictionary = main.run_query(cp.how)
-		var index: int = -1
-		for i in r.row_ids.size():
-			if cp.row_ids.has(r.row_ids[i]):
-				index = i
-				break
-		check(index >= 0, "%s: hint query shows a supporting row" % cp.id)
-		if index >= 0:
-			check(main.logs.pin_result_row(index), "%s: row pinned through the UI" % cp.id)
+	_pin_tasks_via_ui(0)
 	var d: Dictionary = main.close_with("BenignPositive", "Approved travel; own device.")
 	check(main.is_debrief_visible(), "debrief shown")
 	check(d.correct, "correct classification")
@@ -164,58 +252,6 @@ func test_autocomplete_in_editor() -> void:
 	check(names.has("UserPrincipalName"), "editor offers UserPrincipalName for 'user' (got %s)" % [names])
 
 
-func teardown() -> void:
-	if is_instance_valid(main):
-		main.queue_free()
-
-
-func _pin_tasks_via_ui(i: int) -> void:
-	main.session.set_active(i)
-	for cp: Dictionary in main.session.incident(i).checkpoints:
-		if str(cp.row_ids[0]).begins_with("m-"):
-			main.show_app("mail")
-			main.mail.open_message(cp.row_ids[0])
-			main.mail.pin_current()
-			main.show_app("siem")
-			continue
-		var r: Dictionary = main.run_query(cp.how)
-		var index: int = r.row_ids.find(cp.row_ids[0])
-		if index < 0:
-			for j in r.row_ids.size():
-				if cp.row_ids.has(r.row_ids[j]):
-					index = j
-					break
-		check(index >= 0 and main.logs.pin_result_row(index), "%s pinned via UI" % cp.id)
-
-
-func test_full_shift_through_ui() -> void:
-	await _load_main("standard", true)
-	var arrived: Array = []
-	main.session.incident_arrived.connect(func(id: String) -> void: arrived.append(id))
-	main.incidents.open_incident(0)
-	main.session.assign()
-	_pin_tasks_via_ui(0)
-	var d1: Dictionary = main.close_with("BenignPositive", "Travel.")
-	check_eq(d1.star_count, 3, "incident 1: three stars")
-	check_eq(arrived, ["ALR-10447"], "incident 2 arrives once incident 1 is closed")
-	check_eq(main.room.open_incidents, 1, "wallboard shows the new incident")
-	main.debrief.continue_requested.emit()
-	check(not main.debrief.visible, "back to the queue")
-	main.incidents.open_incident(1)
-	check_eq(main.session.active, 1, "incident 2 is active")
-	main.session.assign()
-	_pin_tasks_via_ui(1)
-	var d2: Dictionary = main.close_with("TruePositive", "AiTM phishing, BEC.",
-		["reset_password", "revoke_sessions", "remove_rule", "block_sender", "notify_users", "escalate"])
-	check(d2.correct, "incident 2 classified correctly")
-	check_eq(d2.response_mistakes, 0, "proportionate containment")
-	check_eq(d2.star_count, 3, "incident 2: three stars")
-	main.debrief.continue_requested.emit()
-	check(main.debrief._replay.visible, "shift summary shown with replay")
-	check_eq(main.session.shift_summary().stars, 6, "six of six stars")
-	check_eq(main.room.open_incidents, 0, "wallboard all clear")
-
-
 func test_closed_incident_takes_no_more_evidence() -> void:
 	await _load_main("standard", true)
 	main.close_with("BenignPositive")
@@ -228,6 +264,7 @@ func test_closed_incident_takes_no_more_evidence() -> void:
 
 func test_username_sign_in() -> void:
 	await _load_main()
+	main.begin_night()
 	main.login._name.text = "  "
 	main.login._on_start()
 	check(main.login.visible and not main.started, "an empty username does not start the shift")
@@ -248,17 +285,109 @@ func test_shift_lead_chat() -> void:
 	check_eq(main.chat.unread, 0, "opening Chat marks it read")
 	main.chat.reply(1)
 	check_eq(main.chat.messages.size(), 3, "my reply and Morgan's answer")
+	check(main.chat.messages[2].text.contains("strike"), "Morgan explains how nights are judged")
 	# Over-react on the benign case: Morgan reacts to the consequence.
 	main.close_with("BenignPositive", "", ["disable_account"])
-	var all_text := " ".join(PackedStringArray(main.chat.messages.map(func(m): return m.text)))
-	check(all_text.contains("disabled"), "Morgan mentions Lena's disabled account")
-	check(all_text.contains("paged"), "and the High incident page arrived")
+	check(main.chat.messages[-1].text.contains("disabled"), "Morgan mentions Lena's disabled account")
 
 
-func test_chat_reacts_to_missing_containment() -> void:
+# --- Whole nights -----------------------------------------------------------------------
+
+func test_night_one_through_ui() -> void:
 	await _load_main("standard", true)
-	main.close_with("BenignPositive")
-	main.session.set_active(1)
-	main.close_with("TruePositive", "", ["reset_password", "remove_rule"])
-	var last: String = main.chat.messages[-1].text
-	check(last.contains("sessions are still live"), "Morgan points out the stolen session still works: %s" % last)
+	var arrived: Array = []
+	main.session.incident_arrived.connect(func(id: String) -> void: arrived.append(id))
+	main.incidents.open_incident(0)
+	main.session.assign()
+	_pin_tasks_via_ui(0)
+	var d1: Dictionary = main.close_with("BenignPositive", "Travel.")
+	check_eq(d1.star_count, 3, "Lena: three stars")
+	check_eq(arrived, ["ALR-10443"], "the Iceland alert arrives once Lena's is closed")
+	check_eq(main.room.open_incidents, 1, "wallboard shows the new incident")
+	main.debrief.continue_requested.emit()
+	check(not main.debrief.visible, "back to the queue")
+	main.incidents.open_incident(1)
+	main.session.assign()
+	_pin_tasks_via_ui(1)
+	var d2: Dictionary = main.close_with("FalsePositive", "New office line, wrong location.", ["tune_rule"])
+	check(d2.correct and d2.response_mistakes == 0, "Iceland alert: right call, no over-reaction")
+	check_eq(d2.star_count, 3, "three stars")
+	main.debrief.continue_requested.emit()
+	check(main.is_review_visible(), "Morgan's end-of-shift review")
+	check(main.review.last_outcome.passed, "night passed")
+	check_eq(main.review._stamp_label.text, "NIGHT PASSED", "stamped")
+	check_eq(main.career.current, 1, "night 2 is next")
+	check(main.career.flags.has("geo_rule_tuned"), "the tuning request is carried over")
+	var saved := Career.new(SAVE)
+	saved.load_campaign()
+	saved.load_save()
+	check_eq(saved.current, 1, "and the career is saved")
+
+
+func test_night_two_follows_night_one() -> void:
+	_wipe_save()
+	_save_week(1, 0, {"lena_locked_out": "x", "geo_rule_untuned": "x"})
+	var c := Career.new(SAVE)
+	c.load_campaign()
+	c.load_save()
+	c.results[0].incidents = [{"id": "ALR-10442", "title": "t", "rule": "Sign-in from a country not seen",
+		"severity": "Medium", "created": "2026-12-10T02:14:37Z", "chosen": "BenignPositive", "comment": "Travel.",
+		"unfinished": false}]
+	c.save()
+	await _load_main("", true, true)
+	check_eq(main.session.data.id, "night2", "night 2 is loaded")
+	check_eq(main.week._start.text, "Start night 2  →", "the rota offers night 2")
+	check(main.week._new_week.visible, "a week in progress can be wiped")
+	main.begin_night()
+	check(main.login._name.text == "test.analyst" and not main.login._name.editable, "same analyst, locked")
+	main.login._on_start()
+	check(main.started, "night 2 starts")
+	check(main.chat.messages[0].text.contains("Night two"), "Morgan greets you first")
+	check(main.chat.messages[1].text.contains("Ravi"), "then brings up Lena's lock-out")
+	check(main.session.incidents.any(func(i): return i.id == "ALR-10474"), "the untuned rule fires again tonight")
+	check_eq(main.session.data.queue[0].id, "ALR-10442", "last night's closure tops the closed queue")
+	check_eq(main.session.data.queue[0].owner, "test.analyst", "closed by you")
+	check(main.mail.unread_count() < main.session.data.mail.size(), "last night's mail is already read")
+
+
+func test_night_two_through_ui() -> void:
+	_wipe_save()
+	_save_week(1)
+	await _load_main("", true, true)
+	main.begin_night()
+	main.login._on_start()
+	var guard := 0
+	while not main.session.all_closed() and guard < 10:
+		guard += 1
+		_close_all_correctly()
+	check(main.is_review_visible(), "review after the last incident")
+	check(main.review.last_outcome.passed, "a correct night 2 passes")
+	check(main.career.waiting_for_content(), "night 3 isn't built yet, so the week waits")
+	check(main.review._body.text.contains("last night built"), "the review says so")
+
+
+func test_day_shift_takes_over() -> void:
+	await _load_main("standard", true)
+	main._process((main.session.shift_end - main.session.clock) / Session.TIME_SCALE + 5.0)
+	await tree.process_frame
+	check(main.is_review_visible(), "08:30 ends the night")
+	check_eq(main.review.last_outcome.strike, true, "nothing closed: a strike")
+	check(main.review._body.text.contains("Left open"), "the review lists the unfinished incidents")
+
+
+func test_second_strike_is_fired() -> void:
+	_wipe_save()
+	_save_week(1, 1)
+	await _load_main("", true, true)
+	main.begin_night()
+	main.login._on_start()
+	for i in main.session.incidents.size():
+		main.session.set_active(i)
+		main.close_with("BenignPositive")
+		main.debrief.continue_requested.emit()
+	check(main.is_review_visible(), "review shown")
+	check(main.review.last_outcome.fired, "Aisha's compromise closed as benign on a second strike: fired")
+	check_eq(main.review._stamp_label.text, "DISMISSED", "stamped")
+	check_eq(main.review._continue.text, "Clear your desk", "no going home tonight")
+	main.week.refresh()
+	check_eq(main.week._start.text, "Start a new week", "the rota only offers a new week")
