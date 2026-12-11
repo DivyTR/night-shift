@@ -7,7 +7,7 @@ const CONTAINMENT := ["isolate_host", "disable_account", "reset_password", "revo
 
 const LIST := [
 	{"id": "clean_sweep", "name": "Clean sweep", "mark": "CS",
-	 "desc": "Every star on a night."},
+	 "desc": "Every star on a night, without asking for a hint."},
 	{"id": "steady_hand", "name": "Steady hand", "mark": "SH",
 	 "desc": "A night of right calls with no response mistakes: nothing over the top, nothing missing."},
 	{"id": "on_the_clock", "name": "On the clock", "mark": "OC",
@@ -42,7 +42,7 @@ static func earned(summary: Dictionary, ctx: Dictionary = {}) -> Array:
 		return out
 	var finished := incs.all(func(r: Dictionary) -> bool: return not r.get("unfinished", false))
 	var all_right := incs.all(func(r: Dictionary) -> bool: return r.correct)
-	if int(summary.stars) == int(summary.max_stars):
+	if int(summary.stars) == int(summary.max_stars) and int(summary.get("hints", 0)) == 0:
 		out.append("clean_sweep")
 	if finished and all_right and int(summary.response_mistakes) == 0:
 		out.append("steady_hand")

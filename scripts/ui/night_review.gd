@@ -171,9 +171,11 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 			stars += "★" if i < int(r.star_count) else "☆"
 		var call := "Left open for the day shift" if r.get("unfinished", false) else (
 			"Right call" if r.correct else "Wrong call: it was %s" % CaseSession.CLASSIFICATION_LABELS.get(r.truth, r.truth))
-		t += "%s   [b]%s[/b]   %s   [color=#%s]%s, %d of %d points[/color]\n" % [
+		var hints := int(r.get("hints", 0))
+		var hint_note := "" if hints == 0 else ", %d hint%s" % [hints, "" if hints == 1 else "s"]
+		t += "%s   [b]%s[/b]   %s   [color=#%s]%s, %d of %d points%s[/color]\n" % [
 			Style.mono(Style.esc(r.incident_id), 13), Style.esc(r.title), stars, red if not r.correct else soft,
-			call, int(r.points), int(r.max_points)]
+			call, int(r.points), int(r.max_points), hint_note]
 		if str(r.get("lead_line", "")) != "":
 			t += "[i][color=#%s]\"%s\"[/color][/i]\n" % [soft, Style.esc(r.lead_line)]
 		t += "[font_size=6] [/font_size]\n"

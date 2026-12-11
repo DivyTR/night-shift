@@ -540,3 +540,44 @@ func test_threat_intel_from_night_three() -> void:
 	check(lure.found and lure.note.contains("domain"), "an email address falls back to its domain")
 	check_eq(s.intel_lookup("10.20.0.15").entry.verdict, "Internal", "private addresses are internal")
 	check(not s.intel_lookup("example.org").found, "unknown indicators are unknown, not safe")
+
+
+# --- Hints --------------------------------------------------------------------------
+
+func test_hints_escalate_and_cost_points() -> void:
+	var s = _session(NIGHT3)
+	s.start("standard", false)  # Relaxed: no SLA, so only the hints cost points.
+	s.clock = s.shift_end - 60.0
+	s._check_arrivals()
+	var i: int = s.index_of("ALR-10491")
+	check(s.can_hint(i), "Morgan gives hints on an open incident")
+	var first: Dictionary = s.take_hint(i)
+	check(first.text.contains("find the command behind the alert") and first.text.contains("DeviceEvents"),
+		"the first says which task and where to look: %s" % first.text)
+	check_eq(first.query, "", "but not the search")
+	var second: Dictionary = s.take_hint(i)
+	check_eq(second.query, s.incident(i).checkpoints[0].how, "the second gives the search")
+	check(not s.can_hint(i) and s.take_hint(i).is_empty(), "two per incident, no more")
+	_pin_all_tasks(s, i)
+	var d: Dictionary = s.close_case("TruePositive", "", ["isolate_host"], i)
+	check_eq(d.hints, 2, "the report counts them")
+	check_eq(d.points, d.max_points - 2 * Session.PENALTY_PER_HINT, "each costs %d points" % Session.PENALTY_PER_HINT)
+	check_eq(s.night_summary().hints, 2, "and so does the night")
+	check(not s.can_hint(i), "no hints on a closed incident")
+
+
+func test_hints_follow_the_evidence() -> void:
+	var s = _session(NIGHT2)
+	var i: int = s.index_of("ALR-10469")
+	s.set_active(i)
+	s.pin(s.incident(i).checkpoints[0].row_ids[0])
+	check(s.take_hint(i).text.contains("mail"), "the next task's evidence is in Mail, and Morgan says so")
+	var second: Dictionary = s.take_hint(i)
+	check(second.text.contains("INC-5521") and second.query == "", "then names the email: %s" % second.text)
+	var done = _session(NIGHT1)
+	_pin_all_tasks(done, 0)
+	var h: Dictionary = done.take_hint(0)
+	check(h.task == "" and h.text.contains("make the call"), "with every task backed, Morgan says so and nothing more")
+	var alone = _session(NIGHT1)
+	alone.data["lead_on_call"] = false
+	check(not alone.can_hint(0), "no hints when Morgan is off")

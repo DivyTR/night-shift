@@ -34,6 +34,8 @@ const POINTS_PER_TASK := 10
 const PENALTY_PER_NOISE_PIN := 10
 const PENALTY_PER_SLA_BREACH := 10
 const PENALTY_PER_RESPONSE_MISTAKE := 10
+const PENALTY_PER_HINT := 5  ## Less than a task is worth: a hint that leads to evidence pays.
+const MAX_HINTS := 2  ## Per incident.
 ## Difficulty modes. Guided shows case-specific tasks that tick off live; Standard shows a
 ## generic playbook and reveals results only in the debrief; Expert shows no playbook.
 const MODES := ["guided", "standard", "expert"]
@@ -129,7 +131,7 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	_state = []
 	for inc: Dictionary in incidents:
 		_state.append({"assigned_at": -1.0, "closed_at": -1.0, "pins": [], "playbook_checks": {},
-			"report": {}, "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
+			"report": {}, "hints": [], "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
 	active = 0
 	return ""
 
@@ -362,6 +364,56 @@ static func _is_private_ip(v: String) -> bool:
 	return a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31)
 
 
+# --- Hints from the shift lead -----------------------------------------------------
+
+## Whether the shift lead is around to give hints tonight (shift data "lead_on_call").
+func lead_on_call() -> bool:
+	return bool(data.get("lead_on_call", true))
+
+
+func hints_used(i := -1) -> int:
+	return (_state[_idx(i)].hints as Array).size()
+
+
+## True if the player can ask for a hint on incident i: the lead is on call, the incident
+## is open, and it has had fewer than MAX_HINTS.
+func can_hint(i := -1) -> bool:
+	var idx := _idx(i)
+	return lead_on_call() and is_arrived(idx) and not is_closed(idx) and hints_used(idx) < MAX_HINTS
+
+
+## Gives the next hint on incident i; each costs PENALTY_PER_HINT when it's closed. The
+## first says where to look for the first task with no evidence yet, the second gives the
+## exact search (or the email) for it. Never hints at the verdict. Returns {"text",
+## "query" (may be ""), "task" (task id, or "" if every task already has evidence)}, or {}.
+func take_hint(i := -1) -> Dictionary:
+	var idx := _idx(i)
+	if not can_hint(idx):
+		return {}
+	var todo: Dictionary = {}
+	for t: Dictionary in task_status(idx):
+		if not t.done:
+			todo = t
+			break
+	var out := {"text": "", "query": "", "task": str(todo.get("id", ""))}
+	var how := str(todo.get("how", ""))
+	var mail := str(todo.get("how_mail", "")).trim_prefix("Mail: ")
+	if todo.is_empty():
+		out.text = "You've already got what I'd look for. Read your evidence back, then make the call."
+	elif hints_used(idx) == 0:
+		var task := str(todo.task)
+		task = task.left(1).to_lower() + task.substr(1)
+		var where := "It's in your mail, not the logs." if how == "" else "Have a look in %s." % how.get_slice(" ", 0)
+		out.text = "I'd start here: %s. %s" % [task, where]
+	elif how != "":
+		out.text = "Try this search:"
+		out.query = how
+	else:
+		out.text = "It's in your mail: %s" % mail
+	(_state[idx].hints as Array).append(out)
+	return out
+
+
 # --- Evidence ----------------------------------------------------------------------
 
 ## Pins a row or email to the active incident. False if unknown, already pinned or closed.
@@ -510,10 +562,11 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 	for n: Dictionary in noise:
 		noise_count += n.row_ids.size()
 	var resp := _assess_responses(inc.responses, actions)
+	var hints := hints_used(idx)
 
 	var points: int = (POINTS_VERDICT if correct else 0) + done * POINTS_PER_TASK \
 			- noise_count * PENALTY_PER_NOISE_PIN - breaches * PENALTY_PER_SLA_BREACH \
-			- resp.mistakes * PENALTY_PER_RESPONSE_MISTAKE
+			- resp.mistakes * PENALTY_PER_RESPONSE_MISTAKE - hints * PENALTY_PER_HINT
 	points = maxi(points, 0)
 	var stars := {
 		"verdict": correct and resp.mistakes == 0,
@@ -558,6 +611,7 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		"queries_run": query_history.size(),
 		"sla": sla_state,
 		"sla_breaches": breaches,
+		"hints": hints,
 		"mode": mode,
 	}
 	_apply_outcome_rules(inc, st.report)
@@ -600,6 +654,7 @@ func finish_shift() -> void:
 			"star_count": 0,
 			"sla_breaches": 0,
 			"response_mistakes": 0,
+			"hints": hints_used(i),
 			"picked_actions": [],
 			"missed_actions": inc.responses.get("required", []),
 		}
@@ -695,7 +750,8 @@ func _assess_responses(expected: Dictionary, chosen: Array) -> Dictionary:
 ## (or finish_shift()). "missed_attack": a True Positive closed as anything else or left open.
 func night_summary() -> Dictionary:
 	var rows: Array = []
-	var totals := {"stars": 0, "points": 0, "max_points": 0, "sla_breaches": 0, "response_mistakes": 0, "unfinished": 0}
+	var totals := {"stars": 0, "points": 0, "max_points": 0, "sla_breaches": 0, "response_mistakes": 0,
+		"unfinished": 0, "hints": 0}
 	var missed_attack := false
 	for i in incidents.size():
 		var r: Dictionary = _state[i].report
@@ -707,6 +763,7 @@ func night_summary() -> Dictionary:
 		totals.max_points += r.max_points
 		totals.sla_breaches += r.get("sla_breaches", 0)
 		totals.response_mistakes += r.get("response_mistakes", 0)
+		totals.hints += r.get("hints", 0)
 		if r.get("unfinished", false):
 			totals.unfinished += 1
 		if r.truth == "TruePositive" and not r.correct:

@@ -1,5 +1,8 @@
 extends HBoxContainer
-## The Chat app: a conversation with the shift lead, with quick replies.
+## The Chat app: a conversation with the shift lead, with quick replies, and a button to
+## ask for a hint on the incident you're working on (it costs points).
+
+signal search_requested(query: String)
 
 const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
@@ -9,6 +12,7 @@ var chat: ChatScript
 var _thread: VBoxContainer
 var _scroll: ScrollContainer
 var _replies: HBoxContainer
+var hint_button: Button
 
 
 func setup(c: ChatScript) -> void:
@@ -17,6 +21,8 @@ func setup(c: ChatScript) -> void:
 	add_child(_build_contacts())
 	add_child(_build_thread())
 	chat.changed.connect(_refresh)
+	chat.session.active_changed.connect(_refresh)
+	chat.session.incident_arrived.connect(func(_id: String) -> void: _refresh())
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			chat.mark_read())
@@ -95,6 +101,20 @@ func _refresh() -> void:
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size = Vector2(minf(520.0, 9.0 * float(str(msg.text).length()) + 20.0), 0)
 		inner.add_child(text)
+		if msg.has("query"):
+			var code := Style.label(msg.query, 13, Style.TEXT)
+			code.add_theme_font_override("font", Style.font("mono"))
+			code.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+			code.custom_minimum_size = Vector2(520, 0)
+			var box := PanelContainer.new()
+			box.add_theme_stylebox_override("panel", Style.box(Style.BG_INPUT, Color.TRANSPARENT, 6, 8))
+			box.add_child(code)
+			inner.add_child(box)
+			var run := Style.button("Search for it")
+			run.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			var q: String = msg.query
+			run.pressed.connect(func() -> void: search_requested.emit(q))
+			inner.add_child(run)
 		inner.add_child(Style.label(("You, " if mine else "Morgan, ") + CaseSession.format_clock(msg.time).left(5), 11, Style.FAINT))
 		bubble.add_child(inner)
 		row.add_child(bubble)
@@ -110,9 +130,27 @@ func _refresh() -> void:
 		var n := i
 		b.pressed.connect(func() -> void: chat.reply(n))
 		_replies.add_child(b)
+	_add_hint_button()
 	if is_visible_in_tree():
 		chat.mark_read()
 	_scroll_to_end.call_deferred()
+
+
+## Right of the quick replies: ask for a hint on the active incident, with its cost.
+func _add_hint_button() -> void:
+	var s := chat.session
+	if not s.lead_on_call() or not s.is_arrived() or s.is_closed():
+		return
+	_replies.add_child(Style.spacer())
+	var id: String = s.incident().id
+	if not s.can_hint():
+		_replies.add_child(Style.label("No more hints on %s." % id, 12, Style.FAINT))
+		return
+	var left := CaseSession.MAX_HINTS - s.hints_used()
+	_replies.add_child(Style.label("−%d points, %d left" % [CaseSession.PENALTY_PER_HINT, left], 12, Style.FAINT))
+	hint_button = Style.button("Ask for a hint on %s" % id)
+	hint_button.pressed.connect(func() -> void: chat.ask_hint())
+	_replies.add_child(hint_button)
 
 
 func _scroll_to_end() -> void:

@@ -109,6 +109,8 @@ func show_report(d: Dictionary, last_one := false) -> void:
 			CaseSession.PENALTY_PER_NOISE_PIN]
 	_add_criterion(d.stars.clean, "Clean", clean_text)
 	_add_sla_row(d)
+	if int(d.get("hints", 0)) > 0:
+		_add_note_row("Hints", "%d from Morgan: −%d points." % [d.hints, d.hints * CaseSession.PENALTY_PER_HINT])
 
 	var muted := Style.hex(Style.MUTED)
 	var good := Style.hex(Style.ACCENT)
@@ -195,6 +197,21 @@ func _add_sla_row(d: Dictionary) -> void:
 			text += "  %d breach%s: −%d points." % [d.sla_breaches, "" if d.sla_breaches == 1 else "es",
 				d.sla_breaches * CaseSession.PENALTY_PER_SLA_BREACH]
 	var l := Style.label(text, 13, Style.MUTED if ok else Style.RED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	_criteria.add_child(row)
+
+
+## A dot row like the SLA's, for a cost that isn't a star (hints).
+func _add_note_row(title: String, text: String) -> void:
+	var row := Style.hbox(8)
+	var mark := Style.label("●", 12, Style.AMBER)
+	mark.custom_minimum_size = Vector2(22, 0)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(mark)
+	row.add_child(Style.label(title, 14, Style.TEXT, true))
+	var l := Style.label(text, 13, Style.MUTED)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)

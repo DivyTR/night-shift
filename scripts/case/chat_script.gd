@@ -12,7 +12,7 @@ signal new_message(text: String)
 const LEAD := "Morgan Reyes"
 
 var session: CaseSession
-var messages: Array = []  # {"from": "lead"|"me", "text": String, "time": float}
+var messages: Array = []  # {"from": "lead"|"me", "text": String, "time": float, "query"?: String}
 var replies: Array = []  # current quick replies: {"label": String, "answer": String}
 var unread := 0
 
@@ -48,6 +48,19 @@ func reply(n: int) -> void:
 		_lead(_fill(r.answer), [])
 
 
+## The player asks the lead for a hint on the active incident (see CaseSession.take_hint;
+## it costs points). False if no hint is possible.
+func ask_hint() -> bool:
+	var i := session.active
+	if not session.can_hint(i):
+		return false
+	var asks := ["Stuck on %s. Any pointers?", "Still stuck on %s. Can you be more specific?"]
+	messages.append({"from": "me", "text": asks[session.hints_used(i)] % session.incident(i).id, "time": session.clock})
+	var h := session.take_hint(i)
+	_lead(_fill(h.text), replies, str(h.query))
+	return true
+
+
 func mark_read() -> void:
 	if unread > 0:
 		unread = 0
@@ -74,8 +87,11 @@ func on_closed(report: Dictionary) -> void:
 	_lead(text, [])
 
 
-func _lead(text: String, quick: Array) -> void:
-	messages.append({"from": "lead", "text": text, "time": session.clock})
+func _lead(text: String, quick: Array, query := "") -> void:
+	var msg := {"from": "lead", "text": text, "time": session.clock}
+	if query != "":
+		msg["query"] = query
+	messages.append(msg)
 	replies = quick
 	unread += 1
 	changed.emit()

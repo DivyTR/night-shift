@@ -212,13 +212,14 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 			"severity": r.get("severity", ""), "created": r.get("created", ""), "chosen": r.chosen,
 			"truth": r.truth, "correct": r.correct, "comment": r.get("comment", ""), "points": r.points,
 			"max_points": r.max_points, "star_count": r.star_count, "unfinished": r.get("unfinished", false),
-			"response_mistakes": r.get("response_mistakes", 0), "sla_breaches": r.get("sla_breaches", 0)})
+			"response_mistakes": r.get("response_mistakes", 0), "sla_breaches": r.get("sla_breaches", 0),
+			"hints": r.get("hints", 0)})
 	results.append({"night": night_index, "id": n.get("id", ""), "number": n.get("number", night_index + 1),
 		"date": n.get("date", ""), "title": n.get("title", ""), "passed": verdict.passed, "strike": strike,
 		"grade": verdict.grade, "reason": verdict.reason, "score": verdict.score, "points": summary.points,
 		"max_points": summary.max_points, "stars": summary.stars, "max_stars": summary.max_stars,
 		"sla_breaches": summary.sla_breaches, "response_mistakes": summary.response_mistakes,
-		"unfinished": summary.unfinished, "incidents": closed, "flags_set": new_flags,
+		"unfinished": summary.unfinished, "hints": summary.get("hints", 0), "incidents": closed, "flags_set": new_flags,
 		"flags_before": flags_before})
 	current = night_index + 1
 	if strikes >= STRIKES_TO_FIRE:

@@ -573,6 +573,7 @@ func _build_window() -> Control:
 	chat_app = ChatApp.new()
 	chat_app.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chat_app.setup(chat)
+	chat_app.search_requested.connect(func(q: String) -> void: _on_investigate(q))
 	apps.add_child(chat_app)
 	chat.new_message.connect(func(text: String) -> void:
 		Audio.play("message")

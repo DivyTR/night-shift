@@ -524,6 +524,25 @@ func test_practice_replay_changes_nothing() -> void:
 	check_eq([after.current, after.strikes, after.results.size()], [1, 0, 1], "the career is untouched")
 
 
+func test_hint_from_chat() -> void:
+	await _load_main("standard", true)
+	main.show_app("chat")
+	var app = main.chat_app
+	check(app.hint_button != null and app.hint_button.is_visible_in_tree(), "Chat offers a hint on the open incident")
+	app.hint_button.pressed.emit()
+	var last: Dictionary = main.chat.messages[-1]
+	check(last.from == "lead" and last.text.contains("SigninLogs"), "Morgan answers: %s" % last.text)
+	app.hint_button.pressed.emit()
+	check(main.chat.messages[-1].has("query"), "the second hint carries the search")
+	await tree.process_frame
+	check(not is_instance_valid(app.hint_button) or not app.hint_button.is_inside_tree(), "and that's the last one")
+	app.search_requested.emit(main.chat.messages[-1].query)
+	check_eq(main.current_page(), "logs", "searching opens Logs")
+	check_eq(main.logs.editor().text, main.chat.messages[-1].query, "with Morgan's query")
+	main.session.close_case("BenignPositive", "", [], 0)
+	check_eq(main.session.report(0).hints, 2, "the report counts the hints")
+
+
 func test_threat_intel_page() -> void:
 	_wipe_save()
 	_save_week(2)
