@@ -1,0 +1,82 @@
+extends RefCounted
+## Player settings, kept in user://settings.cfg (the browser's storage on the web):
+## volumes, whether tips for new analysts are shown, and fullscreen.
+
+const Audio := preload("res://scripts/audio/audio.gd")
+const DEFAULT_PATH := "user://settings.cfg"
+
+static var path := DEFAULT_PATH  ## Tests point this elsewhere.
+static var master := 0.8
+static var sfx := 0.8
+static var ambience := 0.6
+static var tips := true
+static var fullscreen := false
+static var _loaded := false
+
+
+## Loads once per session (later calls do nothing) and applies the settings.
+static func ensure_loaded() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		master = clampf(float(cfg.get_value("audio", "master", master)), 0.0, 1.0)
+		sfx = clampf(float(cfg.get_value("audio", "sfx", sfx)), 0.0, 1.0)
+		ambience = clampf(float(cfg.get_value("audio", "ambience", ambience)), 0.0, 1.0)
+		tips = bool(cfg.get_value("game", "tips", tips))
+		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
+	apply()
+
+
+## Volume by key ("master", "sfx", "ambience"), for the sliders.
+static func volume(key: String) -> float:
+	match key:
+		"master":
+			return master
+		"sfx":
+			return sfx
+		"ambience":
+			return ambience
+	return 0.0
+
+
+static func set_volume(key: String, v: float) -> void:
+	match key:
+		"master":
+			master = v
+		"sfx":
+			sfx = v
+		"ambience":
+			ambience = v
+	apply()
+
+
+static func save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "master", master)
+	cfg.set_value("audio", "sfx", sfx)
+	cfg.set_value("audio", "ambience", ambience)
+	cfg.set_value("game", "tips", tips)
+	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.save(path)
+
+
+static func apply() -> void:
+	Audio.set_volume("Master", master)
+	Audio.set_volume("SFX", sfx)
+	Audio.set_volume("Ambience", ambience)
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want:
+			DisplayServer.window_set_mode(want)
+
+
+## Forgets what was loaded (tests).
+static func reset() -> void:
+	_loaded = false
+	master = 0.8
+	sfx = 0.8
+	ambience = 0.6
+	tips = true
+	fullscreen = false

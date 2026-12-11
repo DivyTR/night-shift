@@ -21,6 +21,7 @@ static var _next := 0
 static var _ambience: AudioStreamPlayer
 static var _ambience_name := ""
 static var _last_key := 0
+static var _fade: Tween
 
 
 ## Plays a one-shot effect (generated the first time it's needed).
@@ -51,7 +52,10 @@ static func ambience(name: String) -> void:
 		return
 	_ambience_name = name
 	_ensure_host()
+	if _fade and _fade.is_valid():
+		_fade.kill()
 	var tw := (Engine.get_main_loop() as SceneTree).create_tween()
+	_fade = tw
 	if _ambience.playing:
 		tw.tween_property(_ambience, "volume_db", -60.0, 0.6)
 	if name == "":
@@ -66,7 +70,16 @@ static func ambience(name: String) -> void:
 
 ## Drops every player and generated sound (the test runner calls this before quitting).
 static func shutdown() -> void:
+	if _fade and _fade.is_valid():
+		_fade.kill()
+	_fade = null
 	if _host != null and is_instance_valid(_host):
+		for p: AudioStreamPlayer in _players:
+			p.stop()
+			p.stream = null
+		if _ambience:
+			_ambience.stop()
+			_ambience.stream = null
 		_host.free()
 	_host = null
 	_players.clear()

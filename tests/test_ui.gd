@@ -290,6 +290,39 @@ func test_query_history() -> void:
 	check_eq(main.logs.editor().text, "Devices | take 1", "picking one puts it back in the editor")
 
 
+func test_pause_stops_the_clock() -> void:
+	await _load_main("standard", true)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	main._unhandled_key_input(key)
+	check(main.is_paused() and main.pause_menu.is_open(), "Esc pauses the night")
+	var before: float = main.session.clock
+	main._process(30.0)
+	check_eq(main.session.clock, before, "the clock doesn't move while paused")
+	main._unhandled_key_input(key)
+	check(not main.is_paused() and not main.pause_menu.is_open(), "Esc again resumes")
+	main._process(1.0)
+	check(main.session.clock > before, "and the clock runs again")
+
+
+func test_settings_are_kept() -> void:
+	const Settings := preload("res://scripts/case/settings.gd")
+	var real_path: String = Settings.path
+	Settings.path = "user://test_settings.cfg"
+	Settings.reset()
+	Settings.ensure_loaded()
+	Settings.set_volume("sfx", 0.3)
+	Settings.tips = false
+	Settings.save()
+	Settings.reset()
+	Settings.ensure_loaded()
+	check(absf(Settings.sfx - 0.3) < 0.001 and not Settings.tips, "settings survive a restart")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
+	Settings.path = real_path
+	Settings.reset()
+
+
 func test_count_rows_cannot_be_pinned() -> void:
 	await _load_main("standard", true)
 	var r: Dictionary = main.run_query("SigninLogs | count")

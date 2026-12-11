@@ -12,6 +12,7 @@ const Commendations := preload("res://scripts/case/commendations.gd")
 
 signal start_requested
 signal new_week_requested
+signal settings_requested
 
 const SHEET := Vector2(1040, 600)
 const COLS := [64, 108, 196, 150, 72, 72]  # night, date, shift, result, score, stars; notes take the rest
@@ -67,6 +68,14 @@ func setup(c: Career) -> void:
 	holder.add_child(pin)
 
 	var buttons := Style.hbox(12)
+	var settings := Style.paper_button("Settings")
+	settings.add_theme_color_override("font_color", Style.PAPER)
+	settings.add_theme_color_override("font_hover_color", Style.PAPER)
+	settings.add_theme_stylebox_override("normal", Style.box(Color.TRANSPARENT, Color(Style.PAPER, 0.4), 2, 10, 1))
+	settings.add_theme_stylebox_override("hover", Style.box(Color(Style.PAPER, 0.08), Color(Style.PAPER, 0.7), 2, 10, 1))
+	settings.custom_minimum_size = Vector2(0, 46)
+	settings.pressed.connect(func() -> void: settings_requested.emit())
+	buttons.add_child(settings)
 	buttons.add_child(Style.spacer())
 	_new_week = Style.paper_button("Start a new week")
 	_new_week.add_theme_color_override("font_color", Style.PAPER)

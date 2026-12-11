@@ -71,6 +71,7 @@ var coffees := 0
 var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
 var ended := false
+var paused := false  ## The pause menu is open: the clock stops.
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
 var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
@@ -181,7 +182,7 @@ func analyst_email() -> String:
 ## Advances the shift clock by a real-time delta (no-op when relaxed).
 ## When tired, game time passes faster: you get less done per real second.
 func advance(real_seconds: float) -> void:
-	if timed and not ended and not all_closed():
+	if timed and not ended and not paused and not all_closed():
 		var game_seconds := real_seconds * TIME_SCALE * (TIRED_TIME_FACTOR if is_tired() else 1.0)
 		_pass_time(game_seconds)
 

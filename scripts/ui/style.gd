@@ -206,6 +206,14 @@ static func make_theme() -> Theme:
 	th.set_icon("checked", "CheckBox", _check_icon(true))
 	th.set_constant("h_separation", "CheckBox", 8)
 
+	var track := box(BG_INPUT, BORDER, 3, 0)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	th.set_stylebox("slider", "HSlider", track)
+	th.set_stylebox("grabber_area", "HSlider", box(MUTED, Color.TRANSPARENT, 3, 0))
+	th.set_stylebox("grabber_area_highlight", "HSlider", box(TEXT, Color.TRANSPARENT, 3, 0))
+	th.set_icon("grabber", "HSlider", _knob(TEXT))
+	th.set_icon("grabber_highlight", "HSlider", _knob(Color.WHITE))
 	th.set_stylebox("separator", "HSeparator", _line(BORDER))
 	th.set_stylebox("separator", "VSeparator", _line(BORDER))
 	# Menus (query history and the like).
@@ -235,6 +243,17 @@ static func _line(c: Color) -> StyleBoxLine:
 	l.color = c
 	l.thickness = 1
 	return l
+
+
+## A round slider knob.
+static func _knob(c: Color) -> ImageTexture:
+	var size := 16
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(8, 8))
+			img.set_pixel(x, y, Color(c, clampf(7.0 - d, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 
 ## Draws a radio-button icon (anti-aliased ring, filled dot when checked).

@@ -49,4 +49,5 @@ func _run() -> void:
 				suite.teardown()
 	print("\n%d passed, %d failed" % [passed, failed])
 	preload("res://scripts/audio/audio.gd").shutdown()
+	await process_frame  # let the audio server drop its last playbacks
 	quit(1 if failed > 0 else 0)

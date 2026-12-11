@@ -22,6 +22,8 @@ const NightReview := preload("res://scripts/ui/night_review.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const DesktopIcon := preload("res://scripts/ui/desktop_icon.gd")
 const Audio := preload("res://scripts/audio/audio.gd")
+const Settings := preload("res://scripts/case/settings.gd")
+const PauseMenu := preload("res://scripts/ui/pause_menu.gd")
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
 
@@ -47,6 +49,7 @@ var entity_card: EntityCard
 var room: OfficeRoom
 var week: WeekView
 var review: NightReview
+var pause_menu: PauseMenu
 var title: TitleScreen
 var started := false
 var night_over := false
@@ -73,6 +76,7 @@ var _toast_tween: Tween
 
 func _ready() -> void:
 	theme = Style.make_theme()
+	Settings.ensure_loaded()
 	career = Career.new(career_path)
 	var err := career.load_campaign()
 	if err == "":
@@ -138,6 +142,36 @@ func current_page() -> String:
 
 
 ## Leaves the rota for the office (the shift itself starts at the laptop's sign-in).
+## Pauses the night: the clock stops and the menu opens. On the rota it opens the settings.
+func pause() -> void:
+	if pause_menu.is_open() or (title != null and is_instance_valid(title)) or review.visible:
+		return
+	if week.visible:
+		pause_menu.open_settings()
+		return
+	session.paused = true
+	room.paused = true
+	pause_menu.open(true)
+
+
+func resume() -> void:
+	session.paused = false
+	room.paused = false
+
+
+func is_paused() -> bool:
+	return session.paused
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if pause_menu.is_open():
+			pause_menu.back()
+		else:
+			pause()
+		get_viewport().set_input_as_handled()
+
+
 func begin_night() -> void:
 	week.visible = false
 	room.grab_focus()
@@ -378,10 +412,16 @@ func _build() -> void:
 	week = WeekView.new()
 	week.setup(career)
 	week.start_requested.connect(begin_night)
+	week.settings_requested.connect(func() -> void: pause_menu.open_settings())
 	week.new_week_requested.connect(func() -> void:
 		career.new_week()
 		get_tree().reload_current_scene())
 	add_child(week)
+	pause_menu = PauseMenu.new()
+	pause_menu.setup()
+	pause_menu.resumed.connect(resume)
+	pause_menu.leave_requested.connect(func() -> void: get_tree().reload_current_scene())
+	add_child(pause_menu)
 	if show_title and not title_done:
 		title = TitleScreen.new()
 		title.status_line = _title_status()
@@ -584,6 +624,11 @@ func _build_taskbar() -> Control:
 	leave.tooltip_text = "Back to the office"
 	leave.pressed.connect(close_laptop)
 	h.add_child(leave)
+	var pause_btn := Style.button("Pause")
+	pause_btn.add_theme_font_size_override("font_size", 12)
+	pause_btn.tooltip_text = "Pause the shift (Esc)"
+	pause_btn.pressed.connect(pause)
+	h.add_child(pause_btn)
 	h.add_child(VSeparator.new())
 	for entry: Array in [["siem", APP_NAME], ["mail", "Mail"]]:
 		var b := Style.button(entry[1])
