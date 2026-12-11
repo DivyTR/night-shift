@@ -208,6 +208,17 @@ static func make_theme() -> Theme:
 
 	th.set_stylebox("separator", "HSeparator", _line(BORDER))
 	th.set_stylebox("separator", "VSeparator", _line(BORDER))
+	# Menus (query history and the like).
+	th.set_stylebox("panel", "PopupMenu", box(BG_SURFACE_2, BORDER_STRONG, RADIUS, 6))
+	th.set_stylebox("hover", "PopupMenu", box(BG_SELECT, Color.TRANSPARENT, 2, 4))
+	th.set_color("font_color", "PopupMenu", TEXT)
+	th.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	th.set_color("font_disabled_color", "PopupMenu", FAINT)
+	th.set_font("font", "PopupMenu", font("mono"))
+	th.set_font_size("font_size", "PopupMenu", 13)
+	th.set_constant("v_separation", "PopupMenu", 8)
+	th.set_color("font_color", "MenuButton", TEXT)
+	th.set_color("font_hover_color", "MenuButton", Color.WHITE)
 	th.set_color("font_color", "TooltipLabel", TEXT)
 	th.set_stylebox("panel", "TooltipPanel", box(BG_SURFACE_2, BORDER_STRONG, RADIUS, 6))
 	var grabber := box(Color(TEXT, 0.18), Color.TRANSPARENT, 3, 0)

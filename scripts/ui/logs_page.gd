@@ -7,7 +7,8 @@ const Completion := preload("res://scripts/query/nql_completion.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
 const NQL_KEYWORDS := ["where", "project", "take", "limit", "order", "sort", "by", "asc", "desc",
-	"distinct", "count", "and", "or", "not", "in", "contains", "startswith", "true", "false"]
+	"distinct", "count", "summarize", "and", "or", "not", "in", "contains", "startswith", "true", "false"]
+const HISTORY_SIZE := 12
 const PIN_MARK := "●"
 
 signal toast_requested(text: String)
@@ -20,6 +21,7 @@ var _status: Label
 var _count: Label
 var _pin_btn: Button
 var _range: Label
+var _history: MenuButton
 var _last_result: Dictionary = {}
 
 
@@ -69,6 +71,32 @@ func run_query() -> Dictionary:
 func update_range() -> void:
 	if _range:
 		_range.text = "Data up to %s UTC" % Style.short_time(session.now_iso()).left(-3)
+
+
+## Recent queries, newest first, without repeats.
+func history_items() -> Array:
+	var out: Array = []
+	for i in range(session.query_history.size() - 1, -1, -1):
+		var q: String = session.query_history[i]
+		if q != "" and not out.has(q):
+			out.append(q)
+		if out.size() >= HISTORY_SIZE:
+			break
+	return out
+
+
+func _fill_history() -> void:
+	var popup := _history.get_popup()
+	popup.clear()
+	var items := history_items()
+	if items.is_empty():
+		popup.add_item("No queries yet")
+		popup.set_item_disabled(0, true)
+		return
+	for i in items.size():
+		var q: String = items[i]
+		popup.add_item(q if q.length() <= 90 else q.left(88) + "…", i)
+		popup.set_item_tooltip(i, q)
 
 
 func last_result() -> Dictionary:
@@ -180,6 +208,21 @@ func _build_main() -> Control:
 	_range.tooltip_text = "Logs arrive as they happen: nothing newer than the shift clock is in yet."
 	bar.add_child(_range)
 	update_range()
+	_history = MenuButton.new()
+	_history.text = "History"
+	_history.tooltip_text = "Your recent queries"
+	_history.focus_mode = Control.FOCUS_NONE
+	_history.flat = false
+	_history.add_theme_stylebox_override("normal", Style.box(Style.BG_SURFACE_2, Style.BORDER, Style.RADIUS, 8))
+	_history.add_theme_stylebox_override("hover", Style.box(Style.BG_HOVER, Style.BORDER_STRONG, Style.RADIUS, 8))
+	_history.add_theme_stylebox_override("pressed", Style.box(Style.BG_SELECT, Style.BORDER_STRONG, Style.RADIUS, 8))
+	_history.add_theme_font_override("font", Style.font("ui_medium"))
+	_history.about_to_popup.connect(_fill_history)
+	_history.get_popup().id_pressed.connect(func(id: int) -> void:
+		var items := history_items()
+		if id >= 0 and id < items.size():
+			set_query(items[id], false))
+	bar.add_child(_history)
 	var run := Style.button("Run query", true)
 	run.tooltip_text = "Run the query (Ctrl+Enter)"
 	run.pressed.connect(run_query)

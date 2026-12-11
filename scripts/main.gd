@@ -550,7 +550,7 @@ func _build_nav() -> Control:
 	v.add_child(fill)
 	v.add_child(Style.heading("NQL quick reference", Style.FAINT))
 	var help := Style.rich(
-		"[color=#%s]%s[/color]\n" % [Style.hex(Style.MUTED), Style.mono("SigninLogs\n| where City == \"x\"\n| where City contains \"x\"\n| where City in (\"a\",\"b\")\n| project City, Country\n| order by City desc\n| distinct City\n| count\n| take 20", 11)]
+		"[color=#%s]%s[/color]\n" % [Style.hex(Style.MUTED), Style.mono("SigninLogs\n| where City == \"x\"\n| where City contains \"x\"\n| where City in (\"a\",\"b\")\n| project City, Country\n| order by City desc\n| distinct City\n| summarize count() by City\n| count\n| take 20", 11)]
 		+ "[font_size=11][color=#%s]Compare with == != =~ > < >= <=\nNames ignore case.\nCtrl+Space shows suggestions.[/color][/font_size]" % Style.hex(Style.FAINT))
 	help.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(help)

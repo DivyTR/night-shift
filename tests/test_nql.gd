@@ -121,3 +121,20 @@ func test_parser_plan_shape() -> void:
 	check_eq(p.plan.ops[0].expr.type, "and", "and at top")
 	check_eq(p.plan.ops[0].expr.right.type, "not", "not on right")
 	check_eq(p.plan.ops[1], {"kind": "take", "count": 5}, "take")
+
+
+func test_summarize_counts_by_group() -> void:
+	var tables := {"T": {"columns": ["City", "User"], "rows": [
+		{"City": "Leeds", "User": "a", "_id": "r1"}, {"City": "York", "User": "b", "_id": "r2"},
+		{"City": "Leeds", "User": "c", "_id": "r3"}]}}
+	var r: Dictionary = Nql.run("T | summarize count() by City", tables)
+	check(r.ok, "summarize runs: %s" % r.error)
+	check_eq(r.columns, ["City", "count_"], "group column then count_")
+	check_eq(r.rows, [["Leeds", 2], ["York", 1]], "one row per city, in order of first appearance")
+	check_eq(r.row_ids, [], "summarised rows can't be pinned")
+	var sorted: Dictionary = Nql.run("t | summarize count() by city | order by count_ asc", tables)
+	check_eq(sorted.rows[0], ["York", 1], "names ignore case, and count_ can be sorted")
+	check_eq(Nql.run("T | summarize count()", tables).rows, [[3]], "without by: one total")
+	var bad: Dictionary = Nql.run("T | summarize sum(City)", tables)
+	check(not bad.ok and bad.error.contains("count()"), "only count() is supported, and the error says so")
+	check(not Nql.run("T | summarize count() by Nope", tables).ok, "unknown group column")

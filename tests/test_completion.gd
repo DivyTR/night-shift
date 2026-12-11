@@ -57,3 +57,12 @@ func test_no_suggestions_inside_text() -> void:
 
 func test_exact_match_is_not_suggested() -> void:
 	check_eq(_texts("SigninLogs | where Country"), [], "already complete")
+
+
+func test_summarize_suggestions() -> void:
+	var tables := {"SigninLogs": {"columns": ["Country", "City"], "rows": []}}
+	var texts := func(t: String) -> Array: return Completion.suggest(t, tables).map(func(x): return x.text)
+	check(texts.call("SigninLogs | summ").has("summarize"), "summarize is an operator")
+	check(texts.call("SigninLogs | summarize ").has("count()"), "then count()")
+	check(texts.call("SigninLogs | summarize count() ").has("by"), "then by")
+	check(texts.call("SigninLogs | summarize count() by ").has("Country"), "then columns")

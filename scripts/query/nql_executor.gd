@@ -77,6 +77,30 @@ static func execute(plan: Dictionary, tables: Dictionary) -> Dictionary:
 				rows = [{"Count": rows.size()}]
 				columns = ["Count"]
 				derived = true
+			"summarize":
+				# summarize count() by A, B: one row per distinct (A, B) with how many rows had it,
+				# in order of first appearance (as KQL does; sort with order by count_).
+				var r := _resolve_columns(op.by, columns, "summarize")
+				if r.error != "":
+					return _error(r.error)
+				var groups := {}
+				var order: Array = []
+				for row: Dictionary in rows:
+					var key_parts: Array = []
+					for c: String in r.names:
+						key_parts.append(var_to_str(row.get(c)))
+					var key := "\u001f".join(PackedStringArray(key_parts))
+					if not groups.has(key):
+						var g := {}
+						for c: String in r.names:
+							g[c] = row.get(c)
+						g["count_"] = 0
+						groups[key] = g
+						order.append(key)
+					groups[key]["count_"] += 1
+				rows = order.map(func(k: String) -> Dictionary: return groups[k])
+				columns = (r.names as Array) + ["count_"]
+				derived = true
 			_:
 				return _error("Internal error: unknown operator '%s'" % op.kind)
 

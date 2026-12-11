@@ -4,7 +4,7 @@ extends RefCounted
 ## Given the text before the caret, works out what the player is typing (a table, an
 ## operator, a column, a keyword) and returns matching suggestions, best first.
 
-const OPERATORS := ["where", "project", "order by", "take", "distinct", "count"]
+const OPERATORS := ["where", "project", "order by", "take", "distinct", "count", "summarize"]
 const WHERE_WORDS := ["and", "or", "not", "contains", "startswith", "in"]
 const ORDER_WORDS := ["asc", "desc"]
 
@@ -44,6 +44,14 @@ static func suggest(text_before_caret: String, tables: Dictionary) -> Array:
 		"project", "distinct":
 			for c: String in columns:
 				out.append({"kind": "column", "text": c})
+		"summarize":
+			if words.size() == 1:
+				out.append({"kind": "keyword", "text": "count()"})
+			elif words.size() == 2:
+				out.append({"kind": "keyword", "text": "by"})
+			else:
+				for c: String in columns:
+					out.append({"kind": "column", "text": c})
 		"order", "sort":
 			if words.size() == 1:
 				out.append({"kind": "keyword", "text": "by"})

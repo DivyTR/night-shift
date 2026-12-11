@@ -10,6 +10,7 @@ extends RefCounted
 ##               | ("order" | "sort") "by" name ("asc" | "desc")?
 ##               | "distinct" name ("," name)*
 ##               | "count"
+##               | "summarize" "count" "(" ")" ("by" name ("," name)*)?
 ##   expr       := and_expr ("or" and_expr)*
 ##   and_expr   := unary ("and" unary)*
 ##   unary      := "not" unary | "(" expr ")" | comparison
@@ -23,7 +24,7 @@ extends RefCounted
 const Lexer := preload("res://scripts/query/nql_lexer.gd")
 const T := Lexer.T
 
-const OPERATORS := ["where", "project", "take", "limit", "order", "sort", "distinct", "count"]
+const OPERATORS := ["where", "project", "take", "limit", "order", "sort", "distinct", "count", "summarize"]
 const WORD_OPS := ["contains", "startswith"]
 
 var _tokens: Array = []
@@ -65,7 +66,7 @@ func _parse_query() -> Dictionary:
 func _parse_operator() -> Dictionary:
 	var tok: Dictionary = _peek()
 	if tok.type != T.IDENT:
-		return _op_err("Expected an operator after '|' (where, project, take, order by, distinct, count)", tok)
+		return _op_err("Expected an operator after '|' (where, project, take, order by, distinct, count, summarize)", tok)
 	var word := (tok.value as String).to_lower()
 	match word:
 		"where":
@@ -112,8 +113,28 @@ func _parse_operator() -> Dictionary:
 		"count":
 			_advance()
 			return {"kind": "count"}
+		"summarize":
+			_advance()
+			var fn: Dictionary = _peek()
+			if fn.type != T.IDENT or (fn.value as String).to_lower() != "count":
+				return _op_err("summarize supports count(), for example: summarize count() by Country", fn)
+			_advance()
+			if _peek().type != T.LPAREN:
+				return _op_err("Expected '(' after count, as in count()", _peek())
+			_advance()
+			if _peek().type != T.RPAREN:
+				return _op_err("count() takes nothing between the brackets", _peek())
+			_advance()
+			var by_cols: Array = []
+			if _is_word(_peek(), "by"):
+				_advance()
+				var names: Dictionary = _parse_name_list()
+				if names.has("error"):
+					return names
+				by_cols = names.names
+			return {"kind": "summarize", "by": by_cols}
 		_:
-			return _op_err("Unknown operator '%s'. Available: where, project, take, order by, distinct, count" % tok.value, tok)
+			return _op_err("Unknown operator '%s'. Available: where, project, take, order by, distinct, count, summarize" % tok.value, tok)
 
 
 func _parse_name_list() -> Dictionary:

@@ -115,6 +115,7 @@ SigninLogs
 | `take` / `limit` | `take 20` |
 | `distinct` | `distinct Country` |
 | `count` | `count` |
+| `summarize` | `summarize count() by Country` (one row per value, with `count_`) |
 
 Comparisons: `==` `!=` (case-sensitive), `=~` (ignores case), `>` `<` `>=` `<=`,
 `contains` and `startswith` (both ignore case), and `in ("a", "b")`.

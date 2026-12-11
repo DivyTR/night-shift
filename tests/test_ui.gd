@@ -279,6 +279,17 @@ func test_assign_acknowledges() -> void:
 	check(not main.session.sla().ack_breached, "acknowledged within SLA")
 
 
+func test_query_history() -> void:
+	await _load_main("standard", true)
+	main.run_query("SigninLogs | take 3")
+	main.run_query("Devices | take 1")
+	main.run_query("SigninLogs | take 3")
+	check_eq(main.logs.history_items(), ["SigninLogs | take 3", "Devices | take 1"], "newest first, no repeats")
+	main.logs._fill_history()
+	main.logs._history.get_popup().id_pressed.emit(1)
+	check_eq(main.logs.editor().text, "Devices | take 1", "picking one puts it back in the editor")
+
+
 func test_count_rows_cannot_be_pinned() -> void:
 	await _load_main("standard", true)
 	var r: Dictionary = main.run_query("SigninLogs | count")
