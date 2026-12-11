@@ -88,17 +88,27 @@ We build in small steps and decide the next one after playing the last.
 - [ ] Nights 4 and 5
 - [ ] Playtest: is evidence-light play failing night 3 fair?
 
-## Candidates for milestone 5 (to discuss)
+## Sprint 8: in-game features (current)
+
+Built from easiest to hardest, each in its own commit:
+
+- [x] Commendations: nine, on the rota and in Morgan's review, kept across weeks
+- [x] Queries: `summarize count() by`, and a History menu in Logs
+- [x] Pause menu (Esc) and settings: volume per bus, tips, full screen
+- [x] Sound synthesised in code: UI, alerts, stamp, coffee, footsteps, phone, ambience
+- [x] Tips for new analysts, once per screen
+- [x] Practice: replay a finished night with the same carried-over flags
+- [x] Threat intel lookups from night 3
+- [x] Hints from Morgan: two per incident, 5 points each
+- [x] Phone calls to staff, with voicemail and shift-time cost
+- [ ] Playtest all of it (the owner)
+- [ ] Listen to the sound on real speakers: levels are guesses
+
+## Candidates for later (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline
-- Response actions with consequences (reset password, revoke sessions, disable account, isolate host, escalate)
-- Contact people (user, manager, shift lead) with reply delays and trust costs
-- New alerts arriving during the shift
 - Report editor with structured fields
-- Case 2, "The invoice email" (True Positive, phishing) and a mail table
-- Hints that cost score
-- Query history and saved queries
-- `summarize ... by` and `extend` in NQL
+- Saved queries, and `extend` in NQL
 
 ## Later (from the design document)
 

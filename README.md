@@ -60,6 +60,28 @@ resets everything.
 
 Logs arrive as they happen: the SIEM only holds data up to the shift clock.
 
+### Help on the night
+
+- **Phone calls.** Chat lists tonight's phone book under Morgan. People on call or at work
+  pick up; everyone else is asleep, but a voicemail greeting can still tell you something.
+  Getting through and each question take a minute of shift time. Calls give context,
+  never the answer, and they don't count as evidence.
+- **Hints from Morgan.** *Ask for a hint* in Chat: the first says which task to look at
+  and where, the second gives the exact search. Two per incident, 5 points each.
+- **Threat intel** (from night 3): look up an IP address, domain, email address, file or
+  process to see what's known about it and where it appears in tonight's logs. Entity
+  cards have a *Look up in threat intel* button.
+- **Query history:** the *History* menu in Logs brings back your recent queries.
+- **Tips** explain each screen the first time you see it; turn them off in Settings.
+- **Pause** with Esc or the *Pause* button: resume, settings (volume, tips, full screen),
+  or leave the night without it counting.
+- **Practice:** on the rota, *Practise* replays a night you've finished, with the same
+  carried-over choices. Practice doesn't change your week.
+- **Commendations** for things like a night with no SLA breaches or calling a real attack
+  with every containment step. They stay on the rota from week to week.
+- Sound is generated in code: clicks, alerts, the coffee machine, a phone ringing, and a
+  quiet office at night.
+
 | Night | What's new |
 |---|---|
 | 1, Orientation | Two alerts from the same detection rule: one real but harmless, one wrong |
@@ -91,8 +113,8 @@ clock and does not track SLAs.
 | Thorough | Every task is backed by pinned evidence (10 points per task) |
 | Clean | No known noise pinned (−10 points per noise item), and evidence for at least half the tasks |
 
-The debrief shows what really happened and, for every missed task, a query (or other
-source) that would have found it.
+Each hint from Morgan costs 5 points. The debrief shows what really happened and, for
+every missed task, a query (or other source) that would have found it.
 
 ## The query language (NQL)
 
@@ -135,6 +157,9 @@ scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, 
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  One night: loading, evidence, tasks, scoring, carried-over flags
 scripts/case/career.gd      The week: strikes, pass or fail, promotion, saving progress
+scripts/case/phone.gd       Phone calls: who picks up, voicemail, what people can tell you
+scripts/case/commendations.gd, settings.gd   Commendations; saved settings
+scripts/audio/audio.gd      Every sound, synthesised at runtime
 assets/fonts/               Atkinson Hyperlegible Next and Mono (Braille Institute; SIL Open Font
                             License) and Inter (SIL OFL), used only for symbols Atkinson lacks
 data/campaign.json          The five nights; generated

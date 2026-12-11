@@ -74,7 +74,23 @@ scripts/room/pixel_sprites.gd   Palette, sprites as strings (player 12x24 + 3 le
                                 DEV), 3x5 pixel font (text, text_img).
 scripts/case/chat_script.gd     Morgan (shift lead) chat logic: shift start, High arrival,
                                 reactions to closures incl. consequences (disabled Lena,
-                                un-revoked sessions...). scripts/ui/chat_app.gd shows it.
+                                un-revoked sessions...), ask_hint(). scripts/ui/chat_app.gd
+                                shows it: people list (Morgan, then the phone book), Morgan's
+                                thread with quick replies and the hint button, or a call view.
+scripts/case/phone.gd           Phone calls (pure logic): contacts() with status now, dial(id)
+                                (answers or voicemail), topics(), ask(n), hang_up(),
+                                transcript(id). Named dial, not call: call() is Object's.
+scripts/case/commendations.gd   Nine commendations; earned(summary, ctx) after a real night.
+scripts/case/settings.gd        Static; user://settings.cfg: volumes, tips, full screen,
+                                seen_tips. apply() skips full screen when headless.
+scripts/audio/audio.gd          Static; every sound synthesised at runtime into 16-bit WAVs;
+                                buses SFX and Ambience; players under the tree root so they
+                                survive scene reloads; shutdown() for the test runner.
+scripts/ui/pause_menu.gd        Esc / taskbar Pause: resume, settings, leave the night
+                                (two clicks). Pauses CaseSession and the office.
+scripts/ui/tip_card.gd          Bottom-left tips, once per screen (main.TIPS)
+scripts/ui/intel_page.gd        Threat intel page (night 3+): verdict, facts, hits in logs
+scripts/ui/seal.gd              A commendation seal on the rota
 scripts/ui/style.gd             The design system: palettes, fonts, Theme, widget helpers,
                                 paper helpers (paper_sheet, letterhead, form_field, rule)
 scripts/ui/title_screen.gd      Title: pixel-art street at night (320x180, drawn in code), the
@@ -121,7 +137,9 @@ methods used by tests (`main.run_query`, `main.close_with`, `main.login.start_wi
 ### NQL (Night Shift Query Language)
 
 KQL-inspired, does not claim compatibility. `Table | where ... | project ... | order by
-C [asc|desc] (default desc) | take N | distinct ... | count`. Comparisons `== != =~ > <
+C [asc|desc] (default desc) | take N | distinct ... | count | summarize count() [by A, B]`
+(summarize gives the by-columns plus `count_`, in first-appearance order). Logs keeps a
+History menu of the last 12 distinct queries. Comparisons `== != =~ > <
 >= <= contains startswith in (...)`, `and/or/not`, parentheses, `//` comments. Table and
 column names are case-insensitive (results show official names); `==` on values is
 case-sensitive. Numeric text compares as numbers; ISO timestamps compare as text. Rows
@@ -148,6 +166,14 @@ have `"if": flag` / `"unless": flag` (CaseSession.included). Dev's lines may als
 `correct`, `chosen`, `picked`, `not_picked`, `picked_any`, `missed` (a required action
 not taken) — CaseSession.outcome_matches. A checkpoint found only in Mail uses
 `how_mail` (text) instead of `how` (query).
+
+Added in sprint 8: `intel{value: {type, verdict, first_seen, feeds, tags, summary}}` from
+night 3 (INTEL_FROM_NIGHT; keys are lower case; an email address falls back to its domain,
+private IPs read as Internal, anything else as Unknown, never safe); `phone[{id, name,
+role, status, answers, greeting, voicemail, topics[{label, text, after?, if?, unless?}],
+later[{from, status, answers}], if?, unless?}]` (CaseSession.line_on filters topics the
+same way as Dev's lines); `lead_on_call` (default true; false hides Morgan's hints, meant
+for night 4).
 
 Logs arrive as they happen: queries run on CaseSession.visible_tables(), rows with
 TimeGenerated after the shift clock are hidden. So evidence must be logged before its
@@ -232,7 +258,11 @@ difficulty, clock) are fixed until "Start a new week". Unfinished incidents at 0
 ### Scoring
 
 50 for the right classification, 10 per task evidenced, −10 per noise pin, −10 per SLA
-breach, −10 per response mistake (missing required or taking harmful), floor 0. Stars:
+breach, −10 per response mistake (missing required or taking harmful), −5 per hint from
+Morgan (max 2 per incident; less than a task is worth, so a hint that finds evidence
+pays), floor 0. Hints: the first names the first task without evidence and the table (or
+"your mail"), the second gives its `how` query (with a button that runs it) or `how_mail`.
+They never touch the verdict. Clean sweep (commendation) requires no hints. Stars:
 Right call (classification AND no response mistakes); Thorough (all tasks); Clean (no noise AND at least half the
 tasks evidenced; this closed a guess-and-pin-one exploit). SLA is not a star.
 
@@ -313,6 +343,13 @@ secondary content, fewer borders, hand-picked type sizes.
 - A correct guess with no investigation still earns the Right call star (by design:
   Thorough/Clean need evidence). Revisit if playtests show guessing.
 - Write tool refuses to overwrite a file not read in this session: Read it first.
+- Don't name a method `call`, `get`, `set` etc.: they override Object's and fail to parse.
+- PackedStringArray has no `all()`/`any()`; loop instead.
+- The test run ends with "N ObjectDB instances were leaked" (AudioStreamWAV/playback,
+  2-4, varies). It's a WARNING, harmless, and run.sh doesn't fail on it; Audio.shutdown()
+  already stops players and frees the host.
+- Sound levels and timbres were never heard by a person: everything is synthesised and
+  only checked for clipping. Ask the owner how it sounds.
 - Export only after tests pass; the web build is ~38 MB wasm (too big for artifacts).
 
 ## Playtest feedback so far (from the owner)
@@ -332,6 +369,16 @@ secondary content, fewer borders, hand-picked type sizes.
    the end, Morgan reviewing each night; failing a night = a strike, "2/3 strikes" fired;
    carry-over left to us (we did it); fixed nights for now.
 
+## Sprint 8 (in-game features, owner: "building from easiest working up")
+
+Commendations, summarize + query history, pause and settings, sound, tips, practice,
+threat intel (night 3+), Morgan's hints and phone calls; each is its own commit. Phone
+design choices: only people on call or at work pick up (Owen, Ellie, Nadia once she's in
+on night 2), the rest go to voicemail, and some greetings carry clues (Lena's expo, Jon's
+Dublin summit, Priya's "read my handover"); calls never give a verdict and aren't
+evidence, so the logs stay central. Owen's answers teach responses (revoke sessions for a
+stolen session, isolate a taken-over laptop). Threat intel covers 12 indicators.
+
 ## Next steps
 
 - Night 3 done (sprint 7). Nights 4-5 (owner agreed to the arc): 4 "alone" (Morgan off sick,
@@ -347,10 +394,9 @@ secondary content, fewer borders, hand-picked type sizes.
   (wallboard, phone ringing), footstep and ambient sound.
 - Done in sprint 3: shared generator, multi-incident shift, case 2 (TP), response
   actions, arrivals with toast and wallboard, shift summary.
-- Next candidates: contacting people (user/manager/shift lead) with delays and trust
-  cost; low-priority noise alerts during the shift; cases 3+ (rule that cries wolf = FP);
-  a playtest with people from the target audience.
-- Later: sound, career progression (greyed-out nav items unlock), more inbox noise, the
-  general scenario generator and linter, save/load, accessibility, localisation.
+- Night 4 needs: `lead_on_call: false` (Morgan off sick: no hints), a phone book (who
+  covers for Morgan?), intel entries for its indicators.
+- Next candidates: a playtest with people from the target audience; more inbox noise;
+  the general scenario generator; accessibility; localisation.
 - Unverified: whether "Halden & Rowe" or "Nightjar SIEM" are real names; the MITRE IDs
   in the design doc.
