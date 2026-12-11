@@ -41,6 +41,7 @@ func _load_main(mode := "", timed := true, keep_save := false) -> void:
 	if mode != "":
 		main.begin_night()
 		main.login.start_with(mode, timed)
+		main.show_app("siem")
 
 
 func teardown() -> void:
@@ -111,6 +112,31 @@ func test_starts_with_the_rota() -> void:
 	main.week._start.pressed.emit()
 	check(not main.week.visible and main.is_in_room(), "starting the night leads into the office")
 	check_eq(main.room.night_label, "Night 1, Thu 10 Dec", "the office knows which night it is")
+
+
+func test_desktop_opens_apps_in_a_window() -> void:
+	await _load_main()
+	main.begin_night()
+	main.login.start_with("standard", true)
+	check(main.is_desktop_visible(), "signing in shows the desktop")
+	check_eq(main.current_app(), "", "no app is open yet")
+	check_eq(main.desktop_icons.keys(), ["siem", "mail", "chat"], "three apps on the desktop")
+	check(main.desktop_icons["chat"].badge >= 1, "Chat's icon shows Morgan's unread message")
+	main.desktop_icons["mail"].opened.emit()
+	check(not main.is_desktop_visible() and main.current_app() == "mail", "double-clicking Mail opens it")
+	main.desktop_icons["siem"].opened.emit()
+	check_eq(main.current_app(), "siem", "the SIEM comes to the front")
+	check(main.is_app_open("mail"), "Mail keeps running behind it")
+	main.minimise_app()
+	check(main.is_desktop_visible() and main.is_app_open("siem"), "minimising shows the desktop; the app keeps running")
+	main._on_taskbar_app("siem")
+	check_eq(main.current_app(), "siem", "the taskbar brings it back")
+	main.close_app()
+	check_eq(main.current_app(), "mail", "closing the SIEM brings Mail forward")
+	main.close_app()
+	check(main.is_desktop_visible() and not main.is_app_open("mail"), "closing the last app shows the desktop")
+	main.desktop_icons["chat"].opened.emit()
+	check_eq(main.chat.unread, 0, "opening Chat reads Morgan's message")
 
 
 func test_starts_in_the_office() -> void:

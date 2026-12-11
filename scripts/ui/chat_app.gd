@@ -18,7 +18,7 @@ func setup(c: ChatScript) -> void:
 	add_child(_build_thread())
 	chat.changed.connect(_refresh)
 	visibility_changed.connect(func() -> void:
-		if visible:
+		if is_visible_in_tree():
 			chat.mark_read())
 	_refresh()
 
@@ -110,7 +110,7 @@ func _refresh() -> void:
 		var n := i
 		b.pressed.connect(func() -> void: chat.reply(n))
 		_replies.add_child(b)
-	if visible:
+	if is_visible_in_tree():
 		chat.mark_read()
 	_scroll_to_end.call_deferred()
 

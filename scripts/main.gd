@@ -20,6 +20,8 @@ const Career := preload("res://scripts/case/career.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
 const NightReview := preload("res://scripts/ui/night_review.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
+const DesktopIcon := preload("res://scripts/ui/desktop_icon.gd")
+const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
 
 ## The title screen shows once per session (the scene reloads between nights).
@@ -51,6 +53,11 @@ var night_over := false
 var _nav := {}
 var _clock: Label
 var _siem: Control
+var _window: Control  ## The app window; hidden while you look at the desktop.
+var _window_icon: Control
+var _open_apps: Array[String] = []  ## Running apps, most recently used last.
+var _active_app := ""  ## The app in the window; "" = the desktop.
+var desktop_icons := {}
 var _title_label: Label
 var _title_sub: Label
 var _who_label: Label
@@ -80,7 +87,6 @@ func _ready() -> void:
 	session.data.queue = queue
 	_build()
 	show_page("incidents")
-	show_app("siem")
 
 
 ## The next night to play. If it isn't built yet (or the week is over), the last built
@@ -141,7 +147,7 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	_taskbar_user.text = session.analyst
 	mail.update_account()
 	chat.on_shift_start()
-	show_app(current_app())
+	_refresh_taskbar()
 	incidents.apply_mode()
 	started = true
 	_clock.text = CaseSession.format_clock(session.clock)
@@ -150,21 +156,73 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 		_clock.add_theme_color_override("font_color", Style.MUTED)
 
 
+## Opens an app (or brings it to the front) in the app window.
 func show_app(name: String) -> void:
+	_open_apps.erase(name)
+	_open_apps.append(name)
+	var was_hidden := not _window.visible
+	_active_app = name
 	_siem.visible = name == "siem"
 	mail.visible = name == "mail"
 	chat_app.visible = name == "chat"
-	_title_label.text = {"siem": APP_NAME, "mail": "Mail", "chat": "Chat"}[name]
+	_title_label.text = APPS[name]
 	_title_sub.text = {"siem": "Halden & Rowe Security Operations", "mail": session.analyst_email(),
 		"chat": "Halden & Rowe"}[name]
+	_window_icon.set_meta("app", name)
+	_window_icon.queue_redraw()
+	_window.visible = true
+	if was_hidden:
+		# Open with a quick zoom and fade, like a window does.
+		_window.pivot_offset = _window.size / 2.0
+		_window.scale = Vector2(0.97, 0.97)
+		_window.modulate.a = 0.0
+		var tw := create_tween().set_parallel()
+		tw.tween_property(_window, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_window, "modulate:a", 1.0, 0.12)
+	if name == "chat":
+		chat.mark_read()
+	_refresh_taskbar()
+
+
+## Hides the window to the taskbar; the app keeps running.
+func minimise_app() -> void:
+	_window.visible = false
+	_active_app = ""
+	_refresh_taskbar()
+
+
+## Closes an app (default: the one in front). The next running app comes forward, or the desktop.
+func close_app(name := "") -> void:
+	var app := _active_app if name == "" else name
+	_open_apps.erase(app)
+	if app == _active_app:
+		if _open_apps.is_empty():
+			minimise_app()
+		else:
+			show_app(_open_apps[-1])
+	_refresh_taskbar()
+
+
+func is_app_open(name: String) -> bool:
+	return _open_apps.has(name)
+
+
+func is_desktop_visible() -> bool:
+	return not _window.visible
+
+
+## Taskbar buttons: a bright underline for the app in front, a faint one for apps running
+## behind it, none for closed apps.
+func _refresh_taskbar() -> void:
 	for key: String in _taskbar_apps:
 		var b: Button = _taskbar_apps[key]
-		# The running app is marked with a line under its name, like a taskbar.
-		var sb := Style.box(Style.BG_SURFACE_2 if key == name else Color.TRANSPARENT, Color.TRANSPARENT, 2, 6)
-		sb.border_color = Style.TEXT
-		sb.border_width_bottom = 2 if key == name else 0
+		var front := key == _active_app
+		var running := _open_apps.has(key)
+		var sb := Style.box(Style.BG_SURFACE_2 if front else Color.TRANSPARENT, Color.TRANSPARENT, 2, 6)
+		sb.border_color = Style.TEXT if front else Style.FAINT
+		sb.border_width_bottom = 2 if running else 0
 		b.add_theme_stylebox_override("normal", sb)
-		b.add_theme_color_override("font_color", Style.TEXT if key == name else Style.MUTED)
+		b.add_theme_color_override("font_color", Style.TEXT if front or running else Style.MUTED)
 
 
 func is_in_room() -> bool:
@@ -187,8 +245,9 @@ func _on_laptop_opened() -> void:
 			login.focus_name())
 
 
+## The app in front, or "" when you're looking at the desktop.
 func current_app() -> String:
-	return "mail" if mail.visible else ("chat" if chat_app.visible else "siem")
+	return _active_app
 
 
 func run_query(text: String) -> Dictionary:
@@ -212,16 +271,16 @@ func is_debrief_visible() -> bool:
 # --- Layout ------------------------------------------------------------------------
 
 func _build() -> void:
+	# The company wallpaper: the building at night, from the title screen, dimmed.
+	var painter := TitleScreen.new()
+	var wall_img := painter.paint_scene(false)
+	painter.free()
 	var wallpaper := TextureRect.new()
-	var grad := Gradient.new()
-	grad.set_color(0, Style.BG_DESKTOP_TOP)
-	grad.set_color(1, Style.BG_DESKTOP_BOTTOM)
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill_from = Vector2(0, 0)
-	tex.fill_to = Vector2(0.6, 1)
-	wallpaper.texture = tex
-	wallpaper.stretch_mode = TextureRect.STRETCH_SCALE
+	wallpaper.texture = ImageTexture.create_from_image(wall_img)
+	wallpaper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	wallpaper.modulate = Color(0.62, 0.64, 0.72)
 	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(wallpaper)
 
@@ -229,12 +288,44 @@ func _build() -> void:
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(col)
 
-	var desk := MarginContainer.new()
+	# The desk area is a plain Control, so the window can zoom when it opens.
+	var desk := Control.new()
 	desk.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for side: String in ["left", "right", "top", "bottom"]:
-		desk.add_theme_constant_override("margin_" + side, 10)
+	desk.mouse_filter = Control.MOUSE_FILTER_STOP
+	desk.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			for icon: DesktopIcon in desktop_icons.values():
+				icon.set_selected(false))
 	col.add_child(desk)
-	desk.add_child(_build_window())
+	var icons := Style.vbox(6)
+	icons.position = Vector2(22, 22)
+	desk.add_child(icons)
+	for key: String in APPS:
+		var icon := DesktopIcon.new()
+		icon.setup(key, APPS[key])
+		var app_key := key
+		icon.opened.connect(func() -> void: show_app(app_key))
+		icon.selected.connect(func() -> void:
+			for other: String in desktop_icons:
+				if other != app_key:
+					desktop_icons[other].set_selected(false))
+		desktop_icons[key] = icon
+		icons.add_child(icon)
+	var hint := Style.label("Double-click an app to open it.", 12, Color(Style.TEXT, 0.55))
+	icons.add_child(hint)
+	var station := Style.label("HR-WS-0412", 12, Color(Style.TEXT, 0.35))
+	station.add_theme_font_override("font", Style.font("mono"))
+	station.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	station.position = Vector2(-110, -30)
+	desk.add_child(station)
+	_window = _build_window()
+	_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["offset_left", "offset_top"]:
+		_window.set(side, 10)
+	for side: String in ["offset_right", "offset_bottom"]:
+		_window.set(side, -10)
+	_window.visible = false
+	desk.add_child(_window)
 	col.add_child(_build_taskbar())
 
 	entity_card = EntityCard.new()
@@ -330,6 +421,8 @@ func _build_window() -> Control:
 	tsb.content_margin_bottom = 7
 	title.add_theme_stylebox_override("panel", tsb)
 	var th := Style.hbox(10)
+	_window_icon = _AppGlyph.new()
+	th.add_child(_window_icon)
 	_title_label = Style.label("", 13, Style.TEXT, true)
 	th.add_child(_title_label)
 	_title_sub = Style.label("", 12, Style.FAINT)
@@ -337,6 +430,22 @@ func _build_window() -> Control:
 	th.add_child(Style.spacer())
 	_who_label = Style.label("Not signed in", 12, Style.FAINT)
 	th.add_child(_who_label)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(8, 0)
+	th.add_child(gap)
+	for ctl: Array in [["–", "Minimise", minimise_app], ["×", "Close", func() -> void: close_app()]]:
+		var b := Button.new()
+		b.text = ctl[0]
+		b.tooltip_text = ctl[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(30, 22)
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_stylebox_override("normal", Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 2, 0))
+		b.add_theme_stylebox_override("hover", Style.box(Style.RED if ctl[0] == "×" else Style.BG_HOVER, Color.TRANSPARENT, 2, 0))
+		b.add_theme_stylebox_override("pressed", Style.box(Style.BG_SELECT, Color.TRANSPARENT, 2, 0))
+		b.add_theme_color_override("font_color", Style.MUTED)
+		b.pressed.connect(ctl[2])
+		th.add_child(b)
 	title.add_child(th)
 	v.add_child(title)
 
@@ -471,20 +580,23 @@ func _build_taskbar() -> Control:
 		b.add_theme_font_size_override("font_size", 12)
 		b.add_theme_stylebox_override("hover", Style.box(Style.BG_HOVER, Color.TRANSPARENT, 2, 6))
 		var key: String = entry[0]
-		b.pressed.connect(func() -> void: show_app(key))
+		b.pressed.connect(func() -> void: _on_taskbar_app(key))
 		_taskbar_apps[key] = b
 		h.add_child(b)
 	mail.unread_changed.connect(func(n: int) -> void:
-		_taskbar_apps["mail"].text = "Mail (%d)" % n if n > 0 else "Mail")
+		_taskbar_apps["mail"].text = "Mail (%d)" % n if n > 0 else "Mail"
+		desktop_icons["mail"].set_badge(n))
 	_taskbar_apps["mail"].text = "Mail (%d)" % mail.unread_count()
+	desktop_icons["mail"].set_badge(mail.unread_count())
 	var chat_btn := Style.button("Chat")
 	chat_btn.add_theme_font_size_override("font_size", 12)
 	chat_btn.add_theme_stylebox_override("hover", Style.box(Style.BG_HOVER, Color.TRANSPARENT, 2, 6))
-	chat_btn.pressed.connect(func() -> void: show_app("chat"))
+	chat_btn.pressed.connect(func() -> void: _on_taskbar_app("chat"))
 	_taskbar_apps["chat"] = chat_btn
 	h.add_child(chat_btn)
 	chat.changed.connect(func() -> void:
-		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat")
+		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat"
+		desktop_icons["chat"].set_badge(chat.unread))
 	h.add_child(Style.spacer())
 	h.add_child(Style.label("●", 9, Style.OK))
 	h.add_child(Style.label("VPN", 12, Style.MUTED))
@@ -502,6 +614,13 @@ func _build_taskbar() -> Control:
 	_clock.tooltip_text = "Shift time (UTC)"
 	h.add_child(_clock)
 	return bar
+
+
+func _on_taskbar_app(key: String) -> void:
+	if key == _active_app:
+		minimise_app()
+	else:
+		show_app(key)
 
 
 func _build_toast() -> void:
@@ -633,3 +752,16 @@ class _NightjarMark extends Control:
 		draw_circle(c, 12.0, Color("e3e5ea"))
 		draw_circle(c + Vector2(5, -4), 10.5, Color("0b0e15"))
 		draw_circle(c + Vector2(-3, 3), 2.2, Color("0b0e15"))
+
+
+## The running app's icon in the window's title bar.
+class _AppGlyph extends Control:
+	const Icon := preload("res://scripts/ui/desktop_icon.gd")
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(18, 18)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		Icon.draw_app_glyph(self, str(get_meta("app", "siem")), Rect2(Vector2.ZERO, size))

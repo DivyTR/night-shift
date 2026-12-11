@@ -80,6 +80,11 @@ scripts/ui/style.gd             The design system: palettes, fonts, Theme, widge
 scripts/ui/title_screen.gd      Title: pixel-art street at night (320x180, drawn in code), the
                                 time card is the play button (clock_in() stamps it, then fades)
 scripts/ui/stamp.gd             Rubber stamp drawn on paper (tilt, double border, ink gaps)
+scripts/ui/desktop_icon.gd      Desktop app icon (drawn tile, label, unread badge; double-click
+                                opens); draw_app_glyph() is reused in window title bars.
+                                main.gd is a small window manager: show_app / minimise_app /
+                                close_app / is_desktop_visible; current_app() is "" on the
+                                desktop. Wallpaper = the title scene without its title.
 scripts/ui/login_screen.gd      Sign-in: username, difficulty, clock on night 1; locked to a
                                 summary on later nights (Enter starts)
 scripts/ui/incidents_page.gd    Queue (with SLA column) and incident view: description,
@@ -271,6 +276,9 @@ secondary content, fewer borders, hand-picked type sizes.
 - Atkinson Hyperlegible has no ★ ☆ ✓ ✗ ● ○ → ■; Style.font() gives every font an Inter
   fallback for them. Inter lacks ▾ ▸ ✕. Check glyphs before using new symbols.
 - Atkinson's zero is slashed (0 vs O): that's the font, not a bug.
+- The app window sits in a plain Control (not a container) so its open zoom isn't reset.
+  UI tests call `main.show_app("siem")` after signing in, since sign-in now lands on the
+  desktop with no app open.
 - `main.title_done` is a static var: the title shows once per session; tests set
   `main.show_title = false` (or reset title_done) before adding the scene.
 - Pages: upload and deploy must be separate jobs; same-job deploy raced, and re-running

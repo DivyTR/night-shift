@@ -40,7 +40,9 @@ resets everything.
    things: your laptop, the coffee machine, Dev the warehouse supervisor, the doors.
    *Close laptop* on the taskbar takes you back. Focus drains through the night;
    coffee restores it but costs a few minutes, and when you're tired time runs faster.
-2. **Sign in** with a username, a difficulty and whether the shift clock runs.
+2. **Sign in** at the lock screen with a username, a difficulty and whether the shift clock
+   runs. The desktop has three apps: double-click Nightjar SIEM, Mail or Chat to open it.
+   Windows can be minimised or closed; the taskbar shows what's running.
    Morgan, your shift lead, is on **Chat** and reacts to what you do.
 3. **Incidents:** open ALR-10442 from the queue and **assign it to yourself**. That
    acknowledges it for the SLA.

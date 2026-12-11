@@ -76,6 +76,7 @@ We build in small steps and decide the next one after playing the last.
 - [x] Design system: two palettes (screens vs physical world), Atkinson Hyperlegible type
 - [x] The rota and Morgan's review as printed forms with stamps
 - [x] Workstation lock screen; SIEM, Mail and Chat restyled; Nightjar logo
+- [x] A real desktop: three app icons, windows that open, minimise and close, taskbar states
 - [ ] Playtest the new look
 
 ## Candidates for milestone 5 (to discuss)

@@ -31,8 +31,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_rng.seed = 1210
-	_bg = ImageTexture.create_from_image(_paint())
+	_bg = ImageTexture.create_from_image(paint_scene(true))
 	grab_focus.call_deferred()
 
 
@@ -215,7 +214,10 @@ func _draw_stamp(o: Vector2) -> void:
 
 # --- Background painting (once) -------------------------------------------------------
 
-func _paint() -> Image:
+## Paints the street scene. Without the title it doubles as the workstation's wallpaper.
+func paint_scene(with_title := true) -> Image:
+	_rng.seed = 1210  # The same city every time.
+	_stars.clear()
 	var img := Image.create(VIEW.x, VIEW.y, false, Image.FORMAT_RGBA8)
 	_paint_sky(img)
 	_paint_moon(img)
@@ -224,6 +226,8 @@ func _paint() -> Image:
 	_paint_office(img)
 	_paint_warehouse(img)
 	_paint_street(img)
+	if not with_title:
+		return img
 	# Title: paper-white letters with a warm shadow, and the tagline.
 	var title := "NIGHT SHIFT"
 	var tw := Sprites.big_width(title, 2)
@@ -280,7 +284,7 @@ func _paint_far_city(img: Image) -> void:
 		var h := _rng.randi_range(16, 52)
 		img.fill_rect(Rect2i(x, GROUND - h, w, h), Color("141a31"))
 		for wy in range(GROUND - h + 3, GROUND - 4, 4):
-			for wx in range(x + 2, x + w - 2, 3):
+			for wx in range(x + 2, mini(x + w - 2, VIEW.x), 3):
 				var r := _rng.randf()
 				if r < 0.07:
 					img.set_pixel(wx, wy, Color("6b5530"))
