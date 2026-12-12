@@ -270,7 +270,15 @@ tasks evidenced; this closed a guess-and-pin-one exploit). SLA is not a star.
 
 ### Focus, username (sprint 9, retuned after the owner's playtest)
 
-Retune after playtest: "dropped too quickly", the clock jump after closing felt wrong,
+Second playtest: without the jump the drain felt too easy; owner asked for 5% slower than
+the first version, not 25%: base 0.57 with the original BODY_CLOCK (x1.3 / x1.6 / x1.2).
+Modelled night 1 ~49/34/19, night 2 needs 1-2 breaks at typical pace, night 3 ~32/13/-10.
+Fast-forward is now the player's: available any time the clock runs (FAST_FORWARD 20x,
+taskbar "Fast-forward"/"Normal speed", F in the office), never stops on an alert (only at
+the shift's end or when you fall asleep). Office banner shows the acknowledge countdown;
+wallboard beeps every 3 game minutes (every ~2 s at 20x).
+
+First retune after playtest: "dropped too quickly", the clock jump after closing felt wrong,
 the yawn sounded robotic (removed). Now: base 0.45/game min, BODY_CLOCK x1.15 from 02:00,
 x1.35 04:00-06:00, x1.15 to 07:30. Modelled night 1 ~62/51/40% fast/typical/slow, night
 2 needs a coffee at typical pace, night 3 ~46/33/18. No clock jump with the clock running:

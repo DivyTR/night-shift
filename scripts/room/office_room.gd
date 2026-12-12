@@ -44,6 +44,8 @@ var _alert_time := -1.0  # Real seconds since an alert came in while you were aw
 var _alert_text := ""
 var _alert_color := Color.WHITE
 var _alert_beeps := 0
+var _alert_index := -1  # The incident the banner is about, for its SLA countdown.
+var _alert_since := 0.0  # Shift clock when it came in: the wallboard beeps on shift time.
 var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
@@ -142,12 +144,16 @@ func interact() -> String:
 
 
 ## A new alert came in while you're in the office: the wallboard and your laptop flash,
-## a banner says what it is, and the wallboard beeps every 30 s until you open the laptop.
-func notify_alert(text: String, color: Color) -> void:
+## a banner says what it is and how long is left to acknowledge it, and the wallboard
+## beeps every 3 minutes of shift time (every couple of seconds when fast-forwarding)
+## until you open the laptop.
+func notify_alert(text: String, color: Color, index := -1) -> void:
 	_alert_time = 0.0
 	_alert_text = text
 	_alert_color = color
 	_alert_beeps = 0
+	_alert_index = index
+	_alert_since = session.clock if session else 0.0
 
 
 func has_alert() -> bool:
@@ -187,8 +193,9 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _alert_time >= 0.0 and not paused:
 		_alert_time += delta
-		if int(_alert_time / 30.0) > _alert_beeps:
-			_alert_beeps += 1
+		var due := int(((session.clock if session else 0.0) - _alert_since) / 180.0)
+		if due > _alert_beeps:
+			_alert_beeps = due
 			Audio.play("beep", 1.3)
 	var dir := Vector2.ZERO
 	if not _opening and not _talking and not paused:
@@ -343,6 +350,10 @@ func _draw_hud(k: float, cam: int) -> void:
 	# A new alert, top centre, until you open the laptop.
 	if _alert_time >= 0.0:
 		var msg := "New alert on your laptop:  " + _alert_text
+		if session and _alert_index >= 0 and session.sla(_alert_index).tracked:
+			var s: Dictionary = session.sla(_alert_index)
+			msg += "   Acknowledge deadline missed" if s.ack_breached else \
+				"   Acknowledge within " + CaseSession.format_duration(maxf(0.0, s.ack_remaining))
 		var bw := f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 44
 		var br := Rect2((size.x - bw) / 2.0, 18, bw, 34)
 		draw_rect(br, Color(Style.NIGHT, 0.95))
@@ -372,10 +383,10 @@ func _draw_hud(k: float, cam: int) -> void:
 	var help := "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses."
 	var help_color := Color(0.75, 0.78, 0.82, 0.8)
 	if session and session.fast_forward:
-		help = "Waiting for the next alert: the clock is running fast.   Press F to stop."
+		help = "Fast-forwarding: the clock runs %dx.   Press F for normal speed." % int(CaseSession.FAST_FORWARD)
 		help_color = Style.SODIUM
 	elif session and session.can_fast_forward():
-		help = "Nothing open right now.   Press F to wait for the next alert.   E to use things."
+		help = "Move with WASD or the arrow keys.   E to use things.   F to fast-forward.   Esc pauses."
 	draw_string(Style.font("ui"), Vector2(20, size.y - 18), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, help_color)
 
 

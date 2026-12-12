@@ -54,9 +54,10 @@ resets everything.
 6. **Close the incident** with a classification, your response actions (reset password,
    revoke sessions, remove a mailbox rule, block a sender, warn users, disable the account,
    isolate the device, escalate) and a closing comment.
-7. **More incidents arrive during the shift.** With nothing open, the clock keeps
-   running: get a coffee, read your mail, or press *Wait for the next alert* on the
-   taskbar (F in the office) to fast-forward until it comes. The night ends when all
+7. **More incidents arrive during the shift.** The clock keeps running between them: get
+   a coffee, read your mail, or **fast-forward** (taskbar, or F in the office) at 20x.
+   Fast-forward doesn't stop by itself: when an alert comes in it flashes (the office
+   banner shows how long is left to acknowledge it), but its SLA runs at 20x too. The night ends when all
    are closed, or when the day shift arrives at 08:30 and takes over whatever is still
    open (it scores nothing, and an attack left open is an automatic strike).
 

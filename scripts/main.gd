@@ -36,7 +36,7 @@ const TIPS := {
 	"close": "True Positive: an attack. Benign Positive: it happened, but it's legitimate. False Positive: the alert itself is wrong. Only tick the responses that fit.",
 	"debrief": "The report shows what really happened and, for anything you missed, how you could have found it.",
 	"focus": "Your focus is dropping, fastest between 4 and 6 am. Below 45% your eyelids get heavy; below 30% you'll nod off and lose minutes; at zero you fall asleep at the desk. Coffee and the snacks in the fridge help, but they cost a few minutes.",
-	"quiet": "The queue is clear for now, but more alerts are due tonight. The clock keeps running: get a coffee, read your mail, or use Wait for the next alert on the taskbar to fast-forward.",
+	"quiet": "The queue is clear for now, but more alerts are due tonight. The clock keeps running: get a coffee, read your mail, or fast-forward (taskbar, or F in the office). Fast-forward doesn't stop by itself: when an alert comes in, its SLA runs at that speed too.",
 }
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
@@ -148,7 +148,7 @@ func _process(delta: float) -> void:
 	eyelids.active = not night_over and not is_paused()
 	eyelids.dark = not session.lights_on() and not is_in_room()
 	_shake(delta)
-	_clock.text = CaseSession.format_clock(session.clock)
+	_clock.text = CaseSession.format_clock(session.clock) + ("  %dx" % int(CaseSession.FAST_FORWARD) if session.fast_forward else "")
 	_sla_tick += delta
 	if _sla_tick >= 0.25:
 		_sla_tick = 0.0
@@ -752,10 +752,10 @@ func _build_taskbar() -> Control:
 		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat"
 		desktop_icons["chat"].set_badge(chat.unread))
 	h.add_child(VSeparator.new())
-	_wait_btn = Style.button("Wait for the next alert")
+	_wait_btn = Style.button("Fast-forward")
 	_wait_btn.add_theme_font_size_override("font_size", 12)
-	_wait_btn.tooltip_text = "Nothing is open. Fast-forward the clock until the next alert comes in."
-	_wait_btn.pressed.connect(func() -> void: wait_for_next_alert(not session.fast_forward))
+	_wait_btn.tooltip_text = "Run the clock %d times faster until you stop it. Alerts still come in, and their SLAs keep running." % int(CaseSession.FAST_FORWARD)
+	_wait_btn.pressed.connect(func() -> void: set_fast_forward(not session.fast_forward))
 	_wait_btn.visible = false
 	h.add_child(_wait_btn)
 	h.add_child(Style.spacer())
@@ -876,8 +876,8 @@ func _on_fell_asleep() -> void:
 			CaseSession.format_clock(session.clock).left(5), int(m)], Style.RED)
 
 
-## With nothing open, waits for the next alert at FAST_FORWARD speed (or stops waiting).
-func wait_for_next_alert(on := true) -> void:
+## Fast-forwards the shift clock (FAST_FORWARD x) until you stop it, or stops it.
+func set_fast_forward(on := true) -> void:
 	session.fast_forward = on and session.can_fast_forward()
 	_update_wait_button()
 
@@ -885,8 +885,9 @@ func wait_for_next_alert(on := true) -> void:
 func _update_wait_button() -> void:
 	if _wait_btn == null:
 		return
-	_wait_btn.visible = session.can_fast_forward()
-	_wait_btn.text = "Stop waiting" if session.fast_forward else "Wait for the next alert"
+	_wait_btn.visible = started and session.can_fast_forward()
+	_wait_btn.text = "Normal speed" if session.fast_forward else "Fast-forward"
+	_wait_btn.add_theme_color_override("font_color", Style.SODIUM if session.fast_forward else Style.TEXT)
 
 
 ## Your eyes closed for a long moment: minutes went by.
@@ -907,7 +908,7 @@ func _on_incident_arrived(incident_id: String) -> void:
 	_update_wait_button()
 	if room != null and is_in_room():
 		room.notify_alert("%s, %s" % [inc.alert.severity, incident_id],
-			Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
+			Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED), session.index_of(incident_id))
 	_update_wallboard()
 
 

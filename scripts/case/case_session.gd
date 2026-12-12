@@ -42,16 +42,17 @@ const MODES := ["guided", "standard", "expert"]
 const MODE_LABELS := {"guided": "Guided", "standard": "Standard", "expert": "Expert"}
 ## Game seconds per real second while the shift clock runs.
 const TIME_SCALE := 4.0
-## With nothing open, "wait for the next alert" runs the clock this many times faster, so
-## the wait (and the focus it costs) passes visibly instead of in one jump.
-const FAST_FORWARD := 30.0
+## Fast-forward runs the clock this many times faster, any time during the shift, until
+## you stop it: alerts keep coming in and their SLAs keep running. At 20x a Medium alert's
+## 30-minute acknowledgement window lasts about 22 real seconds.
+const FAST_FORWARD := 20.0
 ## Focus: drains as shift time passes, fastest in the small hours; coffee and snacks
 ## restore it but cost shift time. Each night starts from its own "start_focus": the week
 ## wears on you.
-const FOCUS_DRAIN_PER_GAME_MINUTE := 0.45
+const FOCUS_DRAIN_PER_GAME_MINUTE := 0.57
 ## The body clock: [seconds since midnight, drain factor from then on]. Alertness is lowest
 ## in the small hours and bottoms out around 4 to 6 am (CDC/NIOSH shift-work guidance).
-const BODY_CLOCK := [[0, 1.0], [7200, 1.15], [14400, 1.35], [21600, 1.15], [27000, 1.0]]
+const BODY_CLOCK := [[0, 1.0], [7200, 1.3], [14400, 1.6], [21600, 1.2], [27000, 1.0]]
 const FOCUS_DROWSY := 45.0  ## Below this your eyelids get heavy (a warning, nothing more).
 const FOCUS_TIRED := 30.0  ## Below this you nod off now and then and lose minutes.
 const NOD_OFF_MINUTES := 3.0
@@ -105,7 +106,7 @@ var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
 var ended := false
 var paused := false  ## The pause menu is open: the clock stops.
-var fast_forward := false  ## Waiting for the next alert (see FAST_FORWARD); an arrival stops it.
+var fast_forward := false  ## The clock runs FAST_FORWARD times faster until you stop it.
 var rng := RandomNumberGenerator.new()
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
@@ -221,18 +222,18 @@ func analyst_email() -> String:
 	return "%s@haldenrowe.example" % analyst
 
 
-## Advances the shift clock by a real-time delta (no-op when relaxed), faster while you
-## wait for the next alert.
+## Advances the shift clock by a real-time delta (no-op when relaxed), FAST_FORWARD times
+## faster while fast-forwarding.
 func advance(real_seconds: float) -> void:
 	if timed and not ended and not paused and not all_closed():
-		if fast_forward and not can_fast_forward():
-			fast_forward = false
 		_pass_time(real_seconds * TIME_SCALE * (FAST_FORWARD if fast_forward else 1.0))
+	if fast_forward and not can_fast_forward():
+		fast_forward = false
 
 
-## Nothing is open but more alerts are due tonight: you may wait for the next one.
+## Fast-forward is available whenever the shift clock is running.
 func can_fast_forward() -> bool:
-	return timed and not ended and open_count() == 0 and not all_closed()
+	return timed and not ended and not all_closed()
 
 
 func _pass_time(game_seconds: float) -> void:
@@ -313,6 +314,7 @@ func fall_asleep(minutes := -1.0) -> float:
 		return 0.0
 	var m := minutes if minutes > 0.0 else rng.randf_range(SLEEP_MINUTES_MIN, SLEEP_MINUTES_MAX)
 	_pass_time(m * 60.0)
+	fast_forward = false  # You wake with a start.
 	focus = FOCUS_AFTER_SLEEP
 	focus_changed.emit()
 	return m
@@ -386,7 +388,6 @@ func _check_arrivals() -> void:
 	for i in incidents.size():
 		if not _state[i].arrived and float(seconds_of_day(incidents[i].arrives_at)) <= clock:
 			_state[i].arrived = true
-			fast_forward = false
 			incident_arrived.emit(incidents[i].id)
 
 

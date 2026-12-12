@@ -526,28 +526,32 @@ func test_falling_asleep_at_zero() -> void:
 	check(s.sla(0).ack_breached, "long enough to breach an SLA")
 
 
-func test_waiting_for_the_next_alert() -> void:
+func test_fast_forward_is_up_to_you() -> void:
 	var s = _session()
 	s.start("standard", true)
+	check(s.can_fast_forward(), "you can fast-forward any time the clock runs, even with work open")
 	_pin_all_tasks(s, 0)
 	var closed_at: float = s.clock
 	s.close_case("BenignPositive", "", [], 0)
-	check_eq(s.clock, closed_at, "closing doesn't jump the clock any more")
-	check(s.can_fast_forward(), "with nothing open, you can wait for the next alert")
+	check_eq(s.clock, closed_at, "closing doesn't jump the clock")
 	var arrival := float(Session.seconds_of_day(s.incidents[1].arrives_at))
-	s.focus = 80.0
+	s.focus = 90.0
 	s.fast_forward = true
 	s.advance(1.0)
-	check_eq(s.clock - closed_at, Session.TIME_SCALE * Session.FAST_FORWARD, "the clock runs fast while you wait")
+	check_eq(s.clock - closed_at, Session.TIME_SCALE * Session.FAST_FORWARD, "the clock runs fast")
 	var steps := 0
-	while not s.is_arrived(1) and steps < 1000:
-		s.advance(0.5)
+	while not s.is_arrived(1) and steps < 2000:
+		s.advance(0.25)
 		steps += 1
-	check(s.is_arrived(1) and not s.fast_forward, "the next alert stops the wait")
-	check(s.clock - arrival < Session.TIME_SCALE * Session.FAST_FORWARD, "close to when it arrived")
-	check(s.focus < 80.0 - 20.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE, "the wait still tires you: %.1f" % s.focus)
-	check(not s.can_fast_forward(), "no waiting with an incident open")
-
+	check(s.is_arrived(1) and s.fast_forward, "an alert comes in, and fast-forward keeps going: that's on you")
+	s.advance(31.0 * 60.0 / (Session.TIME_SCALE * Session.FAST_FORWARD))
+	check(s.sla(1).ack_breached, "forget it for half an hour of shift time and the SLA is gone")
+	check(s.focus < 90.0 - 40.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE, "and the time still tired you: %.1f" % s.focus)
+	s.fast_forward = false
+	var t: float = s.clock
+	s.advance(1.0)
+	check_eq(s.clock - t, Session.TIME_SCALE, "normal speed again")
+	check(arrival > closed_at, "sanity")
 
 func test_nodding_off_when_tired() -> void:
 	var s = _session()

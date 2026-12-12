@@ -70,13 +70,15 @@ func _pin_tasks_via_ui(i: int) -> void:
 		check(index >= 0 and main.logs.pin_result_row(index), "%s pinned via UI" % cp.id)
 
 
-## With nothing open, presses Wait for the next alert and lets the clock run until it comes.
+## With nothing open, fast-forwards until the next alert comes in, then back to normal speed.
 func _wait_for_next_alert() -> void:
-	main.wait_for_next_alert()
+	var before: int = main.session.arrived_indices().size()
+	main.set_fast_forward(true)
 	var guard := 0
-	while main.session.fast_forward and guard < 4000:
+	while main.session.arrived_indices().size() == before and main.session.fast_forward and guard < 4000:
 		main.session.advance(0.25)
 		guard += 1
+	main.set_fast_forward(false)
 
 
 func _close_all_correctly() -> void:
@@ -435,7 +437,7 @@ func test_night_one_through_ui() -> void:
 	_pin_tasks_via_ui(0)
 	var d1: Dictionary = main.close_with("BenignPositive", "Travel.")
 	check_eq(d1.star_count, 3, "Lena: three stars")
-	check(arrived.is_empty() and main._wait_btn.visible, "nothing new yet: the taskbar offers to wait")
+	check(arrived.is_empty() and main._wait_btn.visible, "nothing new yet: the taskbar offers to fast-forward")
 	_wait_for_next_alert()
 	check_eq(arrived, ["ALR-10443"], "the Iceland alert arrives after the wait")
 	check_eq(main.room.open_incidents, 1, "wallboard shows the new incident")
