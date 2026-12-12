@@ -493,7 +493,9 @@ func test_focus_drains_and_coffee_restores() -> void:
 	s.focus = 90.0
 	check(s.drink_coffee() != "", "no coffee when already alert")
 	var start: float = s.clock
-	s.advance(60.0 * 60.0 / Session.TIME_SCALE)  # one game hour from 02:31
+	s.advance(40.0 * 60.0 / Session.TIME_SCALE)  # one game hour from 02:31, walking about
+	s.motion()  # midway, so the lights stay on
+	s.advance(20.0 * 60.0 / Session.TIME_SCALE)
 	var expected: float = 90.0 - 29.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3 - 31.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3
 	check(absf(s.focus - expected) < 0.5, "drains per game minute, by the body clock: %.1f" % s.focus)
 	var before: float = s.clock
@@ -573,6 +575,26 @@ func test_snacks_steady_you() -> void:
 	check(absf(s.drain_rate(t) - steady_rate * 2.0) < 0.001, "the drain is halved while steady")
 	check_eq(s.eat_snack(), "", "a second snack")
 	check(s.eat_snack() != "", "but only two a night")
+
+
+func test_motion_sensor_lights() -> void:
+	var s = _session()
+	s.start("standard", true)
+	check(s.lights_on(), "lights on at the start")
+	var changes: Array = []
+	s.lights_changed.connect(func(on: bool) -> void: changes.append(on))
+	var t: float = s.clock + 60.0
+	var lit_rate: float = s.drain_rate(t)
+	s.advance((Session.LIGHTS_TIMEOUT_MINUTES + 1.0) * 60.0 / Session.TIME_SCALE)
+	check(not s.lights_on() and changes == [false], "they switch off when nobody walks around")
+	s.motion()
+	check(s.lights_on() and changes == [false, true], "walking turns them back on")
+	s.last_motion = -99999.0
+	check(absf(s.drain_rate(t) - lit_rate * Session.DARK_DRAIN_FACTOR) < 0.001, "the dark drains focus faster")
+	var relaxed = _session()
+	relaxed.start("standard", false)
+	relaxed.last_motion = -99999.0
+	check(relaxed.lights_on(), "never with the clock relaxed")
 
 
 func test_relaxed_mode_keeps_focus() -> void:

@@ -42,6 +42,7 @@ var _alert_time := -1.0  # Real seconds since an alert came in while you were aw
 var _alert_text := ""
 var _alert_color := Color.WHITE
 var _alert_beeps := 0
+var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
 var spots := {
@@ -196,6 +197,12 @@ func _process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			dir.y += 1
 	_moving = dir != Vector2.ZERO
+	_lights_back += delta
+	if _moving and session:
+		if not session.lights_on():
+			_lights_back = 0.0
+			Audio.play("click", 0.5)
+		session.motion()
 	if _moving:
 		if dir.x != 0:
 			facing = signf(dir.x)
@@ -235,6 +242,7 @@ func _draw() -> void:
 	draw_texture(_bg, Vector2.ZERO)
 	_draw_dynamic()
 	_draw_people()
+	_draw_darkness()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_hud(k, cam)
 
@@ -269,6 +277,18 @@ func _draw_dynamic() -> void:
 	Sprites.text(self, worst_severity.to_upper() if open_incidents > 0 else "CLEAR", Vector2(386, 56), sev)
 	var t := session.clock if session else 9060.0
 	Sprites.text(self, CaseSession.format_clock(t).left(5), Vector2(245, 34), Color("e0a43a"))
+
+
+## Lights off: the room goes dark but for your laptop's glow. Coming back on, they flicker.
+func _draw_darkness() -> void:
+	var dark := session != null and not session.lights_on()
+	var flicker := _lights_back < 0.5 and fmod(_lights_back, 0.2) < 0.1
+	if not dark and not flicker:
+		return
+	draw_rect(Rect2(0, 0, WORLD_W, VIEW.y), Color(0.02, 0.03, 0.07, 0.62))
+	for i in 4:
+		var r := 10 + i * 9
+		draw_rect(Rect2(DESK_X - r, 92 - r * 0.6, r * 2, r * 1.2), Color(0.25, 0.6, 0.55, 0.05))
 
 
 func _draw_people() -> void:

@@ -144,6 +144,7 @@ func _process(delta: float) -> void:
 		return
 	session.advance(delta)
 	eyelids.active = not night_over and not is_paused()
+	eyelids.dark = not session.lights_on() and not is_in_room()
 	_shake(delta)
 	_clock.text = CaseSession.format_clock(session.clock)
 	_sla_tick += delta
@@ -444,6 +445,10 @@ func _build() -> void:
 	debrief.setup()
 	debrief.continue_requested.connect(_on_debrief_continue)
 	session.incident_arrived.connect(_on_incident_arrived)
+	session.lights_changed.connect(func(on: bool) -> void:
+		if not on:
+			Audio.play("click", 0.5)
+			toast("The office lights clicked off: nobody's walked around for a while. The dark makes you sleepier.", Style.AMBER))
 	session.shift_ended.connect(func() -> void: end_night.call_deferred())
 	add_child(debrief)
 	_build_toast()

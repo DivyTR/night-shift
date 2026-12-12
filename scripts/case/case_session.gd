@@ -65,6 +65,10 @@ const SNACKS := ["the cereal bar", "the banana"]
 const SNACK_FOCUS := 15.0
 const SNACK_MINUTES := 4.0
 const SNACK_STEADY_MINUTES := 40.0
+## Motion-sensor lights: they switch off when nobody has walked around the office for this
+## long (sitting at a laptop doesn't count), and the dark makes you sleepier.
+const LIGHTS_TIMEOUT_MINUTES := 45.0
+const DARK_DRAIN_FACTOR := 1.25
 ## Results shown to the player are capped.
 const DISPLAY_ROW_LIMIT := 200
 
@@ -74,6 +78,7 @@ signal incident_arrived(incident_id: String)
 signal active_changed
 signal focus_changed
 signal shift_ended  ## The day shift took over with work still open (timed mode only).
+signal lights_changed(on: bool)  ## The office's motion-sensor lights went off or came back on.
 
 var data: Dictionary = {}
 var tables: Dictionary = {}
@@ -89,6 +94,8 @@ var coffees := 0
 var snacks := 0
 var jitters_until := -1.0  ## Shift clock until which your hands shake.
 var steady_until := -1.0  ## Shift clock until which a snack slows the drain.
+var last_motion := 0.0  ## Shift clock when you last walked around the office.
+var _lights_were_on := true
 var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
 var ended := false
@@ -157,6 +164,8 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	snacks = 0
 	jitters_until = -1.0
 	steady_until = -1.0
+	last_motion = clock
+	_lights_were_on = true
 	return ""
 
 
@@ -221,6 +230,7 @@ func _pass_time(game_seconds: float) -> void:
 		focus = maxf(0.0, focus - _drain(start, clock))
 		if int(before) != int(focus):
 			focus_changed.emit()
+		_check_lights()
 	_check_arrivals()
 	if timed and not ended and clock >= shift_end:
 		ended = true
@@ -235,7 +245,27 @@ func drain_rate(t: float) -> float:
 			f = float(entry[1])
 	if t < steady_until:
 		f *= 0.5
+	if timed and t - last_motion >= LIGHTS_TIMEOUT_MINUTES * 60.0:
+		f *= DARK_DRAIN_FACTOR
 	return FOCUS_DRAIN_PER_GAME_MINUTE * f
+
+
+## Whether the office lights are on: someone walked around recently (always, when relaxed).
+func lights_on() -> bool:
+	return not timed or clock - last_motion < LIGHTS_TIMEOUT_MINUTES * 60.0
+
+
+## You walked around the office: the lights come (back) on.
+func motion() -> void:
+	last_motion = clock
+	_check_lights()
+
+
+func _check_lights() -> void:
+	var on := lights_on()
+	if on != _lights_were_on:
+		_lights_were_on = on
+		lights_changed.emit(on)
 
 
 ## Focus lost between two shift times, a game minute at a time.
