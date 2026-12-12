@@ -104,6 +104,18 @@ Built from easiest to hardest, each in its own commit:
 - [ ] Playtest all of it (the owner)
 - [ ] Listen to the sound on real speakers: levels are guesses
 
+## Sprint 9: life off the laptop (current)
+
+- [x] Focus rebalance: body clock, no free waits, nights start more tired
+- [x] Alerts you can hear from the office (wallboard, banner, beeps)
+- [x] Heavy eyelids, yawns, nodding off (with a Settings switch for the effects)
+- [x] Coffee jitters after a 4th cup; snacks from the fridge
+- [x] Motion-sensor lights
+- [x] Dawn through the window
+- [ ] Playtest: is the drain right? Are blinks helpful or annoying?
+- [ ] Later, with nights 4-5: a desk phone that rings, Dev visiting your desk, the server
+      room door, an evidence corkboard
+
 ## Candidates for later (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline

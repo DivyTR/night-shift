@@ -91,6 +91,8 @@ scripts/ui/pause_menu.gd        Esc / taskbar Pause: resume, settings, leave the
 scripts/ui/tip_card.gd          Bottom-left tips, once per screen (main.TIPS)
 scripts/ui/intel_page.gd        Threat intel page (night 3+): verdict, facts, hits in logs
 scripts/ui/seal.gd              A commendation seal on the rota
+scripts/ui/eyelids.gd           Tiredness overlay: blinks, vignette, dark-office dimming;
+                                emits nodded_off (main calls session.nod_off)
 scripts/ui/style.gd             The design system: palettes, fonts, Theme, widget helpers,
                                 paper helpers (paper_sheet, letterhead, form_field, rule)
 scripts/ui/title_screen.gd      Title: pixel-art street at night (320x180, drawn in code), the
@@ -266,11 +268,25 @@ They never touch the verdict. Clean sweep (commendation) requires no hints. Star
 Right call (classification AND no response mistakes); Thorough (all tasks); Clean (no noise AND at least half the
 tasks evidenced; this closed a guess-and-pin-one exploit). SLA is not a star.
 
-### Focus, username
+### Focus, username (sprint 9 rebalance)
 
-Focus 100 -> drains 0.9/game minute; < 25 = tired: time x1.5. Coffee +45, costs 3 game
-minutes, refused above 85. Relaxed mode: no drain. Username cleaned by
-`CaseSession.clean_username` and stored in `session.analyst`.
+Owner feedback: the meter rarely dropped below half before a night was done. Cause: the
+clock skip after closing everything (waiting for the next alert) drained nothing. Now:
+base 0.6/game minute x the body clock (BODY_CLOCK: x1.3 from 02:00, x1.6 04:00-06:00,
+x1.2 to 07:30; CDC/NIOSH shift-work material puts the alertness low at about 4-6 am,
+sleepiness 2-6 am), skipped time drains too, nights start at 90/85/80/80/75
+(`start_focus`, START_FOCUS in the generator). Modelled (python, in the sprint): night 1
+ends ~47/31/15 for fast/typical/slow play without a break; night 2 needs 1-3 breaks;
+night 3 about 1. "Typical" pace is an estimate, not measured: tune after playtests.
+
+Thresholds: < 40 drowsy (eyelids: blink every 14-24 s, partial), < 25 tired (time x1.5,
+blinks every 7-12 s, full), < 10 nodding (some blinks become a 3.2 s blackout and
+`nod_off()` skips 3 minutes). Coffee +40, 3 min, refused above 85; a 4th coffee =
+jitters for 20 game min (screen trembles in bursts). Snacks (fridge): 2 a night, +15,
+half drain for 40 min, 4 min. Motion-sensor lights: off after 45 game min without
+walking (`motion()` from the room), drain x1.25 in the dark. None of it applies with the
+clock relaxed. Eyelids/jitters drawing obeys `Settings.screen_effects`; nods still
+happen. Username cleaned by `CaseSession.clean_username` and stored in `session.analyst`.
 
 ### Modes and SLA
 
@@ -352,6 +368,15 @@ secondary content, fewer borders, hand-picked type sizes.
   already stops players and frees the host.
 - Sound levels and timbres were never heard by a person: everything is synthesised and
   only checked for clipping. Ask the owner how it sounds.
+- Audio buses MUST be in default_bus_layout.tres. On the web, Godot plays samples through
+  its own Web Audio bus graph built from the startup layout; buses added at runtime were
+  silent (every sound started, output peak 0; found by instrumenting Web Audio in
+  Playwright: wrap AudioNode.connect, tap the destination with an AnalyserNode).
+- To QA late-night states in the browser, export a throwaway build with a temporary
+  line in main.start_shift (session.clock / focus / last_motion), then restore main.gd.
+  Never commit those lines.
+- Dialogue option buttons linger a frame after replacement: use room.option_count() /
+  _live_options(), not _dlg_options.get_child_count().
 - Export only after tests pass; the web build is ~38 MB wasm (too big for artifacts).
 
 ## Playtest feedback so far (from the owner)

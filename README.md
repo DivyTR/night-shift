@@ -37,9 +37,9 @@ username, difficulty and clock are fixed for the week; *Start a new week* on the
 resets everything.
 
 1. **The office** (pixel art): walk with WASD or the arrow keys and press **E** to use
-   things: your laptop, the coffee machine, Dev the warehouse supervisor, the doors.
-   *Close laptop* on the taskbar takes you back. Focus drains through the night;
-   coffee restores it but costs a few minutes, and when you're tired time runs faster.
+   things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor, the
+   doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard
+   while you're away from the desk.
 2. **Sign in** at the lock screen with a username, a difficulty and whether the shift clock
    runs. The desktop has three apps: double-click Nightjar SIEM, Mail or Chat to open it.
    Windows can be minimised or closed; the taskbar shows what's running.
@@ -59,6 +59,21 @@ resets everything.
    scores nothing).
 
 Logs arrive as they happen: the SIEM only holds data up to the shift clock.
+
+### Staying awake
+
+Focus drains as the shift goes on, fastest between 4 and 6 am, when alertness is at its
+lowest, and each night of the week starts a little more tired. Below 40% your eyelids
+get heavy (the screen slowly blinks, with the odd yawn); below 25% time runs faster
+because you're slower; near empty you nod off and lose minutes.
+
+- **Coffee** (kitchen): +40 focus for 3 minutes of the shift. A fourth cup in one night
+  gives you the shakes.
+- **A snack** (fridge, two a night): +15 focus and half-speed drain for 40 minutes.
+- **Walk around now and then:** the motion-sensor lights switch off if nobody moves for
+  45 game minutes, and the dark makes you sleepier.
+
+Settings can turn the on-screen effects (blinking, shaking) off.
 
 ### Help on the night
 

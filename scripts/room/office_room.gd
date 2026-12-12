@@ -34,6 +34,7 @@ var _time := 0.0
 var _opening := false
 var _bg: ImageTexture
 var _dawn: ImageTexture  # The window's sky at sunrise, faded in as the morning comes.
+var _dark: ImageTexture  # The room with the lights off: dark, but for a pool of laptop light.
 var _dialogue: Control
 var _dlg_name: Label
 var _dlg_text: RichTextLabel
@@ -47,8 +48,8 @@ var _lights_back := 9.0  # Real seconds since the lights came back on (they flic
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
 var spots := {
-	"coffee": {"pos": Vector2(36, 132), "reach": Vector2(26, 22), "prompt": "Make a coffee"},
-	"fridge": {"pos": Vector2(78, 132), "reach": Vector2(12, 22), "prompt": "Open the fridge"},
+	"coffee": {"pos": Vector2(36, 132), "reach": Vector2(20, 22), "prompt": "Make a coffee"},
+	"fridge": {"pos": Vector2(78, 132), "reach": Vector2(15, 22), "prompt": "Open the fridge"},
 	"dev": {"pos": Vector2(112, 140), "reach": Vector2(18, 20), "prompt": "Talk to Dev"},
 	"window": {"pos": Vector2(150, 128), "reach": Vector2(30, 8), "prompt": "Look outside"},
 	"laptop": {"pos": Vector2(DESK_X, 132), "reach": Vector2(34, 24), "prompt": "Use laptop"},
@@ -299,10 +300,9 @@ func _draw_darkness() -> void:
 	var flicker := _lights_back < 0.5 and fmod(_lights_back, 0.2) < 0.1
 	if not dark and not flicker:
 		return
-	draw_rect(Rect2(0, 0, WORLD_W, VIEW.y), Color(0.02, 0.03, 0.07, 0.62))
-	for i in 4:
-		var r := 10 + i * 9
-		draw_rect(Rect2(DESK_X - r, 92 - r * 0.6, r * 2, r * 1.2), Color(0.25, 0.6, 0.55, 0.05))
+	if _dark == null:
+		_dark = ImageTexture.create_from_image(_paint_darkness())
+	draw_texture_rect(_dark, Rect2(0, 0, WORLD_W, VIEW.y), false)
 
 
 func _draw_people() -> void:
@@ -558,6 +558,19 @@ func _paint_window(img: Image) -> void:
 	img.fill_rect(Rect2i(178, 28, 3, 3), P.sky_high)
 	img.fill_rect(Rect2i(149, 20, 2, 64), P.frame)
 	img.fill_rect(Rect2i(102, 84, 96, 3), P.trim)
+
+
+## The darkness when the lights are off, at half resolution: shade everywhere except a soft
+## pool of light from your laptop over the desk. Painted the first time it's needed.
+func _paint_darkness() -> Image:
+	var img := Image.create(WORLD_W / 2, VIEW.y / 2, false, Image.FORMAT_RGBA8)
+	var shade := Color(0.02, 0.03, 0.07)
+	var glow := Vector2(DESK_X, 96)
+	for y in img.get_height():
+		for x in img.get_width():
+			var d := Vector2((x * 2 - glow.x) * 0.75, (y * 2 - glow.y) * 1.5).length()
+			img.set_pixel(x, y, Color(shade, 0.68 * smoothstep(8.0, 75.0, d)))
+	return img
 
 
 ## The window glass at sunrise: only the sky (and moon) pixels change, so the skyline
