@@ -35,7 +35,8 @@ const TIPS := {
 	"pin": "Pinned evidence shows on the incident. Each task you back with evidence scores points; unrelated rows cost points.",
 	"close": "True Positive: an attack. Benign Positive: it happened, but it's legitimate. False Positive: the alert itself is wrong. Only tick the responses that fit.",
 	"debrief": "The report shows what really happened and, for anything you missed, how you could have found it.",
-	"focus": "Your focus is dropping, fastest between 4 and 6 am. Below 40% your eyelids get heavy; near empty you'll nod off. A coffee in the kitchen helps, but it costs a few minutes of the shift.",
+	"focus": "Your focus is dropping, fastest between 4 and 6 am. Below 45% your eyelids get heavy; below 30% you'll nod off and lose minutes; at zero you fall asleep at the desk. Coffee and the snacks in the fridge help, but they cost a few minutes.",
+	"quiet": "The queue is clear for now, but more alerts are due tonight. The clock keeps running: get a coffee, read your mail, or use Wait for the next alert on the taskbar to fast-forward.",
 }
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
@@ -67,6 +68,7 @@ var room: OfficeRoom
 var week: WeekView
 var review: NightReview
 var eyelids: Eyelids
+var _wait_btn: Button
 var _shake_t := 0.0
 var pause_menu: PauseMenu
 var tip_card: TipCard
@@ -151,6 +153,7 @@ func _process(delta: float) -> void:
 	if _sla_tick >= 0.25:
 		_sla_tick = 0.0
 		incidents.update_sla()
+		_update_wait_button()
 		var state := ""
 		for pair: Array in [[session.is_tired(), "tired"], [session.is_drowsy(), "drowsy"],
 				[session.is_jittery(), "jittery"], [session.is_steady(), "steady"]]:
@@ -242,7 +245,6 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	incidents.apply_mode()
 	started = true
 	tip("desktop")
-	Audio.warm("yawn")  # Slow to generate: do it now, not in the middle of a blink.
 	_clock.text = CaseSession.format_clock(session.clock)
 	if not timed:
 		_clock.tooltip_text = "Shift time (UTC), paused: relaxed mode"
@@ -489,6 +491,7 @@ func _build() -> void:
 	eyelids = Eyelids.new()
 	eyelids.session = session
 	eyelids.nodded_off.connect(_on_nodded_off)
+	eyelids.fell_asleep.connect(_on_fell_asleep)
 	add_child(eyelids)
 	incidents.incident_opened.connect(func() -> void: tip("incident"))
 	session.pins_changed.connect(func() -> void:
@@ -748,6 +751,13 @@ func _build_taskbar() -> Control:
 	chat.changed.connect(func() -> void:
 		chat_btn.text = "Chat (%d)" % chat.unread if chat.unread > 0 else "Chat"
 		desktop_icons["chat"].set_badge(chat.unread))
+	h.add_child(VSeparator.new())
+	_wait_btn = Style.button("Wait for the next alert")
+	_wait_btn.add_theme_font_size_override("font_size", 12)
+	_wait_btn.tooltip_text = "Nothing is open. Fast-forward the clock until the next alert comes in."
+	_wait_btn.pressed.connect(func() -> void: wait_for_next_alert(not session.fast_forward))
+	_wait_btn.visible = false
+	h.add_child(_wait_btn)
 	h.add_child(Style.spacer())
 	h.add_child(Style.label("●", 9, Style.OK))
 	h.add_child(Style.label("VPN", 12, Style.MUTED))
@@ -819,6 +829,9 @@ func _on_investigate(query: String) -> void:
 func _on_close_confirmed(classification: String, comment: String, actions: Array) -> void:
 	var d := session.close_case(classification, comment, actions)
 	debrief.show_report(d, session.all_closed())
+	_update_wait_button()
+	if session.can_fast_forward():
+		tip("quiet")
 	chat.on_closed(d)
 	_update_wallboard()
 
@@ -855,6 +868,27 @@ func _shake(delta: float) -> void:
 		position = Vector2.ZERO
 
 
+## Out of focus: you slept at the desk.
+func _on_fell_asleep() -> void:
+	var m := session.fall_asleep()
+	if m > 0.0:
+		toast("You fell asleep at your desk and woke up at %s, %d minutes later." % [
+			CaseSession.format_clock(session.clock).left(5), int(m)], Style.RED)
+
+
+## With nothing open, waits for the next alert at FAST_FORWARD speed (or stops waiting).
+func wait_for_next_alert(on := true) -> void:
+	session.fast_forward = on and session.can_fast_forward()
+	_update_wait_button()
+
+
+func _update_wait_button() -> void:
+	if _wait_btn == null:
+		return
+	_wait_btn.visible = session.can_fast_forward()
+	_wait_btn.text = "Stop waiting" if session.fast_forward else "Wait for the next alert"
+
+
 ## Your eyes closed for a long moment: minutes went by.
 func _on_nodded_off() -> void:
 	if session.nod_off():
@@ -870,6 +904,7 @@ func _on_incident_arrived(incident_id: String) -> void:
 	Audio.play("alert_high" if inc.alert.severity == "High" else "alert")
 	toast("New %s incident %s: %s" % [str(inc.alert.severity).to_lower(), incident_id, inc.alert.rule],
 		Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
+	_update_wait_button()
 	if room != null and is_in_room():
 		room.notify_alert("%s, %s" % [inc.alert.severity, incident_id],
 			Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))

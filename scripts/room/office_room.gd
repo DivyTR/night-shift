@@ -229,6 +229,10 @@ func _gui_input(event: InputEvent) -> void:
 			and event.keycode in [KEY_E, KEY_ENTER, KEY_SPACE]:
 		interact()
 		accept_event()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F \
+			and session and session.can_fast_forward():
+		session.fast_forward = not session.fast_forward
+		accept_event()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
 
@@ -365,8 +369,14 @@ func _draw_hud(k: float, cam: int) -> void:
 		draw_string(f, o + Vector2(216, 46), "jittery", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e0a43a"))
 	elif session != null and session.is_steady():
 		draw_string(f, o + Vector2(216, 46), "steady", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("3fb68b"))
-	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses.",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.78, 0.82, 0.8))
+	var help := "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses."
+	var help_color := Color(0.75, 0.78, 0.82, 0.8)
+	if session and session.fast_forward:
+		help = "Waiting for the next alert: the clock is running fast.   Press F to stop."
+		help_color = Style.SODIUM
+	elif session and session.can_fast_forward():
+		help = "Nothing open right now.   Press F to wait for the next alert.   E to use things."
+	draw_string(Style.font("ui"), Vector2(20, size.y - 18), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, help_color)
 
 
 # --- Dialogue ------------------------------------------------------------------------

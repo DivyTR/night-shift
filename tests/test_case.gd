@@ -496,7 +496,7 @@ func test_focus_drains_and_coffee_restores() -> void:
 	s.advance(40.0 * 60.0 / Session.TIME_SCALE)  # one game hour from 02:31, walking about
 	s.motion()  # midway, so the lights stay on
 	s.advance(20.0 * 60.0 / Session.TIME_SCALE)
-	var expected: float = 90.0 - 29.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3 - 31.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3
+	var expected: float = 90.0 - 60.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * Session.BODY_CLOCK[1][1]  # 02:31-03:31
 	check(absf(s.focus - expected) < 0.5, "drains per game minute, by the body clock: %.1f" % s.focus)
 	var before: float = s.clock
 	check_eq(s.drink_coffee(), "", "coffee when tired enough")
@@ -512,34 +512,51 @@ func test_body_clock_is_lowest_before_dawn() -> void:
 	check(s.drain_rate(8 * 3600) < s.drain_rate(5 * 3600), "it eases off towards morning")
 
 
-func test_waiting_for_the_next_alert_still_tires_you() -> void:
+func test_falling_asleep_at_zero() -> void:
 	var s = _session()
 	s.start("standard", true)
-	s.focus = 80.0
-	_pin_all_tasks(s, 0)
-	s.close_case("BenignPositive", "", [], 0)  # Nothing open: the clock skips to 03:19.
-	check(s.clock >= float(Session.seconds_of_day(s.incidents[1].arrives_at)), "the clock skipped ahead")
-	check(s.focus < 80.0 - 40.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE, "and the wait drained focus: %.1f" % s.focus)
-
-
-func test_tired_time_runs_faster() -> void:
-	var s = _session()
-	s.start("standard", true)
-	s.focus = 10.0
-	check(s.is_tired(), "tired below the threshold")
-	var before: float = s.clock
-	s.advance(10.0)
-	check_eq(s.clock - before, 10.0 * Session.TIME_SCALE * Session.TIRED_TIME_FACTOR, "time runs faster when tired")
-
-
-func test_nodding_off_only_when_nearly_empty() -> void:
-	var s = _session()
-	s.start("standard", true)
-	s.focus = 30.0
-	check(not s.nod_off(), "you don't nod off at 30%")
 	s.focus = 5.0
+	check_eq(s.fall_asleep(), 0.0, "you don't fall asleep with focus left")
+	s.focus = 0.0
 	var before: float = s.clock
-	check(s.nod_off(), "you can at 5%")
+	var m: float = s.fall_asleep()
+	check(m >= Session.SLEEP_MINUTES_MIN and m <= Session.SLEEP_MINUTES_MAX, "at zero you sleep %.0f minutes" % m)
+	check(absf(s.clock - before - m * 60.0) < 0.01, "and the clock moves on")
+	check_eq(s.focus, Session.FOCUS_AFTER_SLEEP, "you wake up groggy")
+	check(s.sla(0).ack_breached, "long enough to breach an SLA")
+
+
+func test_waiting_for_the_next_alert() -> void:
+	var s = _session()
+	s.start("standard", true)
+	_pin_all_tasks(s, 0)
+	var closed_at: float = s.clock
+	s.close_case("BenignPositive", "", [], 0)
+	check_eq(s.clock, closed_at, "closing doesn't jump the clock any more")
+	check(s.can_fast_forward(), "with nothing open, you can wait for the next alert")
+	var arrival := float(Session.seconds_of_day(s.incidents[1].arrives_at))
+	s.focus = 80.0
+	s.fast_forward = true
+	s.advance(1.0)
+	check_eq(s.clock - closed_at, Session.TIME_SCALE * Session.FAST_FORWARD, "the clock runs fast while you wait")
+	var steps := 0
+	while not s.is_arrived(1) and steps < 1000:
+		s.advance(0.5)
+		steps += 1
+	check(s.is_arrived(1) and not s.fast_forward, "the next alert stops the wait")
+	check(s.clock - arrival < Session.TIME_SCALE * Session.FAST_FORWARD, "close to when it arrived")
+	check(s.focus < 80.0 - 20.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE, "the wait still tires you: %.1f" % s.focus)
+	check(not s.can_fast_forward(), "no waiting with an incident open")
+
+
+func test_nodding_off_when_tired() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.focus = 35.0
+	check(not s.nod_off(), "you don't nod off at 35%")
+	s.focus = 25.0
+	var before: float = s.clock
+	check(s.nod_off(), "you can below 30%")
 	check_eq(s.clock - before, Session.NOD_OFF_MINUTES * 60.0, "and minutes go by")
 	var relaxed = _session()
 	relaxed.start("standard", false)

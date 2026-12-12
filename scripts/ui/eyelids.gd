@@ -1,15 +1,16 @@
 extends Control
 ## Tiredness, on screen. Below CaseSession.FOCUS_DROWSY your eyelids get heavy: every so
-## often the screen slowly closes and opens again, sometimes with a yawn. Tired, the blinks
-## come faster and close all the way; nearly out of focus, some of them become a nod: a
-## longer blackout that costs a few minutes of the shift (main calls CaseSession.nod_off on
-## `nodded_off`). The edges darken as focus drops, and when the office lights are off.
-## Never takes input. Settings.screen_effects turns the drawing off; nods still happen.
+## often the screen slowly closes part way and opens again (a warning). Below FOCUS_TIRED
+## the blinks close fully and some become a nod: a longer blackout that costs a few minutes
+## (main calls CaseSession.nod_off on `nodded_off`), more often the lower you go. At zero
+## you fall asleep at the desk (`fell_asleep`; CaseSession.fall_asleep). The edges darken
+## as focus drops, and when the office lights are off. Never takes input.
+## Settings.screen_effects turns the drawing off; nods and sleep still happen.
 
 signal nodded_off
+signal fell_asleep
 
 const CaseSession := preload("res://scripts/case/case_session.gd")
-const Audio := preload("res://scripts/audio/audio.gd")
 const Settings := preload("res://scripts/case/settings.gd")
 
 const LID := Color(0.02, 0.015, 0.025)
@@ -23,7 +24,8 @@ var _t := -1.0  # Seconds into the current blink; -1 while your eyes are open.
 var _len := 1.2
 var _depth := 0.0  # How far the lids close, 0-1.
 var _nod := false
-var _nod_sent := false
+var _sleep := false
+var _sent := false
 var _vignette: GradientTexture2D
 
 
@@ -60,7 +62,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	var f := session.focus
-	if _t < 0.0:
+	if _t < 0.0 and f <= 0.0:
+		_start_sleep()
+	elif _t < 0.0:
 		if f < CaseSession.FOCUS_DROWSY:
 			_wait -= delta
 			if _wait <= 0.0:
@@ -69,9 +73,12 @@ func _process(delta: float) -> void:
 			_wait = maxf(_wait, 4.0)
 	else:
 		_t += delta
-		if _nod and not _nod_sent and _t >= _len * 0.4:
-			_nod_sent = true  # Fully closed: the minutes go now, so the clock has moved when you wake.
-			nodded_off.emit()
+		if (_nod or _sleep) and not _sent and _t >= _len * 0.4:
+			_sent = true  # Fully closed: the minutes go now, so the clock has moved when you wake.
+			if _sleep:
+				fell_asleep.emit()
+			else:
+				nodded_off.emit()
 		if _t >= _len:
 			_t = -1.0
 			_wait = _interval(session.focus)
@@ -80,8 +87,11 @@ func _process(delta: float) -> void:
 
 func _start(f: float) -> void:
 	_t = 0.0
-	_nod = f < CaseSession.FOCUS_NODDING and rng.randf() < 0.45
-	_nod_sent = false
+	_sleep = false
+	_sent = false
+	# Below FOCUS_TIRED a blink may become a nod: 1 in 4 at 30%, more than half near zero.
+	var nod_chance := lerpf(0.25, 0.55, clampf((CaseSession.FOCUS_TIRED - f) / CaseSession.FOCUS_TIRED, 0.0, 1.0))
+	_nod = f < CaseSession.FOCUS_TIRED and rng.randf() < nod_chance
 	if _nod:
 		_len = 3.2
 		_depth = 1.0
@@ -90,24 +100,30 @@ func _start(f: float) -> void:
 		_depth = 1.0
 	else:
 		_len = 1.2
-		_depth = lerpf(0.45, 0.85, clampf((CaseSession.FOCUS_DROWSY - f) / (CaseSession.FOCUS_DROWSY - CaseSession.FOCUS_TIRED), 0.0, 1.0))
-	if not _nod and rng.randf() < (0.3 if f < CaseSession.FOCUS_TIRED else 0.2):
-		Audio.play("yawn")
+		_depth = lerpf(0.4, 0.8, clampf((CaseSession.FOCUS_DROWSY - f) / (CaseSession.FOCUS_DROWSY - CaseSession.FOCUS_TIRED), 0.0, 1.0))
+
+
+## Out of focus: the eyes close for a long time.
+func _start_sleep() -> void:
+	_t = 0.0
+	_nod = false
+	_sleep = true
+	_sent = false
+	_len = 5.0
+	_depth = 1.0
 
 
 func _interval(f: float) -> float:
-	if f < CaseSession.FOCUS_NODDING:
-		return rng.randf_range(5.0, 9.0)
 	if f < CaseSession.FOCUS_TIRED:
-		return rng.randf_range(7.0, 12.0)
+		return rng.randf_range(8.0, 13.0)
 	return rng.randf_range(14.0, 24.0)
 
 
 ## How closed the eyes are, 0-1, over the blink: down, a hold (longer for a nod), up.
 func _closure() -> float:
 	var p := _t / _len
-	var down := 0.25 if _nod else 0.35
-	var up := 0.8 if _nod else 0.55
+	var down := 0.25 if _nod or _sleep else 0.35
+	var up := 0.8 if _nod or _sleep else 0.55
 	if p < down:
 		return smoothstep(0.0, 1.0, p / down)
 	if p < up:

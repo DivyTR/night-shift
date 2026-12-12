@@ -70,6 +70,15 @@ func _pin_tasks_via_ui(i: int) -> void:
 		check(index >= 0 and main.logs.pin_result_row(index), "%s pinned via UI" % cp.id)
 
 
+## With nothing open, presses Wait for the next alert and lets the clock run until it comes.
+func _wait_for_next_alert() -> void:
+	main.wait_for_next_alert()
+	var guard := 0
+	while main.session.fast_forward and guard < 4000:
+		main.session.advance(0.25)
+		guard += 1
+
+
 func _close_all_correctly() -> void:
 	for i in main.session.incidents.size():
 		if not main.session.is_arrived(i) or main.session.is_closed(i):
@@ -81,6 +90,8 @@ func _close_all_correctly() -> void:
 		var actions: Array = inc.responses.get("required", []) + inc.responses.get("recommended", [])
 		main.close_with(inc.truth.classification, "Checked.", actions)
 		main.debrief.continue_requested.emit()
+	if main.session.can_fast_forward():
+		_wait_for_next_alert()
 
 
 # --- The title screen, the rota and the office ---------------------------------------------
@@ -424,7 +435,9 @@ func test_night_one_through_ui() -> void:
 	_pin_tasks_via_ui(0)
 	var d1: Dictionary = main.close_with("BenignPositive", "Travel.")
 	check_eq(d1.star_count, 3, "Lena: three stars")
-	check_eq(arrived, ["ALR-10443"], "the Iceland alert arrives once Lena's is closed")
+	check(arrived.is_empty() and main._wait_btn.visible, "nothing new yet: the taskbar offers to wait")
+	_wait_for_next_alert()
+	check_eq(arrived, ["ALR-10443"], "the Iceland alert arrives after the wait")
 	check_eq(main.room.open_incidents, 1, "wallboard shows the new incident")
 	main.debrief.continue_requested.emit()
 	check(not main.debrief.visible, "back to the queue")
@@ -560,6 +573,13 @@ func test_heavy_eyelids_and_nodding_off() -> void:
 	var before: float = main.session.clock
 	lids.nodded_off.emit()
 	check_eq(main.session.clock - before, CaseSession.NOD_OFF_MINUTES * 60.0, "nodding off costs minutes")
+	main.session.focus = 0.0
+	before = main.session.clock
+	for i in 40:
+		lids._process(0.1)  # Out of focus: the eyes close for a long time.
+	var slept: float = (main.session.clock - before) / 60.0
+	check(slept >= CaseSession.SLEEP_MINUTES_MIN and slept <= CaseSession.SLEEP_MINUTES_MAX + 1.0, "asleep at the desk for %.0f minutes" % slept)
+	check_eq(main.session.focus, CaseSession.FOCUS_AFTER_SLEEP, "and you wake up groggy")
 	main.pause()
 	main._process(0.01)
 	check(not lids.active, "nothing happens while paused")

@@ -42,18 +42,23 @@ const MODES := ["guided", "standard", "expert"]
 const MODE_LABELS := {"guided": "Guided", "standard": "Standard", "expert": "Expert"}
 ## Game seconds per real second while the shift clock runs.
 const TIME_SCALE := 4.0
-## Focus: drains as shift time passes (also while the clock skips ahead to the next alert),
-## fastest in the small hours; coffee restores it but costs shift time. Each night starts
-## from its own "start_focus": the week wears on you.
-const FOCUS_DRAIN_PER_GAME_MINUTE := 0.6
+## With nothing open, "wait for the next alert" runs the clock this many times faster, so
+## the wait (and the focus it costs) passes visibly instead of in one jump.
+const FAST_FORWARD := 30.0
+## Focus: drains as shift time passes, fastest in the small hours; coffee and snacks
+## restore it but cost shift time. Each night starts from its own "start_focus": the week
+## wears on you.
+const FOCUS_DRAIN_PER_GAME_MINUTE := 0.45
 ## The body clock: [seconds since midnight, drain factor from then on]. Alertness is lowest
 ## in the small hours and bottoms out around 4 to 6 am (CDC/NIOSH shift-work guidance).
-const BODY_CLOCK := [[0, 1.0], [7200, 1.3], [14400, 1.6], [21600, 1.2], [27000, 1.0]]
-const FOCUS_DROWSY := 40.0  ## Below this your eyelids get heavy.
-const FOCUS_TIRED := 25.0  ## Below this, time passes faster (you're slower).
-const FOCUS_NODDING := 10.0  ## Below this you can nod off at the desk.
+const BODY_CLOCK := [[0, 1.0], [7200, 1.15], [14400, 1.35], [21600, 1.15], [27000, 1.0]]
+const FOCUS_DROWSY := 45.0  ## Below this your eyelids get heavy (a warning, nothing more).
+const FOCUS_TIRED := 30.0  ## Below this you nod off now and then and lose minutes.
 const NOD_OFF_MINUTES := 3.0
-const TIRED_TIME_FACTOR := 1.5
+## At zero you fall asleep at the desk for 30-45 minutes and wake up groggy.
+const SLEEP_MINUTES_MIN := 30.0
+const SLEEP_MINUTES_MAX := 45.0
+const FOCUS_AFTER_SLEEP := 40.0
 const COFFEE_FOCUS := 40.0
 const COFFEE_MINUTES := 3.0
 const COFFEE_MAX_FOCUS := 85.0  ## Above this you're too buzzed for another cup.
@@ -100,6 +105,8 @@ var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
 var ended := false
 var paused := false  ## The pause menu is open: the clock stops.
+var fast_forward := false  ## Waiting for the next alert (see FAST_FORWARD); an arrival stops it.
+var rng := RandomNumberGenerator.new()
 
 var _row_index: Dictionary = {}  # id -> {"table": String, "row": Dictionary}
 var _state: Array = []  # per incident: {assigned_at, closed_at, pins, playbook_checks, report, arrived}
@@ -214,12 +221,18 @@ func analyst_email() -> String:
 	return "%s@haldenrowe.example" % analyst
 
 
-## Advances the shift clock by a real-time delta (no-op when relaxed).
-## When tired, game time passes faster: you get less done per real second.
+## Advances the shift clock by a real-time delta (no-op when relaxed), faster while you
+## wait for the next alert.
 func advance(real_seconds: float) -> void:
 	if timed and not ended and not paused and not all_closed():
-		var game_seconds := real_seconds * TIME_SCALE * (TIRED_TIME_FACTOR if is_tired() else 1.0)
-		_pass_time(game_seconds)
+		if fast_forward and not can_fast_forward():
+			fast_forward = false
+		_pass_time(real_seconds * TIME_SCALE * (FAST_FORWARD if fast_forward else 1.0))
+
+
+## Nothing is open but more alerts are due tonight: you may wait for the next one.
+func can_fast_forward() -> bool:
+	return timed and not ended and open_count() == 0 and not all_closed()
 
 
 func _pass_time(game_seconds: float) -> void:
@@ -283,13 +296,26 @@ func is_drowsy() -> bool:
 	return timed and focus < FOCUS_DROWSY
 
 
-## You nod off for NOD_OFF_MINUTES: the clock jumps on. Only when you're nearly out of focus
-## and the clock is running. True if it happened.
+## You nod off for NOD_OFF_MINUTES: the clock jumps on. Only when you're tired and the clock
+## is running. True if it happened.
 func nod_off() -> bool:
-	if not timed or ended or all_closed() or focus >= FOCUS_NODDING:
+	if not timed or ended or all_closed() or focus >= FOCUS_TIRED:
 		return false
 	_pass_time(NOD_OFF_MINUTES * 60.0)
 	return true
+
+
+## Out of focus: you fall asleep at the desk for SLEEP_MINUTES_MIN-MAX (or `minutes`),
+## long enough for a new alert's SLA to run out, and wake at FOCUS_AFTER_SLEEP. Returns
+## the minutes slept, or 0 if you weren't at zero.
+func fall_asleep(minutes := -1.0) -> float:
+	if not timed or ended or all_closed() or focus > 0.0:
+		return 0.0
+	var m := minutes if minutes > 0.0 else rng.randf_range(SLEEP_MINUTES_MIN, SLEEP_MINUTES_MAX)
+	_pass_time(m * 60.0)
+	focus = FOCUS_AFTER_SLEEP
+	focus_changed.emit()
+	return m
 
 
 func is_tired() -> bool:
@@ -360,6 +386,7 @@ func _check_arrivals() -> void:
 	for i in incidents.size():
 		if not _state[i].arrived and float(seconds_of_day(incidents[i].arrives_at)) <= clock:
 			_state[i].arrived = true
+			fast_forward = false
 			incident_arrived.emit(incidents[i].id)
 
 
@@ -753,8 +780,9 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		"mode": mode,
 	}
 	_apply_outcome_rules(inc, st.report)
-	# If nothing else is open, skip ahead to the next incident instead of waiting for it.
-	if open_count() == 0 and not all_closed():
+	# Relaxed clock: with nothing open, skip ahead to the next incident (the clock is paused,
+	# so it would never come). With the clock running you wait, or fast-forward.
+	if not timed and open_count() == 0 and not all_closed():
 		var next := INF
 		for j in incidents.size():
 			if not _state[j].arrived:
