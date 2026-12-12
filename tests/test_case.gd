@@ -530,6 +530,21 @@ func test_tired_time_runs_faster() -> void:
 	check_eq(s.clock - before, 10.0 * Session.TIME_SCALE * Session.TIRED_TIME_FACTOR, "time runs faster when tired")
 
 
+func test_nodding_off_only_when_nearly_empty() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.focus = 30.0
+	check(not s.nod_off(), "you don't nod off at 30%")
+	s.focus = 5.0
+	var before: float = s.clock
+	check(s.nod_off(), "you can at 5%")
+	check_eq(s.clock - before, Session.NOD_OFF_MINUTES * 60.0, "and minutes go by")
+	var relaxed = _session()
+	relaxed.start("standard", false)
+	relaxed.focus = 5.0
+	check(not relaxed.nod_off(), "never with the clock relaxed")
+
+
 func test_relaxed_mode_keeps_focus() -> void:
 	var s = _session()
 	s.start("standard", false)

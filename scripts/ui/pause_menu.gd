@@ -16,6 +16,7 @@ var _confirm_leave := false
 var _sliders := {}
 var _tips: CheckBox
 var _fullscreen: CheckBox
+var _effects: CheckBox
 
 
 func setup() -> void:
@@ -95,6 +96,10 @@ func setup() -> void:
 		Settings.fullscreen = on
 		Settings.apply())
 	_settings_page.add_child(_fullscreen)
+	_effects = CheckBox.new()
+	_effects.text = "Tiredness effects on screen (heavy eyelids, shaky hands)"
+	_effects.toggled.connect(func(on: bool) -> void: Settings.screen_effects = on)
+	_settings_page.add_child(_effects)
 	var done := Style.button("Done", true)
 	done.custom_minimum_size = Vector2(0, 40)
 	done.pressed.connect(_settings_done)
@@ -144,6 +149,7 @@ func _show_settings() -> void:
 		_sliders[key].set_value_no_signal(Settings.volume(key))
 	_tips.set_pressed_no_signal(Settings.tips)
 	_fullscreen.set_pressed_no_signal(Settings.fullscreen)
+	_effects.set_pressed_no_signal(Settings.screen_effects)
 	_main_page.visible = false
 	_settings_page.visible = true
 

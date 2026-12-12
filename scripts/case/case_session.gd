@@ -51,6 +51,8 @@ const FOCUS_DRAIN_PER_GAME_MINUTE := 0.6
 const BODY_CLOCK := [[0, 1.0], [7200, 1.3], [14400, 1.6], [21600, 1.2], [27000, 1.0]]
 const FOCUS_DROWSY := 40.0  ## Below this your eyelids get heavy.
 const FOCUS_TIRED := 25.0  ## Below this, time passes faster (you're slower).
+const FOCUS_NODDING := 10.0  ## Below this you can nod off at the desk.
+const NOD_OFF_MINUTES := 3.0
 const TIRED_TIME_FACTOR := 1.5
 const COFFEE_FOCUS := 40.0
 const COFFEE_MINUTES := 3.0
@@ -233,6 +235,15 @@ func _drain(t0: float, t1: float) -> float:
 
 func is_drowsy() -> bool:
 	return timed and focus < FOCUS_DROWSY
+
+
+## You nod off for NOD_OFF_MINUTES: the clock jumps on. Only when you're nearly out of focus
+## and the clock is running. True if it happened.
+func nod_off() -> bool:
+	if not timed or ended or all_closed() or focus >= FOCUS_NODDING:
+		return false
+	_pass_time(NOD_OFF_MINUTES * 60.0)
+	return true
 
 
 func is_tired() -> bool:

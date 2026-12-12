@@ -15,6 +15,7 @@ const LoginScreen := preload("res://scripts/ui/login_screen.gd")
 const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
+const Eyelids := preload("res://scripts/ui/eyelids.gd")
 const ChatScript := preload("res://scripts/case/chat_script.gd")
 const ChatApp := preload("res://scripts/ui/chat_app.gd")
 const Phone := preload("res://scripts/case/phone.gd")
@@ -34,7 +35,7 @@ const TIPS := {
 	"pin": "Pinned evidence shows on the incident. Each task you back with evidence scores points; unrelated rows cost points.",
 	"close": "True Positive: an attack. Benign Positive: it happened, but it's legitimate. False Positive: the alert itself is wrong. Only tick the responses that fit.",
 	"debrief": "The report shows what really happened and, for anything you missed, how you could have found it.",
-	"focus": "Your focus is dropping. A coffee in the kitchen helps, but it costs a few minutes of the shift.",
+	"focus": "Your focus is dropping, fastest between 4 and 6 am. Below 40% your eyelids get heavy; near empty you'll nod off. A coffee in the kitchen helps, but it costs a few minutes of the shift.",
 }
 const APPS := {"siem": "Nightjar SIEM", "mail": "Mail", "chat": "Chat"}
 const APP_NAME := "Nightjar SIEM"
@@ -65,6 +66,7 @@ var entity_card: EntityCard
 var room: OfficeRoom
 var week: WeekView
 var review: NightReview
+var eyelids: Eyelids
 var pause_menu: PauseMenu
 var tip_card: TipCard
 var title: TitleScreen
@@ -140,12 +142,14 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	session.advance(delta)
+	eyelids.active = not night_over and not is_paused()
 	_clock.text = CaseSession.format_clock(session.clock)
 	_sla_tick += delta
 	if _sla_tick >= 0.25:
 		_sla_tick = 0.0
 		incidents.update_sla()
-		_focus_label.text = "Focus %d%%%s" % [int(session.focus), "  (tired)" if session.is_tired() else ""]
+		var state := "  (tired)" if session.is_tired() else ("  (drowsy)" if session.is_drowsy() else "")
+		_focus_label.text = "Focus %d%%%s" % [int(session.focus), state]
 		_focus_label.add_theme_color_override("font_color",
 			Style.RED if session.is_tired() else (Style.AMBER if session.focus < 50 else Style.MUTED))
 		if session.focus < 50:
@@ -230,6 +234,7 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	incidents.apply_mode()
 	started = true
 	tip("desktop")
+	Audio.warm("yawn")  # Slow to generate: do it now, not in the middle of a blink.
 	_clock.text = CaseSession.format_clock(session.clock)
 	if not timed:
 		_clock.tooltip_text = "Shift time (UTC), paused: relaxed mode"
@@ -469,6 +474,10 @@ func _build() -> void:
 	tip_card = TipCard.new()
 	tip_card.setup()
 	add_child(tip_card)
+	eyelids = Eyelids.new()
+	eyelids.session = session
+	eyelids.nodded_off.connect(_on_nodded_off)
+	add_child(eyelids)
 	incidents.incident_opened.connect(func() -> void: tip("incident"))
 	session.pins_changed.connect(func() -> void:
 		if not session.pinned_evidence().is_empty():
@@ -821,6 +830,12 @@ func _on_debrief_continue() -> void:
 func _hook_sound(n: Node) -> void:
 	if n is BaseButton and is_ancestor_of(n) and not n.pressed.is_connected(_click):
 		n.pressed.connect(_click)
+
+
+## Your eyes closed for a long moment: minutes went by.
+func _on_nodded_off() -> void:
+	if session.nod_off():
+		toast("You nodded off for %d minutes. Get a coffee." % int(CaseSession.NOD_OFF_MINUTES), Style.RED)
 
 
 func _click() -> void:

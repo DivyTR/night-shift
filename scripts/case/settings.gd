@@ -11,6 +11,7 @@ static var sfx := 0.8
 static var ambience := 0.6
 static var tips := true
 static var fullscreen := false
+static var screen_effects := true  ## Tiredness on screen: heavy eyelids, the coffee shakes.
 static var seen_tips: Array = []  ## Tips already shown once.
 static var _loaded := false
 
@@ -27,6 +28,7 @@ static func ensure_loaded() -> void:
 		ambience = clampf(float(cfg.get_value("audio", "ambience", ambience)), 0.0, 1.0)
 		tips = bool(cfg.get_value("game", "tips", tips))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
+		screen_effects = bool(cfg.get_value("display", "screen_effects", screen_effects))
 		seen_tips = cfg.get_value("game", "seen_tips", [])
 	apply()
 
@@ -62,6 +64,7 @@ static func save() -> void:
 	cfg.set_value("game", "tips", tips)
 	cfg.set_value("game", "seen_tips", seen_tips)
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "screen_effects", screen_effects)
 	cfg.save(path)
 
 
@@ -83,4 +86,5 @@ static func reset() -> void:
 	ambience = 0.6
 	tips = true
 	fullscreen = false
+	screen_effects = true
 	seen_tips = []

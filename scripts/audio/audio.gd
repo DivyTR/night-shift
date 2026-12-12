@@ -12,7 +12,7 @@ const EFFECTS := {
 	"click": [-14.0, 0.06], "key": [-21.0, 0.12], "pin": [-10.0, 0.0], "open": [-13.0, 0.0],
 	"alert": [-5.0, 0.0], "alert_high": [-3.0, 0.0], "message": [-9.0, 0.0], "stamp": [0.0, 0.04],
 	"coffee": [-7.0, 0.0], "step": [-17.0, 0.15], "ring": [-11.0, 0.0], "pickup": [-10.0, 0.0],
-	"beep": [-14.0, 0.0],
+	"beep": [-14.0, 0.0], "yawn": [-12.0, 0.05],
 }
 
 static var _streams := {}
@@ -67,6 +67,12 @@ static func ambience(name: String) -> void:
 		_ambience.volume_db = -60.0
 		_ambience.play())
 	tw.tween_property(_ambience, "volume_db", -18.0 if name == "office" else -15.0, 1.2)
+
+
+## Generates a sound ahead of time, so its first use doesn't stall a frame (the yawn is slow).
+static func warm(name: String) -> void:
+	if EFFECTS.has(name):
+		_stream(name)
 
 
 ## Drops every player and generated sound (the test runner calls this before quitting).
@@ -168,6 +174,8 @@ static func _make(name: String) -> AudioStreamWAV:
 			return _wav(_noise_burst(rng, 0.05, 0.008, false, 0.45))
 		"beep":
 			return _wav(_beep(1000.0, 0.3))
+		"yawn":
+			return _wav(_yawn(rng), AMBIENCE_RATE)
 		"amb_office":
 			return _wav(_office(rng), AMBIENCE_RATE, true)
 		"amb_street":
@@ -250,6 +258,49 @@ static func _ring() -> PackedFloat32Array:
 			continue
 		var env := minf(1.0, local / 0.01) * minf(1.0, (0.4 - local) / 0.01)
 		out[i] = (sin(TAU * 400.0 * t) + sin(TAU * 450.0 * t)) * 0.22 * env
+	return out
+
+
+## A yawn: a breathy inhale, then a voiced "aah" that rises, falls and closes towards "oh".
+## Additive synthesis at 11 kHz: the voice's harmonics weighted by vowel formants, plus breath.
+static func _yawn(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var rate := float(AMBIENCE_RATE)
+	var n := int(2.1 * rate)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	var lp := 0.0
+	var prev := 0.0
+	var peak := 0.0
+	for i in n:
+		var t := float(i) / rate
+		var x := rng.randf_range(-1.0, 1.0)
+		lp += (x - lp) * 0.35
+		var band := lp - prev
+		prev = lp
+		var breath := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.45, 0.75, t)) + 0.2 * smoothstep(0.6, 0.9, t) * (1.0 - smoothstep(1.7, 2.1, t))
+		var s := band * breath * 0.5
+		if t > 0.55:
+			var vt := t - 0.55
+			var f0 := lerpf(200.0, 250.0, smoothstep(0.0, 0.5, vt)) if vt < 0.5 else lerpf(250.0, 120.0, smoothstep(0.5, 1.55, vt))
+			phase += TAU * f0 / rate
+			var k := clampf(vt / 1.55, 0.0, 1.0)
+			var f1 := lerpf(780.0, 450.0, k)
+			var f2 := lerpf(1200.0, 800.0, k)
+			var v := 0.0
+			for h in range(1, 16):
+				var hf := f0 * h
+				if hf > 3500.0:
+					break
+				var amp := exp(-pow((hf - f1) / 160.0, 2.0)) + 0.6 * exp(-pow((hf - f2) / 200.0, 2.0)) \
+					+ 0.25 * exp(-pow((hf - 2500.0) / 300.0, 2.0)) + 0.08 / h
+				v += sin(phase * h) * amp
+			s += v * smoothstep(0.0, 0.25, vt) * (1.0 - smoothstep(1.1, 1.55, vt)) * 0.22
+		out[i] = s
+		peak = maxf(peak, absf(s))
+	if peak > 0.0:
+		for i in n:
+			out[i] *= 0.8 / peak
 	return out
 
 

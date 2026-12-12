@@ -4,6 +4,7 @@ extends "res://tests/test_base.gd"
 
 const Career := preload("res://scripts/case/career.gd")
 const Session := preload("res://scripts/case/case_session.gd")
+const CaseSession := Session
 const MainScript := preload("res://scripts/main.gd")
 const SAVE := "user://test_ui_career.json"
 
@@ -314,10 +315,12 @@ func test_settings_are_kept() -> void:
 	Settings.ensure_loaded()
 	Settings.set_volume("sfx", 0.3)
 	Settings.tips = false
+	Settings.screen_effects = false
 	Settings.save()
 	Settings.reset()
 	Settings.ensure_loaded()
 	check(absf(Settings.sfx - 0.3) < 0.001 and not Settings.tips, "settings survive a restart")
+	check(not Settings.screen_effects, "including screen effects")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Settings.path = real_path
 	Settings.reset()
@@ -534,6 +537,27 @@ func test_alert_heard_from_the_office() -> void:
 	main.room.player = main.room.spots.laptop.pos
 	check_eq(main.room.interact(), "laptop", "back to the laptop")
 	check(not main.room.has_alert(), "which clears it")
+
+
+func test_heavy_eyelids_and_nodding_off() -> void:
+	await _load_main("standard", true)
+	var lids = main.eyelids
+	main._process(0.01)
+	check(lids.active, "eyelids watch the shift")
+	main.session.focus = 30.0
+	lids.blink_now()
+	check(lids.blinking(), "drowsy: the eyes close")
+	for i in 30:
+		lids._process(0.1)
+	check(not lids.blinking(), "and open again")
+	main.session.focus = 5.0
+	var before: float = main.session.clock
+	lids.nodded_off.emit()
+	check_eq(main.session.clock - before, CaseSession.NOD_OFF_MINUTES * 60.0, "nodding off costs minutes")
+	main.pause()
+	main._process(0.01)
+	check(not lids.active, "nothing happens while paused")
+	main.resume()
 
 
 func test_hint_from_chat() -> void:

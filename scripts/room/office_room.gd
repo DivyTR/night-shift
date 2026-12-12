@@ -296,7 +296,7 @@ func _draw_hud(k: float, cam: int) -> void:
 	# Clock and focus, bottom-left.
 	var o := Vector2(16, size.y - 96)
 	var clock := CaseSession.format_clock(session.clock) if session else "02:31:00"
-	draw_rect(Rect2(o, Vector2(250, 54)), Color("0d1117", 0.82))
+	draw_rect(Rect2(o, Vector2(272, 54)), Color("0d1117", 0.82))
 	draw_string(fm, o + Vector2(12, 26), clock.left(5), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("e0a43a"))
 	draw_string(f, o + Vector2(80, 24), night_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8b949e"))
 	var focus := session.focus if session else 100.0
@@ -306,6 +306,8 @@ func _draw_hud(k: float, cam: int) -> void:
 	draw_rect(Rect2(o + Vector2(60, 37), Vector2(150 * focus / 100.0, 9)), Color("e5534b") if tired else (Color("e0a43a") if focus < 50 else Color("3fb68b")))
 	if tired:
 		draw_string(f, o + Vector2(216, 46), "tired", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e5534b"))
+	elif session != null and session.is_drowsy():
+		draw_string(f, o + Vector2(216, 46), "drowsy", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e0a43a"))
 	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses.",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.78, 0.82, 0.8))
 
