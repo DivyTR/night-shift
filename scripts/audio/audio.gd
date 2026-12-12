@@ -9,10 +9,10 @@ const AMBIENCE_RATE := 11025
 const BUSES := ["SFX", "Ambience"]
 ## Name -> [volume dB, pitch spread] for one-shot effects.
 const EFFECTS := {
-	"click": [-20.0, 0.06], "key": [-27.0, 0.12], "pin": [-16.0, 0.0], "open": [-19.0, 0.0],
-	"alert": [-11.0, 0.0], "alert_high": [-9.0, 0.0], "message": [-15.0, 0.0], "stamp": [-6.0, 0.04],
-	"coffee": [-13.0, 0.0], "step": [-23.0, 0.15], "ring": [-17.0, 0.0], "pickup": [-16.0, 0.0],
-	"beep": [-20.0, 0.0],
+	"click": [-14.0, 0.06], "key": [-21.0, 0.12], "pin": [-10.0, 0.0], "open": [-13.0, 0.0],
+	"alert": [-5.0, 0.0], "alert_high": [-3.0, 0.0], "message": [-9.0, 0.0], "stamp": [0.0, 0.04],
+	"coffee": [-7.0, 0.0], "step": [-17.0, 0.15], "ring": [-11.0, 0.0], "pickup": [-10.0, 0.0],
+	"beep": [-14.0, 0.0],
 }
 
 static var _streams := {}
@@ -66,7 +66,7 @@ static func ambience(name: String) -> void:
 		_ambience.stream = _stream("amb_" + name)
 		_ambience.volume_db = -60.0
 		_ambience.play())
-	tw.tween_property(_ambience, "volume_db", -24.0 if name == "office" else -21.0, 1.2)
+	tw.tween_property(_ambience, "volume_db", -18.0 if name == "office" else -15.0, 1.2)
 
 
 ## Drops every player and generated sound (the test runner calls this before quitting).
@@ -99,6 +99,9 @@ static func set_volume(bus: String, linear: float) -> void:
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(linear, 0.001)))
 
 
+## The buses are declared in res://default_bus_layout.tres. They must be: on the web, Godot
+## plays samples through its own Web Audio bus graph, built from the layout it starts with,
+## and a bus added at runtime there is silent. This only covers a missing layout file.
 static func _ensure_buses() -> void:
 	for b: String in BUSES:
 		if AudioServer.get_bus_index(b) == -1:

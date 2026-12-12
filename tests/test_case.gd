@@ -527,6 +527,10 @@ func test_sounds_are_generated() -> void:
 			peak = maxi(peak, absi(w.data.decode_s16(i)))
 		check(peak < 32767, "%s doesn't clip (peak %d)" % [name, peak])
 	check(Audio._stream("amb_office").loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience loops")
+	# Buses added at runtime are silent on the web, so they must be in the project's layout.
+	var layout := FileAccess.get_file_as_string("res://default_bus_layout.tres")
+	for bus: String in Audio.BUSES:
+		check(layout.contains('name = &"%s"' % bus), "%s is declared in default_bus_layout.tres" % bus)
 
 
 func test_threat_intel_from_night_three() -> void:
