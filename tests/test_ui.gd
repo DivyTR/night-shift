@@ -524,6 +524,18 @@ func test_practice_replay_changes_nothing() -> void:
 	check_eq([after.current, after.strikes, after.results.size()], [1, 0, 1], "the career is untouched")
 
 
+func test_alert_heard_from_the_office() -> void:
+	await _load_main("standard", true)
+	main.close_laptop()
+	check(not main.room.has_alert(), "nothing new yet")
+	main.session.clock = float(Session.seconds_of_day(main.session.incidents[1].arrives_at)) - 1.0
+	main.session.advance(1.0)
+	check(main.room.has_alert(), "a new alert while you're in the office flashes in the room")
+	main.room.player = main.room.spots.laptop.pos
+	check_eq(main.room.interact(), "laptop", "back to the laptop")
+	check(not main.room.has_alert(), "which clears it")
+
+
 func test_hint_from_chat() -> void:
 	await _load_main("standard", true)
 	main.show_app("chat")

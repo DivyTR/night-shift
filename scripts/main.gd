@@ -832,6 +832,9 @@ func _on_incident_arrived(incident_id: String) -> void:
 	Audio.play("alert_high" if inc.alert.severity == "High" else "alert")
 	toast("New %s incident %s: %s" % [str(inc.alert.severity).to_lower(), incident_id, inc.alert.rule],
 		Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
+	if room != null and is_in_room():
+		room.notify_alert("%s, %s" % [inc.alert.severity, incident_id],
+			Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
 	_update_wallboard()
 
 

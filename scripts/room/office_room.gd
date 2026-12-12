@@ -38,6 +38,10 @@ var _dlg_name: Label
 var _dlg_text: RichTextLabel
 var _dlg_options: VBoxContainer
 var _talking := false
+var _alert_time := -1.0  # Real seconds since an alert came in while you were away from the laptop.
+var _alert_text := ""
+var _alert_color := Color.WHITE
+var _alert_beeps := 0
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
 var spots := {
@@ -104,6 +108,7 @@ func interact() -> String:
 	match id:
 		"laptop":
 			_opening = true
+			_alert_time = -1.0
 			laptop_opened.emit()
 		"coffee":
 			var why := session.drink_coffee() if session else ""
@@ -129,6 +134,19 @@ func interact() -> String:
 	return id
 
 
+## A new alert came in while you're in the office: the wallboard and your laptop flash,
+## a banner says what it is, and the wallboard beeps every 30 s until you open the laptop.
+func notify_alert(text: String, color: Color) -> void:
+	_alert_time = 0.0
+	_alert_text = text
+	_alert_color = color
+	_alert_beeps = 0
+
+
+func has_alert() -> bool:
+	return _alert_time >= 0.0
+
+
 func reset_after_laptop() -> void:
 	_opening = false
 
@@ -143,6 +161,11 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if _alert_time >= 0.0 and not paused:
+		_alert_time += delta
+		if int(_alert_time / 30.0) > _alert_beeps:
+			_alert_beeps += 1
+			Audio.play("beep", 1.3)
 	var dir := Vector2.ZERO
 	if not _opening and not _talking and not paused:
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
@@ -216,6 +239,10 @@ func _draw_dynamic() -> void:
 	for i in 3:
 		var sy := 88 - int(fmod(_time * 6.0 + i * 3.0, 9.0))
 		draw_rect(Rect2(DESK_X + 20 + (i % 2), sy, 1, 1), Color(1, 1, 1, 0.35))
+	# A new alert you haven't seen: the wallboard frame and your laptop screen flash.
+	if _alert_time >= 0.0 and fmod(_alert_time, 1.0) < 0.55:
+		draw_rect(Rect2(366, 36, 52, 32), _alert_color, false, 2.0)
+		draw_rect(Rect2(DESK_X - 8, 88, 16, 8), Color(_alert_color, 0.85))
 	# Wallboard count and the wall clock's digits.
 	var sev: Color = Style.SEVERITY_COLORS.get(worst_severity, Style.ACCENT) if open_incidents > 0 else Style.ACCENT
 	Sprites.text(self, "OPEN", Vector2(372, 42), Color("8b949e"))
@@ -256,6 +283,16 @@ func _draw_hud(k: float, cam: int) -> void:
 		draw_rect(r, Color(Style.NIGHT, 0.95))
 		draw_rect(r, Style.SODIUM, false, 2)
 		draw_string(f, r.position + Vector2(11, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
+	# A new alert, top centre, until you open the laptop.
+	if _alert_time >= 0.0:
+		var msg := "New alert on your laptop:  " + _alert_text
+		var bw := f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 44
+		var br := Rect2((size.x - bw) / 2.0, 18, bw, 34)
+		draw_rect(br, Color(Style.NIGHT, 0.95))
+		draw_rect(Rect2(br.position, Vector2(4, br.size.y)), _alert_color)
+		var dot := Color(_alert_color, 1.0 if fmod(_alert_time, 1.0) < 0.55 else 0.25)
+		draw_rect(Rect2(br.position + Vector2(14, 13), Vector2(8, 8)), dot)
+		draw_string(f, br.position + Vector2(30, 23), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
 	# Clock and focus, bottom-left.
 	var o := Vector2(16, size.y - 96)
 	var clock := CaseSession.format_clock(session.clock) if session else "02:31:00"
