@@ -545,6 +545,36 @@ func test_nodding_off_only_when_nearly_empty() -> void:
 	check(not relaxed.nod_off(), "never with the clock relaxed")
 
 
+func test_a_fourth_coffee_gives_you_the_shakes() -> void:
+	var s = _session()
+	s.start("standard", true)
+	for i in Session.COFFEES_BEFORE_JITTERS:
+		s.focus = 20.0
+		check_eq(s.drink_coffee(), "", "coffee %d" % (i + 1))
+	check(not s.is_jittery(), "three is fine")
+	s.focus = 20.0
+	s.drink_coffee()
+	check(s.is_jittery(), "four shakes your hands")
+	s.advance(Session.JITTER_MINUTES * 60.0 / Session.TIME_SCALE + 1.0)
+	check(not s.is_jittery(), "for a while")
+
+
+func test_snacks_steady_you() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.focus = 50.0
+	var before: float = s.clock
+	check_eq(s.eat_snack(), "", "a snack from the fridge")
+	check_eq(s.clock - before, Session.SNACK_MINUTES * 60.0, "takes a few minutes")
+	check(s.is_steady() and absf(s.focus - (50.0 + Session.SNACK_FOCUS)) < 5.0, "a little focus (less the minutes it took), and steadier")
+	var t: float = s.clock + 60.0
+	var steady_rate: float = s.drain_rate(t)
+	s.steady_until = -1.0
+	check(absf(s.drain_rate(t) - steady_rate * 2.0) < 0.001, "the drain is halved while steady")
+	check_eq(s.eat_snack(), "", "a second snack")
+	check(s.eat_snack() != "", "but only two a night")
+
+
 func test_relaxed_mode_keeps_focus() -> void:
 	var s = _session()
 	s.start("standard", false)

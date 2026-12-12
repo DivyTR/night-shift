@@ -114,11 +114,13 @@ func interact() -> String:
 			var why := session.drink_coffee() if session else ""
 			if why == "":
 				Audio.play("coffee")
-			_say("" if why != "" else "Coffee machine", why if why != "" else
-				"You make a coffee. The machine wheezes like it hates you. (+%d focus, %d min)" % [
-				int(CaseSession.COFFEE_FOCUS), int(CaseSession.COFFEE_MINUTES)])
+			var text := "You make a coffee. The machine wheezes like it hates you. (+%d focus, %d min)" % [
+				int(CaseSession.COFFEE_FOCUS), int(CaseSession.COFFEE_MINUTES)]
+			if why == "" and session.is_jittery():
+				text += "\nYour hands have started to shake. Dev did say three was the limit."
+			_say("" if why != "" else "Coffee machine", why if why != "" else text)
 		"fridge":
-			_say("", "A yoghurt labelled \"DO NOT EAT. This means you, Tom.\" Three energy drinks. One sad lemon.")
+			_open_fridge()
 		"dev":
 			_talk_to_dev()
 		"window":
@@ -145,6 +147,23 @@ func notify_alert(text: String, color: Color) -> void:
 
 func has_alert() -> bool:
 	return _alert_time >= 0.0
+
+
+func _open_fridge() -> void:
+	var text := "A yoghurt labelled \"DO NOT EAT. This means you, Tom.\" Three energy drinks. One sad lemon."
+	var snack := session.next_snack() if session else ""
+	if snack == "":
+		_say("", text + " You've already had your snacks.")
+		return
+	text += " And %s you brought from home." % snack
+	_show_dialogue("", text, [
+		["Eat %s (+%d focus, steadier for %d min, %d min)" % [snack, int(CaseSession.SNACK_FOCUS),
+			int(CaseSession.SNACK_STEADY_MINUTES), int(CaseSession.SNACK_MINUTES)], func() -> void:
+			var why := session.eat_snack()
+			Audio.play("click", 0.7)
+			_say("", why if why != "" else "You eat %s. Not exciting, but you feel steadier." % snack)],
+		["Close the fridge", close_dialogue],
+	])
 
 
 func reset_after_laptop() -> void:
@@ -308,6 +327,10 @@ func _draw_hud(k: float, cam: int) -> void:
 		draw_string(f, o + Vector2(216, 46), "tired", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e5534b"))
 	elif session != null and session.is_drowsy():
 		draw_string(f, o + Vector2(216, 46), "drowsy", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e0a43a"))
+	elif session != null and session.is_jittery():
+		draw_string(f, o + Vector2(216, 46), "jittery", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e0a43a"))
+	elif session != null and session.is_steady():
+		draw_string(f, o + Vector2(216, 46), "steady", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("3fb68b"))
 	draw_string(Style.font("ui"), Vector2(20, size.y - 18), "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses.",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.75, 0.78, 0.82, 0.8))
 
@@ -362,8 +385,17 @@ func close_dialogue() -> void:
 
 
 ## Chooses dialogue option n (1-based); used by number keys and tests.
+## The dialogue's current option buttons (old ones linger until the end of the frame).
+func _live_options() -> Array:
+	return _dlg_options.get_children().filter(func(b: Node) -> bool: return not b.is_queued_for_deletion())
+
+
+func option_count() -> int:
+	return _live_options().size()
+
+
 func choose_option(n: int) -> void:
-	var buttons := _dlg_options.get_children()
+	var buttons := _live_options()
 	if n >= 1 and n <= buttons.size():
 		(buttons[n - 1] as Button).pressed.emit()
 
@@ -373,7 +405,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			choose_option(event.keycode - KEY_0)
 			get_viewport().set_input_as_handled()
-		elif event.keycode in [KEY_ESCAPE, KEY_E] and _dlg_options.get_child_count() == 1:
+		elif event.keycode in [KEY_ESCAPE, KEY_E] and option_count() == 1:
 			close_dialogue()
 			get_viewport().set_input_as_handled()
 

@@ -169,11 +169,17 @@ func test_office_interactions() -> void:
 	room.player = room.spots.coffee.pos
 	check_eq(room.interact(), "coffee", "coffee machine")
 	check(main.session.focus > 75.0, "coffee restores focus")
+	room.close_dialogue()
+	room.player = room.spots.fridge.pos
+	check_eq(room.interact(), "fridge", "the fridge")
+	check_eq(room.option_count(), 2, "offers your snack")
+	room.choose_option(1)
+	check_eq(main.session.snacks, 1, "and you eat it")
 	check(main.session.clock > before, "and takes shift time")
 	room.close_dialogue()
 	room.player = room.spots.dev.pos
 	check_eq(room.interact(), "dev", "talk to Dev")
-	var options: int = room._dlg_options.get_child_count()
+	var options: int = room.option_count()
 	check(options >= 3, "Dev has things to say")
 	room.choose_option(options)  # last option ends the conversation
 	check(not room.is_talking(), "conversation ends")

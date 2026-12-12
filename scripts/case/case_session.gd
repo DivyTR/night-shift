@@ -57,6 +57,14 @@ const TIRED_TIME_FACTOR := 1.5
 const COFFEE_FOCUS := 40.0
 const COFFEE_MINUTES := 3.0
 const COFFEE_MAX_FOCUS := 85.0  ## Above this you're too buzzed for another cup.
+const COFFEES_BEFORE_JITTERS := 3  ## Dev warned you: the next cup gives you the shakes.
+const JITTER_MINUTES := 20.0
+## The fridge: a slower fix than coffee. Each snack gives a little focus now and halves the
+## drain for a while. Two per night.
+const SNACKS := ["the cereal bar", "the banana"]
+const SNACK_FOCUS := 15.0
+const SNACK_MINUTES := 4.0
+const SNACK_STEADY_MINUTES := 40.0
 ## Results shown to the player are capped.
 const DISPLAY_ROW_LIMIT := 200
 
@@ -78,6 +86,9 @@ var active := 0  ## Index of the incident being worked on; new pins go to it.
 var analyst := "analyst"  ## The player's username, chosen at sign-in.
 var focus := 100.0  ## 0-100; see FOCUS_* constants.
 var coffees := 0
+var snacks := 0
+var jitters_until := -1.0  ## Shift clock until which your hands shake.
+var steady_until := -1.0  ## Shift clock until which a snack slows the drain.
 var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
 var ended := false
@@ -143,6 +154,9 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	active = 0
 	focus = float(shift.get("start_focus", 100.0))
 	coffees = 0
+	snacks = 0
+	jitters_until = -1.0
+	steady_until = -1.0
 	return ""
 
 
@@ -219,6 +233,8 @@ func drain_rate(t: float) -> float:
 	for entry: Array in BODY_CLOCK:
 		if fmod(t, 86400.0) >= float(entry[0]):
 			f = float(entry[1])
+	if t < steady_until:
+		f *= 0.5
 	return FOCUS_DRAIN_PER_GAME_MINUTE * f
 
 
@@ -258,6 +274,36 @@ func drink_coffee() -> String:
 	spend_minutes(COFFEE_MINUTES)
 	focus = minf(100.0, focus + COFFEE_FOCUS)
 	coffees += 1
+	if coffees > COFFEES_BEFORE_JITTERS:
+		jitters_until = clock + JITTER_MINUTES * 60.0
+	focus_changed.emit()
+	return ""
+
+
+## Your hands shake from too much coffee (only with the clock running).
+func is_jittery() -> bool:
+	return timed and clock < jitters_until
+
+
+## A snack is keeping you steady: focus drains at half speed.
+func is_steady() -> bool:
+	return timed and clock < steady_until
+
+
+## What's left in the fridge for you, or "".
+func next_snack() -> String:
+	return SNACKS[snacks] if snacks < SNACKS.size() else ""
+
+
+## Eats the next snack: +SNACK_FOCUS now, half-speed drain for SNACK_STEADY_MINUTES. Costs
+## SNACK_MINUTES of shift time. Returns "" on success or why not.
+func eat_snack() -> String:
+	if next_snack() == "":
+		return "Nothing left for you. The yoghurt isn't yours."
+	spend_minutes(SNACK_MINUTES)
+	snacks += 1
+	focus = minf(100.0, focus + SNACK_FOCUS)
+	steady_until = clock + SNACK_STEADY_MINUTES * 60.0
 	focus_changed.emit()
 	return ""
 

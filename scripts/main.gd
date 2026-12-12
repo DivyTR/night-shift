@@ -67,6 +67,7 @@ var room: OfficeRoom
 var week: WeekView
 var review: NightReview
 var eyelids: Eyelids
+var _shake_t := 0.0
 var pause_menu: PauseMenu
 var tip_card: TipCard
 var title: TitleScreen
@@ -143,12 +144,18 @@ func _process(delta: float) -> void:
 		return
 	session.advance(delta)
 	eyelids.active = not night_over and not is_paused()
+	_shake(delta)
 	_clock.text = CaseSession.format_clock(session.clock)
 	_sla_tick += delta
 	if _sla_tick >= 0.25:
 		_sla_tick = 0.0
 		incidents.update_sla()
-		var state := "  (tired)" if session.is_tired() else ("  (drowsy)" if session.is_drowsy() else "")
+		var state := ""
+		for pair: Array in [[session.is_tired(), "tired"], [session.is_drowsy(), "drowsy"],
+				[session.is_jittery(), "jittery"], [session.is_steady(), "steady"]]:
+			if pair[0]:
+				state = "  (%s)" % pair[1]
+				break
 		_focus_label.text = "Focus %d%%%s" % [int(session.focus), state]
 		_focus_label.add_theme_color_override("font_color",
 			Style.RED if session.is_tired() else (Style.AMBER if session.focus < 50 else Style.MUTED))
@@ -830,6 +837,17 @@ func _on_debrief_continue() -> void:
 func _hook_sound(n: Node) -> void:
 	if n is BaseButton and is_ancestor_of(n) and not n.pressed.is_connected(_click):
 		n.pressed.connect(_click)
+
+
+## Too much coffee: the screen trembles in short bursts (unless screen effects are off).
+func _shake(delta: float) -> void:
+	_shake_t += delta
+	var on := session.is_jittery() and Settings.screen_effects and not night_over and not is_paused()
+	if on and fmod(_shake_t, 2.6) < 0.7:
+		if fmod(_shake_t, 0.05) < delta:
+			position = Vector2(randf_range(-1.6, 1.6), randf_range(-1.2, 1.2)).round()
+	elif position != Vector2.ZERO:
+		position = Vector2.ZERO
 
 
 ## Your eyes closed for a long moment: minutes went by.
