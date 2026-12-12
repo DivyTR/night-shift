@@ -54,18 +54,21 @@ resets everything.
 6. **Close the incident** with a classification, your response actions (reset password,
    revoke sessions, remove a mailbox rule, block a sender, warn users, disable the account,
    isolate the device, escalate) and a closing comment.
-7. **More incidents arrive during the shift.** The night ends when all are closed, or
-   when the day shift arrives at 08:30 and takes over whatever is still open (it
-   scores nothing).
+7. **More incidents arrive during the shift.** With nothing open, the clock keeps
+   running: get a coffee, read your mail, or press *Wait for the next alert* on the
+   taskbar (F in the office) to fast-forward until it comes. The night ends when all
+   are closed, or when the day shift arrives at 08:30 and takes over whatever is still
+   open (it scores nothing, and an attack left open is an automatic strike).
 
 Logs arrive as they happen: the SIEM only holds data up to the shift clock.
 
 ### Staying awake
 
 Focus drains as the shift goes on, fastest between 4 and 6 am, when alertness is at its
-lowest, and each night of the week starts a little more tired. Below 40% your eyelids
-get heavy (the screen slowly blinks, with the odd yawn); below 25% time runs faster
-because you're slower; near empty you nod off and lose minutes.
+lowest, and each night of the week starts a little more tired. Below 45% your eyelids
+get heavy (the screen slowly blinks); below 30% you nod off now and then and lose 3
+minutes each time; at 0% you fall asleep at the desk for 30 to 45 minutes, long enough
+for an alert's SLA to run out, and wake up groggy.
 
 - **Coffee** (kitchen): +40 focus for 3 minutes of the shift. A fourth cup in one night
   gives you the shakes.

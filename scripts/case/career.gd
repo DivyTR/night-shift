@@ -167,10 +167,14 @@ static func evaluate(summary: Dictionary) -> Dictionary:
 	var score: float = summary.score
 	var missed: bool = summary.missed_attack
 	var wrong: int = (summary.incidents as Array).filter(func(r: Dictionary) -> bool: return not r.correct).size()
+	var left_open: int = (summary.incidents as Array).filter(func(r: Dictionary) -> bool: return r.get("unfinished", false)).size()
+	var all_open: bool = left_open > 0 and left_open == (summary.incidents as Array).size()
 	var passed := not missed and score >= PASS_SCORE
 	var grade := "strike"
 	var reason := ""
-	if missed:
+	if all_open:
+		reason = "Nothing was closed: the day shift found every incident still open."
+	elif missed:
 		reason = "A real attack was closed as harmless or left open."
 	elif score < PASS_SCORE:
 		reason = "%d%% of the night's points; the bar is %d%%." % [roundi(score * 100.0), roundi(PASS_SCORE * 100.0)]
@@ -183,7 +187,7 @@ static func evaluate(summary: Dictionary) -> Dictionary:
 	else:
 		grade = "pass"
 	return {"passed": passed, "score": score, "grade": grade, "reason": reason, "missed_attack": missed,
-		"wrong_calls": wrong}
+		"wrong_calls": wrong, "all_open": all_open}
 
 
 ## Records the night just played: verdict, strike, carried-over flags, commendations, then
@@ -269,6 +273,9 @@ static func review_line(outcome: Dictionary, name: String) -> String:
 	if not outcome.passed:
 		var left := STRIKES_TO_FIRE - int(outcome.strikes)
 		var warn := "One more and it's out of my hands." if left == 1 else "%d more and it's out of my hands." % left
+		if outcome.get("all_open", false):
+			return "We need to talk, %s. You didn't close a single incident: the day shift found everything still open%s. That's a strike. %s" % [
+				name, ", a real attack included" if outcome.missed_attack else "", warn]
 		if outcome.missed_attack:
 			return "We need to talk, %s. A real attack got closed as harmless tonight. On nights, that's the one thing we can't have. That's a strike. %s" % [name, warn]
 		if int(outcome.get("wrong_calls", 1)) == 0:

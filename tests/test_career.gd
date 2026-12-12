@@ -208,3 +208,14 @@ func test_a_broken_save_starts_fresh() -> void:
 	f.close()
 	var c := _career()
 	check(not c.has_week() and c.current == 0, "unreadable save: a fresh week")
+
+
+func test_a_night_left_entirely_open() -> void:
+	var summary := {"score": 0.0, "missed_attack": false, "incidents": [
+		{"correct": false, "unfinished": true}, {"correct": false, "unfinished": true}]}
+	var v: Dictionary = Career.evaluate(summary)
+	check(not v.passed and v.all_open, "leaving everything to the day shift is a strike")
+	check(v.reason.contains("Nothing was closed"), "and the reason says so: %s" % v.reason)
+	var out := v.duplicate()
+	out.merge({"practice": false, "fired": false, "promoted": false, "strikes": 1})
+	check(Career.review_line(out, "sam").contains("didn't close a single incident"), "Morgan says it plainly")

@@ -931,6 +931,9 @@ func end_night() -> void:
 	if night_over or not started:
 		return
 	night_over = true
+	session.fast_forward = false
+	if tip_card != null:
+		tip_card.visible = false  # Tips belong to the shift, not to Morgan's review.
 	session.finish_shift()
 	var summary := session.night_summary()
 	var outcome: Dictionary

@@ -268,7 +268,17 @@ They never touch the verdict. Clean sweep (commendation) requires no hints. Star
 Right call (classification AND no response mistakes); Thorough (all tasks); Clean (no noise AND at least half the
 tasks evidenced; this closed a guess-and-pin-one exploit). SLA is not a star.
 
-### Focus, username (sprint 9 rebalance)
+### Focus, username (sprint 9, retuned after the owner's playtest)
+
+Retune after playtest: "dropped too quickly", the clock jump after closing felt wrong,
+the yawn sounded robotic (removed). Now: base 0.45/game min, BODY_CLOCK x1.15 from 02:00,
+x1.35 04:00-06:00, x1.15 to 07:30. Modelled night 1 ~62/51/40% fast/typical/slow, night
+2 needs a coffee at typical pace, night 3 ~46/33/18. No clock jump with the clock running:
+`fast_forward` (taskbar "Wait for the next alert", F in the office) runs the clock x30
+until an arrival; relaxed mode still skips in close_case. Thresholds: < 45 drowsy (partial
+blinks, warning only), < 30 tired (blinks may become 3-min nods: chance 25% at 30 rising to
+55% near 0), 0 = fall_asleep() 30-45 min (rng), wake at 40. TIRED_TIME_FACTOR is gone:
+every consequence is visible. The notes below describe the first version of sprint 9.
 
 Owner feedback: the meter rarely dropped below half before a night was done. Cause: the
 clock skip after closing everything (waiting for the next alert) drained nothing. Now:

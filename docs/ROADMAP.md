@@ -112,7 +112,8 @@ Built from easiest to hardest, each in its own commit:
 - [x] Coffee jitters after a 4th cup; snacks from the fridge
 - [x] Motion-sensor lights
 - [x] Dawn through the window
-- [ ] Playtest: is the drain right? Are blinks helpful or annoying?
+- [x] Playtest 1: slower drain, nods below 30%, sleep at 0%, no clock jumps (wait button), no yawn
+- [ ] Playtest 2: is the new curve right?
 - [ ] Later, with nights 4-5: a desk phone that rings, Dev visiting your desk, the server
       room door, an evidence corkboard
 
