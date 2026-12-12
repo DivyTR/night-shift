@@ -103,6 +103,9 @@ NIGHTS = [
      "teaser": "New tonight: endpoint logs from laptops and servers, and alerts that land on top of each other."},
 ]
 LATER_NIGHTS = [(4, "Sun 13 Dec"), (5, "Mon 14 Dec")]
+# Focus at the start of each night: you've been up since the afternoon, and day sleep
+# never quite makes up for it, so the week wears on you.
+START_FOCUS = [90, 85, 80, 80, 75]
 
 SUSPICIOUS_SIGNIN_PLAYBOOK = {"name": "Suspicious sign-in triage", "steps": [
     {"id": "pb1", "text": "Find the raw sign-in event behind the alert."},
@@ -1978,6 +1981,7 @@ def build_night(night, prev_clock, tables, incidents, people, analyst="j.doe"):
         "id": night["id"],
         "night": night["number"],
         "date_label": night["date"],
+        "start_focus": START_FOCUS[night["number"] - 1],
         "title": f"Night {night['number']}: {night['title']}",
         "company": "Halden & Rowe (placeholder name)",
         "analyst": analyst,

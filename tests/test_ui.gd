@@ -167,7 +167,7 @@ func test_office_interactions() -> void:
 	var before: float = main.session.clock
 	room.player = room.spots.coffee.pos
 	check_eq(room.interact(), "coffee", "coffee machine")
-	check(main.session.focus > 80.0, "coffee restores focus")
+	check(main.session.focus > 75.0, "coffee restores focus")
 	check(main.session.clock > before, "and takes shift time")
 	room.close_dialogue()
 	room.player = room.spots.dev.pos

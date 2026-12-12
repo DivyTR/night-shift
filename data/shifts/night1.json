@@ -3,6 +3,7 @@
  "id": "night1",
  "night": 1,
  "date_label": "Thu 10 Dec",
+ "start_focus": 90,
  "title": "Night 1: Orientation",
  "company": "Halden & Rowe (placeholder name)",
  "analyst": "j.doe",

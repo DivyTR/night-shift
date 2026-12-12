@@ -3,6 +3,7 @@
  "id": "night2",
  "night": 2,
  "date_label": "Fri 11 Dec",
+ "start_focus": 85,
  "title": "Night 2: Quarter-end",
  "company": "Halden & Rowe (placeholder name)",
  "analyst": "j.doe",

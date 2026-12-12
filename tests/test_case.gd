@@ -489,14 +489,35 @@ func test_username_rules() -> void:
 func test_focus_drains_and_coffee_restores() -> void:
 	var s = _session()
 	s.start("standard", true)
-	check_eq(s.focus, 100.0, "fresh at the start")
+	check_eq(s.focus, float(s.data.start_focus), "each night starts from its own focus")
+	s.focus = 90.0
 	check(s.drink_coffee() != "", "no coffee when already alert")
-	s.advance(60.0 * 60.0 / Session.TIME_SCALE)  # one game hour
-	check(absf(s.focus - (100.0 - 60.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE)) < 0.5, "drains per game minute")
+	var start: float = s.clock
+	s.advance(60.0 * 60.0 / Session.TIME_SCALE)  # one game hour from 02:31
+	var expected: float = 90.0 - 29.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3 - 31.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE * 1.3
+	check(absf(s.focus - expected) < 0.5, "drains per game minute, by the body clock: %.1f" % s.focus)
 	var before: float = s.clock
 	check_eq(s.drink_coffee(), "", "coffee when tired enough")
-	check(s.focus > 80.0, "coffee restores focus")
+	check(absf(s.focus - (expected + Session.COFFEE_FOCUS)) < 3.0, "coffee restores focus")
 	check_eq(s.clock - before, Session.COFFEE_MINUTES * 60.0, "coffee costs shift time")
+	check(start < before, "time passed")
+
+
+func test_body_clock_is_lowest_before_dawn() -> void:
+	var s = _session()
+	check(s.drain_rate(5 * 3600) > s.drain_rate(3 * 3600), "4 to 6 am drains faster than 3 am")
+	check(s.drain_rate(3 * 3600) > s.drain_rate(1 * 3600), "and 3 am faster than 1 am")
+	check(s.drain_rate(8 * 3600) < s.drain_rate(5 * 3600), "it eases off towards morning")
+
+
+func test_waiting_for_the_next_alert_still_tires_you() -> void:
+	var s = _session()
+	s.start("standard", true)
+	s.focus = 80.0
+	_pin_all_tasks(s, 0)
+	s.close_case("BenignPositive", "", [], 0)  # Nothing open: the clock skips to 03:19.
+	check(s.clock >= float(Session.seconds_of_day(s.incidents[1].arrives_at)), "the clock skipped ahead")
+	check(s.focus < 80.0 - 40.0 * Session.FOCUS_DRAIN_PER_GAME_MINUTE, "and the wait drained focus: %.1f" % s.focus)
 
 
 func test_tired_time_runs_faster() -> void:
@@ -512,8 +533,11 @@ func test_tired_time_runs_faster() -> void:
 func test_relaxed_mode_keeps_focus() -> void:
 	var s = _session()
 	s.start("standard", false)
+	var start: float = s.focus
 	s.advance(10000.0)
-	check_eq(s.focus, 100.0, "no drain when the clock is paused")
+	_pin_all_tasks(s, 0)
+	s.close_case("BenignPositive", "", [], 0)  # The clock skips ahead to the next alert.
+	check_eq(s.focus, start, "no drain when the clock is relaxed, even when it skips ahead")
 	check(not s.is_tired(), "never tired when relaxed")
 
 

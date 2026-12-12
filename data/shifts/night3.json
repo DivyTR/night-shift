@@ -3,6 +3,7 @@
  "id": "night3",
  "night": 3,
  "date_label": "Sat 12 Dec",
+ "start_focus": 80,
  "title": "Night 3: Crying wolf",
  "company": "Halden & Rowe (placeholder name)",
  "analyst": "j.doe",

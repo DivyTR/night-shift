@@ -42,11 +42,17 @@ const MODES := ["guided", "standard", "expert"]
 const MODE_LABELS := {"guided": "Guided", "standard": "Standard", "expert": "Expert"}
 ## Game seconds per real second while the shift clock runs.
 const TIME_SCALE := 4.0
-## Focus: drains as shift time passes; coffee restores it but costs shift time.
-const FOCUS_DRAIN_PER_GAME_MINUTE := 0.9
+## Focus: drains as shift time passes (also while the clock skips ahead to the next alert),
+## fastest in the small hours; coffee restores it but costs shift time. Each night starts
+## from its own "start_focus": the week wears on you.
+const FOCUS_DRAIN_PER_GAME_MINUTE := 0.6
+## The body clock: [seconds since midnight, drain factor from then on]. Alertness is lowest
+## in the small hours and bottoms out around 4 to 6 am (CDC/NIOSH shift-work guidance).
+const BODY_CLOCK := [[0, 1.0], [7200, 1.3], [14400, 1.6], [21600, 1.2], [27000, 1.0]]
+const FOCUS_DROWSY := 40.0  ## Below this your eyelids get heavy.
 const FOCUS_TIRED := 25.0  ## Below this, time passes faster (you're slower).
 const TIRED_TIME_FACTOR := 1.5
-const COFFEE_FOCUS := 45.0
+const COFFEE_FOCUS := 40.0
 const COFFEE_MINUTES := 3.0
 const COFFEE_MAX_FOCUS := 85.0  ## Above this you're too buzzed for another cup.
 ## Results shown to the player are capped.
@@ -133,6 +139,8 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 		_state.append({"assigned_at": -1.0, "closed_at": -1.0, "pins": [], "playbook_checks": {},
 			"report": {}, "hints": [], "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
 	active = 0
+	focus = float(shift.get("start_focus", 100.0))
+	coffees = 0
 	return ""
 
 
@@ -190,15 +198,41 @@ func advance(real_seconds: float) -> void:
 
 
 func _pass_time(game_seconds: float) -> void:
+	var start := clock
 	clock += game_seconds
-	var before := focus
-	focus = maxf(0.0, focus - game_seconds / 60.0 * FOCUS_DRAIN_PER_GAME_MINUTE)
-	if int(before) != int(focus):
-		focus_changed.emit()
+	if timed:
+		var before := focus
+		focus = maxf(0.0, focus - _drain(start, clock))
+		if int(before) != int(focus):
+			focus_changed.emit()
 	_check_arrivals()
 	if timed and not ended and clock >= shift_end:
 		ended = true
 		shift_ended.emit()
+
+
+## Focus lost per game minute at shift time t (seconds since midnight).
+func drain_rate(t: float) -> float:
+	var f := 1.0
+	for entry: Array in BODY_CLOCK:
+		if fmod(t, 86400.0) >= float(entry[0]):
+			f = float(entry[1])
+	return FOCUS_DRAIN_PER_GAME_MINUTE * f
+
+
+## Focus lost between two shift times, a game minute at a time.
+func _drain(t0: float, t1: float) -> float:
+	var total := 0.0
+	var t := t0
+	while t < t1:
+		var step := minf(60.0, t1 - t)
+		total += step / 60.0 * drain_rate(t + step * 0.5)
+		t += step
+	return total
+
+
+func is_drowsy() -> bool:
+	return timed and focus < FOCUS_DROWSY
 
 
 func is_tired() -> bool:
@@ -638,9 +672,8 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		for j in incidents.size():
 			if not _state[j].arrived:
 				next = minf(next, float(seconds_of_day(incidents[j].arrives_at)))
-		if next < INF:
-			clock = maxf(clock, next)
-			_check_arrivals()
+		if next < INF and next > clock:
+			_pass_time(next - clock)  # The wait still tires you.
 	return st.report
 
 
