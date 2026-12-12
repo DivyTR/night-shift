@@ -33,6 +33,7 @@ var paused := false  ## The pause menu is open: nobody moves.
 var _time := 0.0
 var _opening := false
 var _bg: ImageTexture
+var _dawn: ImageTexture  # The window's sky at sunrise, faded in as the morning comes.
 var _dialogue: Control
 var _dlg_name: Label
 var _dlg_text: RichTextLabel
@@ -67,7 +68,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_bg = ImageTexture.create_from_image(_paint_background())
+	var bg := _paint_background()
+	_bg = ImageTexture.create_from_image(bg)
+	_dawn = ImageTexture.create_from_image(_paint_dawn(bg))
 	_build_dialogue()
 
 
@@ -247,7 +250,18 @@ func _draw() -> void:
 	_draw_hud(k, cam)
 
 
+## How far into sunrise the window's sky is, 0-1: from first light at about 06:40 to
+## sunrise at about 08:15, Manchester's in mid-December (HM Nautical Almanac Office tables
+## give 08:12 on 9 December). Most nights end long before.
+func dawn_amount() -> float:
+	var t := session.clock if session else 0.0
+	return smoothstep(6.67 * 3600.0, 8.25 * 3600.0, t)
+
+
 func _draw_dynamic() -> void:
+	var dawn := dawn_amount()
+	if dawn > 0.0:
+		draw_texture(_dawn, Vector2(107, 23), Color(1, 1, 1, dawn))
 	# Lit windows in the skyline flicker slowly.
 	for i in 14:
 		var x := 108 + (i * 37) % 70
@@ -544,6 +558,26 @@ func _paint_window(img: Image) -> void:
 	img.fill_rect(Rect2i(178, 28, 3, 3), P.sky_high)
 	img.fill_rect(Rect2i(149, 20, 2, 64), P.frame)
 	img.fill_rect(Rect2i(102, 84, 96, 3), P.trim)
+
+
+## The window glass at sunrise: only the sky (and moon) pixels change, so the skyline
+## stays dark against it. Drawn over the night sky with growing opacity.
+func _paint_dawn(bg: Image) -> Image:
+	var P := Sprites.PAL
+	var r := Rect2i(107, 23, 86, 58)
+	var img := Image.create(r.size.x, r.size.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var top := Color("3d5d8f")
+	var mid := Color("9a86a8")
+	var low := Color("eaa475")
+	for y in r.size.y:
+		var k := float(y) / float(r.size.y - 1)
+		var c := top.lerp(mid, k / 0.55) if k < 0.55 else mid.lerp(low, (k - 0.55) / 0.45)
+		for x in r.size.x:
+			var px := bg.get_pixel(r.position.x + x, r.position.y + y)
+			if px.is_equal_approx(P.sky) or px.is_equal_approx(P.sky_high) or px.is_equal_approx(P.moon):
+				img.set_pixel(x, y, c)
+	return img
 
 
 func _paint_desk(img: Image, cx: int, mine: bool) -> void:

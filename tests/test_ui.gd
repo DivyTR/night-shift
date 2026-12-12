@@ -566,6 +566,15 @@ func test_heavy_eyelids_and_nodding_off() -> void:
 	main.resume()
 
 
+func test_dawn_through_the_window() -> void:
+	await _load_main("standard", true)
+	check_eq(main.room.dawn_amount(), 0.0, "night at half two")
+	main.session.clock = 8.3 * 3600.0
+	check(main.room.dawn_amount() > 0.8, "sunrise by twenty past eight")
+	main.room.queue_redraw()
+	await tree.process_frame
+
+
 func test_hint_from_chat() -> void:
 	await _load_main("standard", true)
 	main.show_app("chat")
