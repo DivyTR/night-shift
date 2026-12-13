@@ -279,8 +279,9 @@ the first version, not 25%: base 0.57 with the original BODY_CLOCK (x1.3 / x1.6 
 Modelled night 1 ~49/34/19, night 2 needs 1-2 breaks at typical pace, night 3 ~32/13/-10.
 Fast-forward is now the player's: available any time the clock runs (FAST_FORWARD 20x,
 taskbar "Fast-forward"/"Normal speed", F in the office), never stops on an alert (only at
-the shift's end or when you fall asleep). Office banner shows the acknowledge countdown;
-wallboard beeps every 3 game minutes (every ~2 s at 20x).
+the shift's end or when you fall asleep). No office banner (owner: flashing wallboard and
+laptop are enough); wallboard beeps every 3 game minutes (every ~2 s at 20x). F does
+nothing before sign-in (room.shift_started); start_shift clears fast_forward.
 
 First retune after playtest: "dropped too quickly", the clock jump after closing felt wrong,
 the yawn sounded robotic (removed). Now: base 0.45/game min, BODY_CLOCK x1.15 from 02:00,

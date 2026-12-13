@@ -549,6 +549,21 @@ func test_practice_replay_changes_nothing() -> void:
 	check_eq([after.current, after.strikes, after.results.size()], [1, 0, 1], "the career is untouched")
 
 
+func test_no_fast_forward_before_signing_in() -> void:
+	await _load_main()
+	main.begin_night()
+	var room = main.room
+	var press := InputEventKey.new()
+	press.keycode = KEY_F
+	press.pressed = true
+	room._gui_input(press)
+	check(not main.session.fast_forward, "F does nothing before you've signed in")
+	main.session.fast_forward = true  # Even if it were set somehow...
+	main.login.start_with("standard", true)
+	check(not main.session.fast_forward, "...signing in starts the shift at normal speed")
+	check(room.shift_started, "the office knows the shift has started")
+
+
 func test_alert_heard_from_the_office() -> void:
 	await _load_main("standard", true)
 	main.close_laptop()

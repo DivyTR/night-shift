@@ -22,6 +22,7 @@ const SPEED := Vector2(78, 46)
 const DESK_X := 310.0  ## Centre of the player's desk (world px).
 
 var session: CaseSession
+var shift_started := false  ## Signed in at the laptop: the clock runs, so fast-forward works.
 var dev := DevNpc.new()
 var player := Vector2(150, 150)
 var facing := 1.0
@@ -43,10 +44,8 @@ var _dlg_text: RichTextLabel
 var _dlg_options: VBoxContainer
 var _talking := false
 var _alert_time := -1.0  # Real seconds since an alert came in while you were away from the laptop.
-var _alert_text := ""
 var _alert_color := Color.WHITE
 var _alert_beeps := 0
-var _alert_index := -1  # The incident the banner is about, for its SLA countdown.
 var _alert_since := 0.0  # Shift clock when it came in: the wallboard beeps on shift time.
 var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
 
@@ -146,16 +145,13 @@ func interact() -> String:
 	return id
 
 
-## A new alert came in while you're in the office: the wallboard and your laptop flash,
-## a banner says what it is and how long is left to acknowledge it, and the wallboard
-## beeps every 3 minutes of shift time (every couple of seconds when fast-forwarding)
-## until you open the laptop.
-func notify_alert(text: String, color: Color, index := -1) -> void:
+## A new alert came in while you're in the office: the wallboard and your laptop flash in
+## its severity's colour, and the wallboard beeps every 3 minutes of shift time (every
+## couple of seconds when fast-forwarding) until you open the laptop.
+func notify_alert(color: Color) -> void:
 	_alert_time = 0.0
-	_alert_text = text
 	_alert_color = color
 	_alert_beeps = 0
-	_alert_index = index
 	_alert_since = session.clock if session else 0.0
 
 
@@ -244,7 +240,7 @@ func _gui_input(event: InputEvent) -> void:
 		interact()
 		accept_event()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F \
-			and session and session.can_fast_forward():
+			and shift_started and session and session.can_fast_forward():
 		session.fast_forward = not session.fast_forward
 		accept_event()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -381,20 +377,6 @@ func _draw_hud(k: float, cam: int) -> void:
 		draw_rect(r, Color(Style.NIGHT, 0.95))
 		draw_rect(r, Style.SODIUM, false, 2)
 		draw_string(f, r.position + Vector2(11, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
-	# A new alert, top centre, until you open the laptop.
-	if _alert_time >= 0.0:
-		var msg := "New alert on your laptop:  " + _alert_text
-		if session and _alert_index >= 0 and session.sla(_alert_index).tracked:
-			var s: Dictionary = session.sla(_alert_index)
-			msg += "   Acknowledge deadline missed" if s.ack_breached else \
-				"   Acknowledge within " + CaseSession.format_duration(maxf(0.0, s.ack_remaining))
-		var bw := f.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 44
-		var br := Rect2((size.x - bw) / 2.0, 18, bw, 34)
-		draw_rect(br, Color(Style.NIGHT, 0.95))
-		draw_rect(Rect2(br.position, Vector2(4, br.size.y)), _alert_color)
-		var dot := Color(_alert_color, 1.0 if fmod(_alert_time, 1.0) < 0.55 else 0.25)
-		draw_rect(Rect2(br.position + Vector2(14, 13), Vector2(8, 8)), dot)
-		draw_string(f, br.position + Vector2(30, 23), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d1d7e0"))
 	# Clock and focus, bottom-left.
 	var o := Vector2(16, size.y - 96)
 	var clock := CaseSession.format_clock(session.clock) if session else "02:31:00"
@@ -416,7 +398,9 @@ func _draw_hud(k: float, cam: int) -> void:
 		draw_string(f, o + Vector2(216, 46), "steady", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("3fb68b"))
 	var help := "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses."
 	var help_color := Color(0.75, 0.78, 0.82, 0.8)
-	if session and session.fast_forward:
+	if not shift_started:
+		help = "Move with WASD or the arrow keys.   Press E to use things.   Your shift starts when you sign in at your laptop."
+	elif session and session.fast_forward:
 		help = "Fast-forwarding: the clock runs %dx.   Press F for normal speed." % int(CaseSession.FAST_FORWARD)
 		help_color = Style.SODIUM
 	elif session and session.can_fast_forward():

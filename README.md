@@ -57,8 +57,9 @@ resets everything.
    isolate the device, escalate) and a closing comment.
 7. **More incidents arrive during the shift.** The clock keeps running between them: get
    a coffee, read your mail, or **fast-forward** (taskbar, or F in the office) at 20x.
-   Fast-forward doesn't stop by itself: when an alert comes in it flashes (the office
-   banner shows how long is left to acknowledge it), but its SLA runs at 20x too. The night ends when all
+   Fast-forward doesn't stop by itself: when an alert comes in, the wallboard and your
+   laptop flash and the wallboard beeps, but its SLA runs at 20x too. Fast-forward
+   starts working once you've signed in. The night ends when all
    are closed, or when the day shift arrives at 08:30 and takes over whatever is still
    open (it scores nothing, and an attack left open is an automatic strike).
 

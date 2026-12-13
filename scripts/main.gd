@@ -243,6 +243,8 @@ func start_shift(mode: String, timed: bool, username := "") -> void:
 	chat.on_shift_start()
 	_refresh_taskbar()
 	incidents.apply_mode()
+	session.fast_forward = false  # Nothing pressed before signing in carries over.
+	room.shift_started = true
 	started = true
 	tip("desktop")
 	_clock.text = CaseSession.format_clock(session.clock)
@@ -907,8 +909,7 @@ func _on_incident_arrived(incident_id: String) -> void:
 		Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
 	_update_wait_button()
 	if room != null and is_in_room():
-		room.notify_alert("%s, %s" % [inc.alert.severity, incident_id],
-			Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED), session.index_of(incident_id))
+		room.notify_alert(Style.SEVERITY_COLORS.get(inc.alert.severity, Style.MUTED))
 	_update_wallboard()
 
 
