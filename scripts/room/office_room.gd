@@ -8,6 +8,7 @@ const Style := preload("res://scripts/ui/style.gd")
 const Sprites := preload("res://scripts/room/pixel_sprites.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 const Audio := preload("res://scripts/audio/audio.gd")
+const DevNpc := preload("res://scripts/room/dev_npc.gd")
 
 signal laptop_opened
 signal message(text: String)
@@ -21,6 +22,7 @@ const SPEED := Vector2(78, 46)
 const DESK_X := 310.0  ## Centre of the player's desk (world px).
 
 var session: CaseSession
+var dev := DevNpc.new()
 var player := Vector2(150, 150)
 var facing := 1.0
 var open_incidents := 1
@@ -75,6 +77,7 @@ func _ready() -> void:
 	_bg = ImageTexture.create_from_image(bg)
 	_dawn = ImageTexture.create_from_image(_paint_dawn(bg))
 	_build_dialogue()
+	spots.dev.pos = dev.pos
 
 
 # --- Public API (also used by tests) -------------------------------------------------
@@ -191,6 +194,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	dev.update(delta, session.clock if session else 0.0, _talking or paused)
+	spots.dev.pos = dev.pos if dev.present() else Vector2(-999, -999)
+	if _talking and current_spot() == "dev" and not dev.seated():
+		dev.facing = signf(player.x - dev.pos.x)
 	if _alert_time >= 0.0 and not paused:
 		_alert_time += delta
 		var due := int(((session.clock if session else 0.0) - _alert_since) / 180.0)
@@ -280,6 +287,7 @@ func _draw_dynamic() -> void:
 		var y := 34 + (i * 13) % 40
 		if sin(_time * 0.6 + i * 1.7) > 0.2:
 			draw_rect(Rect2(x, y, 2, 2), Color("f2c66d"))
+	_draw_dev_desk()
 	# Coffee machine LED, laptop LED/screen, server keypad.
 	draw_rect(Rect2(30, 84, 1, 1), Color("3fb68b") if sin(_time * 3.0) > 0 else Color("1f4a3b"))
 	if session and session.analyst != "analyst":
@@ -316,9 +324,30 @@ func _draw_darkness() -> void:
 	draw_texture_rect(_dark, Rect2(0, 0, WORLD_W, VIEW.y), false)
 
 
+## Dev's desk by the window: his screen glows while he works at it, and he sits behind
+## the desk (only his top half shows above it), typing, now and then reading closer.
+func _draw_dev_desk() -> void:
+	var cx := 220
+	if dev.mug_on_desk:
+		draw_rect(Rect2(cx - 30, 94, 3, 4), Color("e9edf2"))
+	if not dev.seated():
+		return
+	draw_rect(Rect2(cx + 4, 82, 16, 12), Color("23485a"))
+	for i in 4:
+		var y := 84 + (int(_time * 3.0) + i * 3) % 10
+		draw_rect(Rect2(cx + 6, y, 6 + (i * 5) % 8, 1), Color("7fb7c9"))
+	var lean := 1 if fmod(_time, 6.0) < 0.6 else 0  # reading something closer
+	var top := Vector2i(cx - 14, 82 + lean)
+	var rows: Array = Sprites.DEV.slice(0, 16 - lean)
+	Sprites.draw_sprite(self, rows, top, false, Sprites.DEV_PAL)
+	if fmod(_time, 0.3) < 0.15:  # typing
+		draw_rect(Rect2(cx - 4, 97, 2, 1), Sprites.DEV_PAL.S)
+
+
 func _draw_people() -> void:
-	var dev_pos: Vector2 = spots.dev.pos
-	var people := [[dev_pos, "dev"], [player, "player"]]
+	var people := [[player, "player"]]
+	if dev.present() and not dev.seated():
+		people.append([dev.pos, "dev"])
 	people.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	for p: Array in people:
 		var pos: Vector2 = p[0]
@@ -328,8 +357,12 @@ func _draw_people() -> void:
 			var frame := 0 if not _moving else (1 + int(_walk) % 2)
 			Sprites.draw_sprite(self, Sprites.player_frame(frame), feet - Vector2i(6, 24), facing < 0)
 		else:
-			var bob := 1 if fmod(_time, 3.0) < 0.15 else 0  # an occasional blink-nod
-			Sprites.draw_sprite(self, Sprites.DEV, feet - Vector2i(6, 25 - bob), player.x < pos.x)
+			var frame := (1 + int(dev.walk_phase) % 2) if dev.walking() else 0
+			var bob := 1 if not dev.walking() and fmod(_time, 3.0) < 0.15 else 0  # an occasional blink-nod
+			Sprites.draw_sprite(self, Sprites.dev_frame(frame), feet - Vector2i(6, 25 - bob), dev.facing < 0, Sprites.DEV_PAL)
+			if dev.carrying_mug:
+				var hand := feet.x + (3 if dev.facing > 0 else -5)
+				draw_rect(Rect2(hand, feet.y - 12, 2, 3), Color("e9edf2"))
 
 
 func _draw_hud(k: float, cam: int) -> void:
@@ -341,7 +374,8 @@ func _draw_hud(k: float, cam: int) -> void:
 		var s: Dictionary = spots[id]
 		var label := "E  " + str(s.prompt)
 		var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 22
-		var anchor := Vector2((s.pos.x - cam) * k, (s.pos.y - 44) * k)
+		var lift := 52.0 if id == "dev" and dev.seated() else 44.0  # Above Dev's head at his desk.
+		var anchor := Vector2((s.pos.x - cam) * k, (s.pos.y - lift) * k)
 		var r := Rect2(anchor.x - w / 2, anchor.y - 34, w, 30)
 		r.position.x = clampf(r.position.x, 8, size.x - w - 8)
 		draw_rect(r, Color(Style.NIGHT, 0.95))
@@ -616,8 +650,9 @@ func _paint_dawn(bg: Image) -> Image:
 
 func _paint_desk(img: Image, cx: int, mine: bool) -> void:
 	var P := Sprites.PAL
-	img.fill_rect(Rect2i(cx - 8, 82, 16, 18), P.chair)                    # chair back
-	img.fill_rect(Rect2i(cx - 1, 100, 2, 18), P.chair_dark)
+	if mine:
+		img.fill_rect(Rect2i(cx - 8, 82, 16, 18), P.chair)                # chair back
+		img.fill_rect(Rect2i(cx - 1, 100, 2, 18), P.chair_dark)
 	img.fill_rect(Rect2i(cx - 34, 98, 68, 4), P.desk_top)                 # desk
 	img.fill_rect(Rect2i(cx - 32, 102, 3, 18), P.desk_leg)
 	img.fill_rect(Rect2i(cx + 29, 102, 3, 18), P.desk_leg)
@@ -631,10 +666,11 @@ func _paint_desk(img: Image, cx: int, mine: bool) -> void:
 		img.fill_rect(Rect2i(cx + 24, 70, 2, 28), P.lamp)                  # desk lamp
 		img.fill_rect(Rect2i(cx + 20, 68, 10, 4), P.lamp)
 	else:
-		img.fill_rect(Rect2i(cx - 12, 80, 24, 16), P.monitor)              # colleague's monitor, off
-		img.fill_rect(Rect2i(cx - 10, 82, 20, 12), P.screen_off)
-		img.fill_rect(Rect2i(cx - 2, 96, 4, 2), P.monitor)
-		img.fill_rect(Rect2i(cx + 14, 94, 8, 4), P.paper)
+		img.fill_rect(Rect2i(cx - 14, 82, 12, 16), P.chair)               # Dev's chair, on the left
+		img.fill_rect(Rect2i(cx + 2, 80, 20, 16), P.monitor)              # his monitor, on the right
+		img.fill_rect(Rect2i(cx + 4, 82, 16, 12), P.screen_off)
+		img.fill_rect(Rect2i(cx + 10, 96, 4, 2), P.monitor)
+		img.fill_rect(Rect2i(cx + 23, 94, 8, 4), P.paper)
 
 
 func _paint_wall_items(img: Image) -> void:

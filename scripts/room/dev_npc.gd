@@ -1,0 +1,113 @@
+extends RefCounted
+## Dev Chauhan's night in the office. He works at the desk by the window and now and then
+## gets up: a coffee (he comes back with the mug), a look out of the window, or a trip down
+## to the warehouse floor, always once around the 4 am trucks he talks about. He stands
+## still while you talk to him. Pure logic in world pixels (feet positions); the office
+## room draws him.
+
+const DESK := Vector2(212, 132)  ## Where he stands up from and sits down at his desk.
+const COFFEE := Vector2(46, 136)
+const WINDOW := Vector2(150, 131)
+const EXIT := Vector2(-14, 140)  ## Off the left edge: the stairs down to the warehouse.
+const SPEED := 30.0
+const TRUCKS_FROM := 3 * 3600 + 50 * 60  ## The 4 am trucks: he goes down once in this window.
+const TRUCKS_TO := 4 * 3600 + 30 * 60
+
+var pos := DESK
+var state := "desk"  ## desk, walk, coffee, window or away.
+var facing := 1.0  ## 1 faces right (his screen), -1 left.
+var walk_phase := 0.0
+var carrying_mug := false
+var mug_on_desk := false
+var rng := RandomNumberGenerator.new()
+var _target := DESK
+var _next := "desk"  # What he does on arriving.
+var _timer := 50.0
+var _trucks_done := false
+
+
+func seated() -> bool:
+	return state == "desk"
+
+
+## In the room (not down in the warehouse).
+func present() -> bool:
+	return state != "away"
+
+
+func walking() -> bool:
+	return state == "walk"
+
+
+## Moves his night on by `delta` real seconds. `clock` is the shift time; `frozen` while
+## you're talking to him or the game is paused.
+func update(delta: float, clock: float, frozen: bool) -> void:
+	if frozen:
+		return
+	if state == "walk":
+		var d := _target - pos
+		if d.length() <= SPEED * delta:
+			pos = _target
+			_arrive()
+		else:
+			pos += d.normalized() * SPEED * delta
+			if absf(d.x) > 0.5:
+				facing = signf(d.x)
+			walk_phase += delta * 6.0
+		return
+	_timer -= delta
+	if _timer > 0.0:
+		return
+	match state:
+		"desk":
+			_choose(clock)
+		"coffee":
+			carrying_mug = true
+			_go(DESK, "desk")
+		"window":
+			_go(DESK, "desk")
+		"away":
+			pos = EXIT
+			_go(DESK, "desk")
+
+
+func _choose(clock: float) -> void:
+	var t := fmod(clock, 86400.0)
+	if not _trucks_done and t >= TRUCKS_FROM and t < TRUCKS_TO:
+		_trucks_done = true
+		_go(EXIT, "away")
+		return
+	var roll := rng.randf()
+	if roll < 0.45:
+		_go(COFFEE, "coffee")
+	elif roll < 0.75:
+		_go(WINDOW, "window")
+	else:
+		_go(EXIT, "away")
+
+
+func _go(target: Vector2, then: String) -> void:
+	if state == "desk":
+		pos = DESK
+	state = "walk"
+	_target = target
+	_next = then
+
+
+func _arrive() -> void:
+	state = _next
+	match state:
+		"desk":
+			if carrying_mug:
+				carrying_mug = false
+				mug_on_desk = true
+			facing = 1.0
+			_timer = rng.randf_range(40.0, 70.0)
+		"coffee":
+			facing = -1.0
+			_timer = rng.randf_range(5.0, 7.0)
+		"window":
+			facing = -1.0
+			_timer = rng.randf_range(6.0, 9.0)
+		"away":
+			_timer = rng.randf_range(60.0, 90.0)

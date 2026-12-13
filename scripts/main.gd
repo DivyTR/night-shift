@@ -450,7 +450,7 @@ func _build() -> void:
 	session.lights_changed.connect(func(on: bool) -> void:
 		if not on:
 			Audio.play("click", 0.5)
-			toast("The office lights clicked off: nobody's walked around for a while. The dark makes you sleepier.", Style.AMBER))
+			toast("The lights over your desk clicked off: the motion sensor hasn't seen you move for a while. The dark makes you sleepier.", Style.AMBER))
 	session.shift_ended.connect(func() -> void: end_night.call_deferred())
 	add_child(debrief)
 	_build_toast()

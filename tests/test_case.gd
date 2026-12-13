@@ -768,3 +768,34 @@ func test_phone_book_follows_the_clock_and_flags() -> void:
 	var p2 = _phone(tuned)
 	p2.dial("nadia")
 	check(not p2.topics().any(func(t): return t.label.contains("working from")), "no alert, no question, when the rule was tuned")
+
+
+# --- Dev's night in the office -----------------------------------------------------
+
+func test_dev_works_and_wanders() -> void:
+	const DevNpc := preload("res://scripts/room/dev_npc.gd")
+	var dev = DevNpc.new()
+	dev.rng.seed = 7
+	check(dev.seated() and dev.present(), "Dev starts the night at his desk")
+	dev.update(200.0, 2.6 * 3600.0, true)
+	check(dev.seated(), "he doesn't move while you're talking to him")
+	dev.update(80.0, 2.6 * 3600.0, false)
+	check(dev.walking(), "after a while he gets up")
+	var steps := 0
+	while dev.walking() and steps < 2000:
+		dev.update(0.1, 2.6 * 3600.0, false)
+		steps += 1
+	check(dev.state in ["coffee", "window", "away"], "and goes somewhere: %s" % dev.state)
+	var trucks = DevNpc.new()
+	trucks.update(80.0, 3.95 * 3600.0, false)
+	steps = 0
+	while trucks.walking() and steps < 2000:
+		trucks.update(0.1, 3.95 * 3600.0, false)
+		steps += 1
+	check(trucks.state == "away" and not trucks.present(), "around 4 am he goes down for the trucks")
+	trucks.update(100.0, 4.2 * 3600.0, false)
+	steps = 0
+	while trucks.walking() and steps < 4000:
+		trucks.update(0.1, 4.2 * 3600.0, false)
+		steps += 1
+	check(trucks.seated(), "and comes back to his desk")

@@ -70,6 +70,10 @@ scripts/room/office_room.gd     Pixel-art office: 320x180 view, 640 px world, ca
                                 server, plant, lead); interact() returns the id. Dialogue box
                                 with numbered options (_show_dialogue). Dev has a clue line
                                 once incident 2 has arrived.
+scripts/room/dev_npc.gd         Dev's routine (pure logic): desk (seated, typing, screen on),
+                                coffee (returns with a mug), window, away (off the left edge,
+                                once in 03:50-04:30 for the trucks). Frozen while talking.
+                                His walking doesn't count for the motion-sensor lights.
 scripts/room/pixel_sprites.gd   Palette, sprites as strings (player 12x24 + 3 leg frames,
                                 DEV), 3x5 pixel font (text, text_img).
 scripts/case/chat_script.gd     Morgan (shift lead) chat logic: shift start, High arrival,

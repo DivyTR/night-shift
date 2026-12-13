@@ -37,8 +37,9 @@ username, difficulty and clock are fixed for the week; *Start a new week* on the
 resets everything.
 
 1. **The office** (pixel art): walk with WASD or the arrow keys and press **E** to use
-   things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor, the
-   doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard
+   things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor (he
+   works at the desk by the window, wanders off for coffee, and goes down for the 4 am
+   trucks), the doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard
    while you're away from the desk.
 2. **Sign in** at the lock screen with a username, a difficulty and whether the shift clock
    runs. The desktop has three apps: double-click Nightjar SIEM, Mail or Chat to open it.

@@ -191,6 +191,7 @@ func test_office_interactions() -> void:
 	check(main.session.clock > before, "and takes shift time")
 	room.close_dialogue()
 	room.player = room.spots.dev.pos
+	check(room.dev.seated(), "Dev is at his desk")
 	check_eq(room.interact(), "dev", "talk to Dev")
 	var options: int = room.option_count()
 	check(options >= 3, "Dev has things to say")
@@ -682,3 +683,29 @@ func test_second_strike_is_fired() -> void:
 	check_eq(main.review._continue.text, "Clear your desk", "no going home tonight")
 	main.week.refresh()
 	check_eq(main.week._start.text, "Start a new week", "the rota only offers a new week")
+
+
+func test_morgans_note_follows_the_week() -> void:
+	_wipe_save()
+	await _load_main()
+	check(main.week.note().begins_with("Welcome to nights"), "a new starter is welcomed: %s" % main.week.note())
+	main.queue_free()
+	var c := Career.new(SAVE)
+	c.load_campaign()
+	c.begin_week("sam", "standard", true)
+	c.current = 1
+	c.strikes = 1
+	var open := func(id: String) -> Dictionary:
+		return {"id": id, "title": "Sign-in", "rule": "Sign-in", "severity": "Medium", "created": "", "chosen": "",
+			"truth": "BenignPositive", "correct": false, "comment": "", "points": 0, "max_points": 90, "star_count": 0,
+			"unfinished": true, "response_mistakes": 0, "sla_breaches": 0, "hints": 0}
+	c.results.append({"night": 0, "id": "night1", "number": 1, "date": "Thu 10 Dec", "title": "Orientation",
+		"passed": false, "strike": true, "grade": "strike", "reason": "Nothing was closed: the day shift found every incident still open.",
+		"score": 0.0, "points": 0, "max_points": 180, "stars": 0, "max_stars": 6, "sla_breaches": 0,
+		"response_mistakes": 0, "unfinished": 2, "hints": 0, "incidents": [open.call("ALR-10442"), open.call("ALR-10443")],
+		"flags_set": {}, "flags_before": {}})
+	c.save()
+	await _load_main("", true, true)
+	var n: String = main.week.note()
+	check(n.contains("Thursday was a strike") and n.contains("left everything") and not n.contains("Welcome"),
+		"after a bad first night, Morgan says so: %s" % n)

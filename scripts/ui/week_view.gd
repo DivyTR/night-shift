@@ -142,7 +142,7 @@ func refresh() -> void:
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.add_child(fill)
 	b.add_child(_commendations_row())
-	var note := Style.ink(_note(), 15, Style.INK, "ui_italic")
+	var note := Style.ink(note(), 15, Style.INK, "ui_italic")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_child(note)
 
@@ -189,7 +189,13 @@ func _commendations_row() -> Control:
 
 
 ## Morgan's handwritten note at the foot of the rota.
-func _note() -> String:
+const DAY_NAMES := {"Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday",
+	"Sat": "Saturday", "Sun": "Sunday"}
+
+
+## Morgan's handwritten note under the rota: a welcome for a fresh week, then a word on how
+## the last night went and what it means for tonight.
+func note() -> String:
 	var who := career.username if career.has_week() else "new starter"
 	match career.status:
 		"fired":
@@ -198,9 +204,34 @@ func _note() -> String:
 			return "Tier 2 suits you, %s. Drinks on me. M. Reyes" % who
 	if career.waiting_for_content():
 		return "That's every night we've rostered so far, %s. The rest of the week is still being planned, and your sheet is kept on file. M. Reyes" % who
-	var strike_rule := "the second one ends it" if Career.STRIKES_TO_FIRE == 2 else "strike %d ends it" % Career.STRIKES_TO_FIRE
-	var opener := "%s: five nights" % who if career.has_week() else "Welcome to nights. Five of them"
-	return "%s, then we talk about Tier 2. I review every night in the morning. A bad night is a strike, and %s. M. Reyes" % [opener, strike_rule]
+	if career.results.is_empty():
+		var strike_rule := "the second one ends it" if Career.STRIKES_TO_FIRE == 2 else "strike %d ends it" % Career.STRIKES_TO_FIRE
+		var hello := "Welcome to nights, %s." % who if career.has_week() else "Welcome to nights."
+		return "%s Five of them, then we talk about Tier 2. I review every night in the morning. A bad night is a strike, and %s. M. Reyes" % [hello, strike_rule]
+	var last: Dictionary = career.results[-1]
+	var day: String = DAY_NAMES.get(str(last.get("date", "")).get_slice(" ", 0), "Last night")
+	var left := Career.STRIKES_TO_FIRE - career.strikes
+	var text := ""
+	if last.get("strike", false):
+		var why := "you left everything for the day shift. " if _all_open(last) else ""
+		text = "%s was a strike, %s: %s" % [day, who, why]
+		text += "One more and it's out of my hands, so take tonight carefully." if left == 1 else "%d more and it's out of my hands." % left
+	else:
+		match str(last.get("grade", "")):
+			"excellent":
+				text = "%s was excellent, %s. More of the same tonight, please." % [day, who]
+			"good":
+				text = "Solid work on %s, %s. Tonight asks a bit more of you." % [day, who]
+			_:
+				text = "You got through %s, %s, just. Read your debriefs before you start tonight." % [day, who]
+		if left == 1:
+			text += " You're still on one strike, so no slips."
+	return text + " M. Reyes"
+
+
+static func _all_open(r: Dictionary) -> bool:
+	var n := (r.get("incidents", []) as Array).size()
+	return n > 0 and int(r.get("unfinished", 0)) == n
 
 
 func _row(cells: Array, header := false) -> Control:

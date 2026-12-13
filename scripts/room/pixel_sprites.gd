@@ -120,6 +120,18 @@ const MORGAN := [
 ]
 
 
+## Dev walking: his top half over one of three leg poses (0 is standing).
+const DEV_LEGS := [
+	["....PP.PP...", "....PP.PP...", "....PP.PP...", "....PP.PP...", "...OOO.OOO..", "...OOO.OOO.."],
+	["...PP...PP..", "..PP....PP..", "..PP.....PP.", "..PP.....PP.", ".OOO.....OOO", ".OOO.....OOO"],
+	["....PPPP....", "....PPPP....", "....PPPP....", "....PPPP....", "....OOOO....", "....OOOO...."],
+]
+
+
+static func dev_frame(frame: int) -> Array:
+	return DEV.slice(0, 18) + DEV_LEGS[frame % DEV_LEGS.size()] + ["............"]
+
+
 static func player_frame(frame: int) -> Array:
 	return PLAYER_BODY + PLAYER_LEGS[frame % PLAYER_LEGS.size()] + ["............", "............"]
 
