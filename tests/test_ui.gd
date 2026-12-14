@@ -643,6 +643,43 @@ func test_dawn_through_the_window() -> void:
 	await tree.process_frame
 
 
+func test_night_four_through_ui() -> void:
+	_wipe_save()
+	_save_week(3)
+	await _load_main("", true, true)
+	check_eq(main.session.data.id, "night4", "night 4 is loaded")
+	main.begin_night()
+	main.login._on_start()
+	main.show_app("chat")
+	check(main.chat_app.hint_button == null, "no hints: Morgan is off sick")
+	check(CaseSession.format_clock(main.chat.messages[0].time).begins_with("21:42"), "her message is from last night")
+	main.show_app("siem")
+	main.incidents.open_incident(0)
+	main.close_dialog.open()
+	check(main.close_dialog._actions["escalate"].text.contains("Ravi"), "escalation goes to Ravi tonight")
+	main.close_dialog.visible = false
+	main.session.clock = float(Session.seconds_of_day("2026-12-13T03:07:50Z"))
+	main.session.advance(5.0)
+	check(not main.session.ringing_call().is_empty(), "Ellie rings the desk phone")
+	main.close_laptop()
+	main.room._process(0.01)
+	main.room.player = main.room.spots.deskphone.pos
+	check_eq(main.room.interact(), "deskphone", "you pick up")
+	main.room.choose_option(3)
+	check(main.session.night_flags.has("door_code_reported"), "and get the door code changed")
+	main.room.close_dialogue()
+	main.show_app("siem")
+	var guard := 0
+	while not main.session.all_closed() and guard < 10:
+		guard += 1
+		_close_all_correctly()
+	check(main.is_review_visible(), "review after the last incident")
+	check(main.review.last_outcome.passed, "a correct night 4 passes")
+	check(main.career.flags.has("door_code_reported"), "night 5 will know about the door code")
+	check(main.career.waiting_for_content(), "night 5 isn't built yet, so the week waits")
+	check(main.review._body.text.contains("last night built"), "the review says so")
+
+
 func test_hint_from_chat() -> void:
 	await _load_main("standard", true)
 	main.show_app("chat")

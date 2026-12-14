@@ -8,6 +8,7 @@ const Phone := preload("res://scripts/case/phone.gd")
 const NIGHT1 := "res://data/shifts/night1.json"
 const NIGHT2 := "res://data/shifts/night2.json"
 const NIGHT3 := "res://data/shifts/night3.json"
+const NIGHT4 := "res://data/shifts/night4.json"
 const CAMPAIGN := "res://data/campaign.json"
 
 
@@ -862,3 +863,72 @@ func test_answering_the_desk_phone_and_learning() -> void:
 	slept.focus = 0.0
 	slept.fall_asleep(40.0)
 	check_eq(slept.desk_call_state("test_call"), "missed", "sleep through a call and it's simply missed")
+
+
+
+# --- Night 4: alone ----------------------------------------------------------------
+
+func test_night_four_morgan_is_off() -> void:
+	var s = _session(NIGHT4)
+	check(not s.lead_on_call(), "Morgan is off sick")
+	check(not s.can_hint(0), "so there are no hints")
+	check(s.action_label("escalate").contains("Ravi"), "escalation goes to Ravi")
+	check_eq(s.desk_calls().size(), 1, "Ellie rings the desk phone")
+	check_eq(s.focus, 80.0, "the week is wearing on you")
+
+
+func test_night_four_the_spray_hides_behind_tom() -> void:
+	var s = _session(NIGHT4)
+	var i: int = s.index_of("ALR-10505")
+	check_eq(s.incident(i).alert.user, "tom.bryce@haldenrowe.example", "the alert is about Tom again")
+	check(s.incident(i).comments[0].text.contains("ALR-10469"), "and the SIEM says it looks like last week's phone")
+	check_eq(s.incident(i).truth.classification, "TruePositive", "but it's a password spray")
+	_pin_all_tasks(s, i)
+	var lazy: Dictionary = s.close_case("BenignPositive", "", [], i)
+	check(not lazy.correct and lazy.flags_set.has("spray_missed"), "calling it Tom's phone misses an attack")
+	var s2 = _session(NIGHT4)
+	_pin_all_tasks(s2, i)
+	var d: Dictionary = s2.close_case("TruePositive", "", ["reset_password", "revoke_sessions", "remove_rule", "escalate"], i)
+	check(d.correct and d.response_mistakes == 0 and d.flags_set.has("ravi_informed"), "contained and escalated")
+	var s3 = _session(NIGHT4)
+	_pin_all_tasks(s3, i)
+	var forgot: Dictionary = s3.close_case("TruePositive", "", ["reset_password", "revoke_sessions", "escalate"], i)
+	check(forgot.response_mistakes == 1 and forgot.flags_set.has("clara_forwarding_live"), "the forwarding rule matters")
+
+
+func test_night_four_the_vendor_is_expected() -> void:
+	var s = _session(NIGHT4)
+	var i: int = s.index_of("ALR-10502")
+	check(s.is_arrived(i), "open at the start of the shift")
+	_pin_all_tasks(s, i)
+	var woke: Dictionary = s.close_case("BenignPositive", "", ["escalate"], i)
+	check(woke.response_mistakes == 1 and woke.flags_set.has("ravi_woken_for_nothing"), "waking Ravi for planned work is a mistake")
+	var s2 = _session(NIGHT4)
+	_pin_all_tasks(s2, i)
+	var iso: Dictionary = s2.close_case("BenignPositive", "", ["isolate_host"], i)
+	check(iso.flags_set.has("portal_upgrade_broken"), "isolating the server mid-upgrade breaks it")
+
+
+func test_night_four_depends_on_night_three() -> void:
+	var clean = _session(NIGHT4)
+	check_eq(clean.incidents.size(), 2, "a clean week: two incidents")
+	check(not clean.tables.SigninLogs.rows.any(func(r): return r.IPAddress == "198.51.100.77"), "and no sign of Jon's session")
+	check(clean.tables.EmailEvents.rows.any(func(r): return r.DeliveryAction == "Blocked" and r.AttachmentName == "Speaker_Travel_DLS.docm"),
+		"the blocked domain's second lure bounces")
+	var loose = _session(NIGHT4, {"jon_token_live": "x", "summit_domain_open": "x"})
+	check_eq(loose.incidents.size(), 4, "loose ends from night 3 come back")
+	check(loose.index_of("ALR-10508") >= 0 and loose.index_of("ALR-10506") >= 0, "Jon's stolen session and a second lure")
+	var missed = _session(NIGHT4, {"jon_compromise_missed": "x"})
+	check(missed.index_of("ALR-10508") >= 0, "missing Jon's compromise leaves his session live too")
+
+
+func test_night_three_unrevoked_sessions_are_remembered() -> void:
+	var s = _session(NIGHT3)
+	var i: int = s.index_of("ALR-10491")
+	_pin_all_tasks(s, i)
+	var d: Dictionary = s.close_case("TruePositive", "", ["isolate_host"], i)
+	check(d.flags_set.has("jon_token_live"), "Jon's sessions weren't revoked: night 4 remembers")
+	var s2 = _session(NIGHT3)
+	_pin_all_tasks(s2, i)
+	var d2: Dictionary = s2.close_case("TruePositive", "", ["isolate_host", "revoke_sessions"], i)
+	check(not d2.flags_set.has("jon_token_live"), "revoked: nothing to come back")
