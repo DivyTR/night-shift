@@ -117,6 +117,16 @@ Built from easiest to hardest, each in its own commit:
 - [ ] Later, with nights 4-5: a desk phone that rings, Dev visiting your desk, the server
       room door, an evidence corkboard
 
+## Sprint 10: night 4, "Alone" (current)
+
+- [x] Morgan off sick: no hints, her message from the evening, escalation to Ravi
+- [x] The desk phone: rings in the office, answered at your desk, voicemail when missed
+- [x] A password spray hiding behind Tom's familiar alert
+- [x] The vendor's upgrade that looks like an intruder making an admin account
+- [x] Night 3's loose ends come back (Jon's session, the second lure)
+- [ ] Playtest night 4
+- [ ] Night 5: the big one, the server room door, the promotion review
+
 ## Candidates for later (to discuss)
 
 - Evidence board view: arrange pinned evidence on a timeline

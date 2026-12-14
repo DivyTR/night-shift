@@ -6,7 +6,7 @@ really happened, and classify the alert as a True Positive, Benign Positive or
 False Positive. The debrief then shows the ground truth and the evidence you
 found or missed.
 
-**Status:** a week-long campaign of five nights, of which nights 1 to 3 are built.
+**Status:** a week-long campaign of five nights, of which nights 1 to 4 are built.
 Progress is saved in your browser. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Play it
@@ -83,6 +83,8 @@ Settings can turn the on-screen effects (blinking, shaking) off.
 
 ### Help on the night
 
+- **The desk phone** on your desk rings now and then. You hear it on the laptop; walk to
+  it and press E to answer. Leave it and the caller leaves a voicemail in Chat.
 - **Phone calls.** Chat lists tonight's phone book under Morgan. People on call or at work
   pick up; everyone else is asleep, but a voicemail greeting can still tell you something.
   Getting through and each question take a minute of shift time. Calls give context,
@@ -108,7 +110,8 @@ Settings can turn the on-screen effects (blinking, shaking) off.
 | 1, Orientation | Two alerts from the same detection rule: one real but harmless, one wrong |
 | 2, Quarter-end | A High-severity incident, and Low alerts competing for your time |
 | 3, Crying wolf | Endpoint logs, and two alerts at once: one loud, one quiet |
-| 4 and 5 | Not built yet |
+| 4, Alone | Morgan is off sick: no hints, escalations go to the on-call manager, and the desk phone rings. Loose ends from night 3 come back |
+| 5 | Not built yet |
 
 ### Difficulty
 

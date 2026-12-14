@@ -173,6 +173,13 @@ have `"if": flag` / `"unless": flag` (CaseSession.included). Dev's lines may als
 not taken) — CaseSession.outcome_matches. A checkpoint found only in Mail uses
 `how_mail` (text) instead of `how` (query).
 
+Added in sprint 10: `desk_calls[{id, at, caller, contact?, greeting, topics[{label, text,
+learn?{flag, note}, after?, if?, call_missed?}], voicemail, ring_minutes?}]` (CaseSession
+desk_phone signal, ringing_call, answer_desk_phone, learn -> summary.learned -> career
+flags); `lead_status`, `lead_intro.sent_at`, `action_labels`; conditions `if`/`unless`
+take a list, `if_any` a list; table rows may carry `_when`; INTEL entries may carry
+`_since` (night number).
+
 Added in sprint 8: `intel{value: {type, verdict, first_seen, feeds, tags, summary}}` from
 night 3 (INTEL_FROM_NIGHT; keys are lower case; an email address falls back to its domain,
 private IPs read as Internal, anything else as Unknown, never safe); `phone[{id, name,
@@ -247,6 +254,34 @@ Night 3, Sat 12 Dec, "Crying wolf" (severity is not the truth; endpoint logs):
 - Balance note: night 3 has 11 tasks, so right calls without evidence score ~48% (a
   strike), unlike nights 1-2 (~53%). Intentional escalation; Morgan's review says "every
   call was right, but too little evidence" in that case. Watch in playtests.
+
+Night 4, Sun 13 Dec, "Alone" (no lead; familiar noise hides an attack; consequences):
+- Morgan off sick: `lead_on_call: false` (no hints, no live chat reactions; her message
+  keeps `lead_intro.sent_at` 21:42; `lead_status`), `action_labels.escalate` -> Ravi
+  Menon (on-call manager, in the phone book). Mail m-24 (Morgan), m-25 (Priya), m-23
+  (Warehouse Systems: maintenance, "nobody from Kestrel on site"), m-26 if jon_contained.
+- ALR-10502 (Medium, BP, open at start): kestrel_tmp local admin on WP-DB01, created by
+  the vendor account v-kestrel (Leeds, MFA, vendor gateway) under CHG-2201 (details now
+  name the account; changed the text in nights 1-3 too). Harmful: isolate (flag
+  portal_upgrade_broken), containment (kestrel_locked_out), escalate (ravi_woken_for_nothing).
+- ALR-10505 (Low, TP, 02:52): the same rule as night 2's Tom alert, with an automatic
+  "similar to ALR-10469" comment. INC-5521 was closed Friday (m-16, m-18/19), so this is
+  a spray from 192.0.2.161-164 (Amsterdam hosting) over IMAP against ten accounts; Clara
+  opens at 02:40 (legacy auth, no MFA), then a forwarding rule to mailvault-drop.example.
+  Required: reset, revoke, remove_rule, escalate. Flags: spray_missed,
+  clara_forwarding_live, ravi_informed.
+- ALR-10506 (Low, TP, 03:21, if summit_domain_open): a second macro lure, for Lena (her
+  laptop is compliant). Required block_sender, notify_users. Otherwise the lure row is
+  "Blocked" in EmailEvents.
+- ALR-10508 (Medium, TP, 03:41, if_any jon_token_live / jon_compromise_missed): Jon's
+  stolen session (from C2 198.51.100.77) searches for pricing and mails a price list to the
+  drop domain. jon_token_live is a NEW night-3 carry rule (correct call without
+  revoke_sessions); saves that played night 3 before it won't have it.
+- Desk call `ellie_door` at 03:08: a caller posing as Kestrel asked dispatch for the
+  server room door code (vishing). The topic "I'll get the code changed" (or, if missed,
+  the same via Ellie's phone page) learns `door_code_reported` for night 5.
+- Conditional table rows (`_when` on a row) exist only in matching weeks; evidence ids
+  that a week lacks are dropped at load (Priya's two handover versions).
 
 IPs are RFC 5737 documentation ranges; domain `haldenrowe.example`. Dates were checked:
 10 Dec 2026 is a Thursday (earlier mails had wrong weekdays; fixed in sprint 5).
@@ -444,8 +479,10 @@ stolen session, isolate a taken-over laptop). Threat intel covers 12 indicators.
   (wallboard, phone ringing), footstep and ambient sound.
 - Done in sprint 3: shared generator, multi-incident shift, case 2 (TP), response
   actions, arrivals with toast and wallboard, shift summary.
-- Night 4 needs: `lead_on_call: false` (Morgan off sick: no hints), a phone book (who
-  covers for Morgan?), intel entries for its indicators.
+- Night 5 "the big one": hooks ready: door_code_reported (else the caller tries Dev),
+  spray_missed / clara_forwarding_live, pricing_leak_missed / jon_session_killed,
+  lena_lure_waiting, portal_upgrade_broken, ravi_woken_for_nothing / ravi_informed. Server
+  room door as a physical clue; escalation decision; promotion review.
 - Next candidates: a playtest with people from the target audience; more inbox noise;
   the general scenario generator; accessibility; localisation.
 - Unverified: whether "Halden & Rowe" or "Nightjar SIEM" are real names; the MITRE IDs
