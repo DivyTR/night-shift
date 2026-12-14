@@ -110,6 +110,7 @@ func open() -> void:
 		_choices[c].button_pressed = false
 	for a: String in _actions:
 		_actions[a].button_pressed = false
+		_actions[a].text = session.action_label(a)
 	_comment.text = ""
 	var tasks := session.task_status()
 	var done := tasks.filter(func(t: Dictionary) -> bool: return t.done).size()

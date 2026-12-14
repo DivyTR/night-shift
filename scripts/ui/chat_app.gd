@@ -21,6 +21,7 @@ var hang_up_button: Button
 var _people: VBoxContainer
 var _people_key := ""
 var _chat_view: Control
+var _chat_sub: Label
 var _thread: VBoxContainer
 var _scroll: ScrollContainer
 var _replies: HBoxContainer
@@ -109,7 +110,9 @@ func _fill_people() -> void:
 		c.queue_free()
 	_people.add_child(Style.label("Chat", 18, Style.TEXT, true))
 	_people.add_child(Style.heading("Messages"))
-	_people.add_child(_person("Morgan Reyes", "Shift lead, on call", Style.OK, selected == "",
+	var on_call := chat.session.lead_on_call()
+	_people.add_child(_person("Morgan Reyes", "Shift lead, on call" if on_call else str(chat.session.data.get("lead_status", "Off tonight")),
+		Style.OK if on_call else Style.FAINT, selected == "",
 		chat.unread if selected != "" else 0, func() -> void: select("")))
 	_people_key = _contacts_key()
 	if phone == null or phone.contacts().is_empty():
@@ -156,7 +159,9 @@ func _person(name: String, status: String, dot: Color, on: bool, unread: int, pr
 func _build_chat() -> Control:
 	var v := Style.vbox(0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(_header("Morgan Reyes", "SOC shift lead, on call from home"))
+	var head := _header("Morgan Reyes", "SOC shift lead, on call from home")
+	_chat_sub = head.get_child(0).get_child(1)
+	v.add_child(head)
 	_scroll = _transcript_scroll()
 	_thread = _scroll.get_child(0).get_child(0)
 	v.add_child(_scroll)
@@ -169,6 +174,8 @@ func _build_chat() -> Control:
 
 
 func _fill_chat() -> void:
+	_chat_sub.text = "SOC shift lead, on call from home" if chat.session.lead_on_call() \
+		else "SOC shift lead, %s" % str(chat.session.data.get("lead_status", "off tonight")).to_lower()
 	for c in _thread.get_children():
 		c.queue_free()
 	if chat.messages.is_empty():
@@ -180,7 +187,8 @@ func _fill_chat() -> void:
 	for c in _replies.get_children():
 		c.queue_free()
 	if chat.replies.is_empty():
-		_replies.add_child(Style.label("Morgan will message you when something happens.", 12, Style.FAINT))
+		_replies.add_child(Style.label("Morgan will message you when something happens." if chat.session.lead_on_call()
+			else "Morgan is offline tonight.", 12, Style.FAINT))
 	for i in chat.replies.size():
 		var b := Style.button(chat.replies[i].label, i == 0)
 		var n := i

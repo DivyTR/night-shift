@@ -27,9 +27,11 @@ func on_shift_start() -> void:
 	var lines: Array = (intro.get("lines", []) as Array).filter(session.included)
 	if lines.is_empty():
 		lines = [{"text": "Hey {name}, Morgan here, on call from home tonight. Shout if anything High comes in."}]
+	# A message sent before the shift (Morgan off sick) keeps its own time.
+	var at: float = float(CaseSession.seconds_of_day(intro.sent_at)) if intro.has("sent_at") else session.clock
 	for i in lines.size():
 		var quick: Array = intro.get("replies", []) if i == lines.size() - 1 else []
-		_lead(_fill(lines[i].text), quick)
+		_lead(_fill(lines[i].text), quick, "", at)
 
 
 func _fill(text: Variant) -> String:
@@ -68,6 +70,8 @@ func mark_read() -> void:
 
 
 func _on_arrived(incident_id: String) -> void:
+	if not session.lead_on_call():
+		return
 	var inc := session.incident(session.index_of(incident_id))
 	if inc.alert.severity != "High":
 		return
@@ -81,14 +85,16 @@ func _on_arrived(incident_id: String) -> void:
 ## Reacts to a closed incident with the line its outcome picked (see
 ## CaseSession._apply_outcome_rules), including consequences of over- or under-reacting.
 func on_closed(report: Dictionary) -> void:
+	if not session.lead_on_call():
+		return  # Off tonight: the line waits for the morning review.
 	var text: String = str(report.get("lead_line", ""))
 	if text == "":
 		text = "Saw %s closed. Thanks." % report.incident_id
 	_lead(text, [])
 
 
-func _lead(text: String, quick: Array, query := "") -> void:
-	var msg := {"from": "lead", "text": text, "time": session.clock}
+func _lead(text: String, quick: Array, query := "", at := -1.0) -> void:
+	var msg := {"from": "lead", "text": text, "time": session.clock if at < 0.0 else at}
 	if query != "":
 		msg["query"] = query
 	messages.append(msg)

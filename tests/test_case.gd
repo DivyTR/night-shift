@@ -36,9 +36,10 @@ func _variants() -> Array:
 
 func _collect_flags(v: Variant, into: Dictionary) -> void:
 	if v is Dictionary:
-		for k: String in ["if", "unless"]:
+		for k: String in ["if", "unless", "if_any"]:
 			if (v as Dictionary).has(k):
-				into[v[k]] = true
+				for f in (v[k] if v[k] is Array else [v[k]]):
+					into[f] = true
 		for val: Variant in (v as Dictionary).values():
 			_collect_flags(val, into)
 	elif v is Array:
@@ -799,3 +800,19 @@ func test_dev_works_and_wanders() -> void:
 		trucks.update(0.1, 4.2 * 3600.0, false)
 		steps += 1
 	check(trucks.seated(), "and comes back to his desk")
+
+
+func test_conditions_take_lists() -> void:
+	var s = _session(NIGHT1, {"a": "x", "b": "x"})
+	check(s.included({"if": ["a", "b"]}), "if: all of a list")
+	check(not s.included({"if": ["a", "c"]}), "if: all of them, or not at all")
+	check(not s.included({"unless": ["c", "b"]}), "unless: none of a list")
+	check(s.included({"if_any": ["c", "a"]}) and not s.included({"if_any": ["c", "d"]}), "if_any: one is enough")
+	check(s.included({"if": "a", "unless": "c"}), "single flags still work")
+
+
+func test_a_shift_can_rename_an_action() -> void:
+	var s = _session(NIGHT1)
+	check_eq(s.action_label("escalate"), "Escalate to the shift lead", "default label")
+	s.data["action_labels"] = {"escalate": "Escalate to the on-call manager"}
+	check_eq(s.action_label("escalate"), "Escalate to the on-call manager", "tonight's label")

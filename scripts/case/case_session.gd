@@ -183,11 +183,34 @@ func included(item: Variant) -> bool:
 	if typeof(item) != TYPE_DICTIONARY:
 		return true
 	var d: Dictionary = item
-	if d.has("if") and not flags.has(d["if"]):
-		return false
-	if d.has("unless") and flags.has(d["unless"]):
+	for f: String in _flag_list(d.get("if", [])):
+		if not flags.has(f):
+			return false
+	for f: String in _flag_list(d.get("unless", [])):
+		if flags.has(f):
+			return false
+	if d.has("if_any") and not _flag_list(d.if_any).any(func(f: String) -> bool: return flags.has(f)):
 		return false
 	return true
+
+
+## "if"/"unless" take one flag or a list (all of them / none of them); "if_any" a list.
+static func _flag_list(v: Variant) -> Array:
+	if v is Array:
+		return v
+	return [] if str(v) == "" else [str(v)]
+
+
+## A response action's label tonight: a shift can rename one ("escalate" goes to the
+## on-call manager when the shift lead is off).
+func action_label(id: String) -> String:
+	var custom: Dictionary = data.get("action_labels", {})
+	if custom.has(id):
+		return str(custom[id])
+	for a: Dictionary in RESPONSE_ACTIONS:
+		if a.id == id:
+			return a.label
+	return id
 
 
 ## Sets difficulty, clock mode and the player's username at the start of the shift.
@@ -908,7 +931,7 @@ func _assess_responses(expected: Dictionary, chosen: Array) -> Dictionary:
 		if not ok:
 			mistakes += 1
 		if picked or kind in ["required", "recommended"]:
-			items.append({"id": id, "label": a.label, "picked": picked, "kind": kind, "ok": ok, "why": reason})
+			items.append({"id": id, "label": action_label(id), "picked": picked, "kind": kind, "ok": ok, "why": reason})
 	return {"items": items, "mistakes": mistakes}
 
 
