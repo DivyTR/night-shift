@@ -48,6 +48,9 @@ var _alert_color := Color.WHITE
 var _alert_beeps := 0
 var _alert_since := 0.0  # Shift clock when it came in: the wallboard beeps on shift time.
 var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
+var _call: Dictionary = {}  # The desk call you picked up.
+var _call_asked: Array = []
+const PHONE_X := DESK_X - 19.0  ## The desk phone, left of the laptop.
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
 var spots := {
@@ -56,6 +59,7 @@ var spots := {
 	"dev": {"pos": Vector2(112, 140), "reach": Vector2(18, 20), "prompt": "Talk to Dev"},
 	"window": {"pos": Vector2(150, 128), "reach": Vector2(30, 8), "prompt": "Look outside"},
 	"laptop": {"pos": Vector2(DESK_X, 132), "reach": Vector2(34, 24), "prompt": "Use laptop"},
+	"deskphone": {"pos": Vector2(-999, -999), "reach": Vector2(9, 24), "prompt": "Answer the phone"},  # only while it rings
 	"wallboard": {"pos": Vector2(392, 128), "reach": Vector2(26, 8), "prompt": "Read the wallboard"},
 	"server": {"pos": Vector2(486, 130), "reach": Vector2(18, 16), "prompt": "Server room"},
 	"plant": {"pos": Vector2(526, 132), "reach": Vector2(10, 14), "prompt": "Check the plant"},
@@ -93,6 +97,8 @@ func near_desk() -> bool:
 
 ## The interactable the player is next to, or "".
 func current_spot() -> String:
+	if near("deskphone"):
+		return "deskphone"  # A ringing phone wins over the laptop next to it.
 	var best := ""
 	var best_d := INF
 	for id: String in spots:
@@ -132,6 +138,8 @@ func interact() -> String:
 			_open_fridge()
 		"dev":
 			_talk_to_dev()
+		"deskphone":
+			_answer_phone()
 		"window":
 			_say("", "The city is mostly asleep. Somewhere out there, someone is opening an email they shouldn't.")
 		"wallboard":
@@ -157,6 +165,39 @@ func notify_alert(color: Color) -> void:
 
 func has_alert() -> bool:
 	return _alert_time >= 0.0
+
+
+## Picks up the desk phone: the caller's greeting, then what you can ask them. Each
+## question takes a minute of the shift; some tell you things later nights remember.
+func _answer_phone() -> void:
+	var c := session.answer_desk_phone() if session else {}
+	if c.is_empty():
+		return
+	Audio.play("pickup")
+	_call = c
+	_call_asked = []
+	_call_menu(str(c.get("greeting", "Hello?")))
+
+
+func _call_menu(text: String) -> void:
+	var opts: Array = []
+	for t: Dictionary in _call.get("topics", []):
+		if _call_asked.has(t.label) or not session.line_on(t):
+			continue
+		var topic := t
+		opts.append([t.label, func() -> void: _call_topic(topic)])
+	opts.append(["Thanks. Bye.", func() -> void:
+		Audio.play("beep")
+		close_dialogue()])
+	_show_dialogue("%s, on the phone" % str(_call.get("caller", "Caller")), text, opts)
+
+
+func _call_topic(t: Dictionary) -> void:
+	_call_asked.append(t.label)
+	session.spend_minutes(1.0)
+	if t.has("learn"):
+		session.learn(str(t.learn.flag), str(t.learn.note))
+	_call_menu(str(t.text))
 
 
 func _open_fridge() -> void:
@@ -192,6 +233,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	dev.update(delta, session.clock if session else 0.0, _talking or paused)
 	spots.dev.pos = dev.pos if dev.present() else Vector2(-999, -999)
+	var ringing := session != null and not session.ringing_call().is_empty()
+	spots.deskphone.pos = Vector2(PHONE_X, 132) if ringing else Vector2(-999, -999)
 	if _talking and current_spot() == "dev" and not dev.seated():
 		dev.facing = signf(player.x - dev.pos.x)
 	if _alert_time >= 0.0 and not paused:
@@ -284,6 +327,12 @@ func _draw_dynamic() -> void:
 		if sin(_time * 0.6 + i * 1.7) > 0.2:
 			draw_rect(Rect2(x, y, 2, 2), Color("f2c66d"))
 	_draw_dev_desk()
+	# The desk phone: its light blinks and the handset rattles while it rings.
+	if session and not session.ringing_call().is_empty() and fmod(_time, 0.5) < 0.3:
+		draw_rect(Rect2(PHONE_X + 3, 94, 1, 1), Color("e5534b"))
+		draw_rect(Rect2(PHONE_X - 5, 91, 10, 1), Color("9aa3ad"))
+		draw_rect(Rect2(PHONE_X - 6, 88, 1, 2), Color(1, 1, 1, 0.5))
+		draw_rect(Rect2(PHONE_X + 6, 88, 1, 2), Color(1, 1, 1, 0.5))
 	# Coffee machine LED, laptop LED/screen, server keypad.
 	draw_rect(Rect2(30, 84, 1, 1), Color("3fb68b") if sin(_time * 3.0) > 0 else Color("1f4a3b"))
 	if session and session.analyst != "analyst":
@@ -645,6 +694,8 @@ func _paint_desk(img: Image, cx: int, mine: bool) -> void:
 	if mine:
 		img.fill_rect(Rect2i(cx - 10, 96, 20, 2), P.laptop)                # laptop (closed)
 		img.fill_rect(Rect2i(cx + 18, 92, 4, 6), P.mug)                    # mug
+		img.fill_rect(Rect2i(cx - 23, 94, 8, 4), P.monitor)               # desk phone
+		img.fill_rect(Rect2i(cx - 24, 92, 10, 2), P.metal)                # its handset
 		img.fill_rect(Rect2i(cx - 30, 92, 4, 6), P.plant_pot)              # tiny plant
 		img.fill_rect(Rect2i(cx - 31, 87, 6, 5), P.leaf)
 		img.fill_rect(Rect2i(cx + 24, 70, 2, 28), P.lamp)                  # desk lamp

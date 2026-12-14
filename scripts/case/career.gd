@@ -210,6 +210,10 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 		for f: String in set_flags:
 			flags[f] = set_flags[f]
 			new_flags[f] = set_flags[f]
+	var learned: Dictionary = summary.get("learned", {})
+	for f: String in learned:
+		flags[f] = learned[f]
+		new_flags[f] = learned[f]
 	var closed: Array = []
 	for r: Dictionary in summary.incidents:
 		closed.append({"id": r.incident_id, "title": r.title, "rule": r.get("rule", r.title),

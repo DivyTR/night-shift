@@ -219,3 +219,16 @@ func test_a_night_left_entirely_open() -> void:
 	var out := v.duplicate()
 	out.merge({"practice": false, "fired": false, "promoted": false, "strikes": 1})
 	check(Career.review_line(out, "sam").contains("didn't close a single incident"), "Morgan says it plainly")
+
+
+func test_things_learned_on_a_call_carry_over() -> void:
+	var c := Career.new("user://test_career_learn.json")
+	c.load_campaign()
+	c.begin_week("sam", "standard", true)
+	var summary := {"score": 0.8, "missed_attack": false, "points": 80, "max_points": 100, "stars": 3, "max_stars": 3,
+		"sla_breaches": 0, "response_mistakes": 0, "unfinished": 0, "hints": 0, "incidents": [],
+		"learned": {"door_code_call_known": "Ellie told you about a caller after the door code."}}
+	var out: Dictionary = c.record_night(0, summary)
+	check(c.flags.has("door_code_call_known"), "a flag learned on the phone is kept for later nights")
+	check(out.flags_set.has("door_code_call_known"), "and shown in the review")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_career_learn.json"))

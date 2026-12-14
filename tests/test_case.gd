@@ -816,3 +816,48 @@ func test_a_shift_can_rename_an_action() -> void:
 	check_eq(s.action_label("escalate"), "Escalate to the shift lead", "default label")
 	s.data["action_labels"] = {"escalate": "Escalate to the on-call manager"}
 	check_eq(s.action_label("escalate"), "Escalate to the on-call manager", "tonight's label")
+
+
+
+# --- The desk phone ----------------------------------------------------------------
+
+func _with_call(s, at := "2026-12-10T02:40:00Z") -> Dictionary:
+	var call := {"id": "test_call", "at": at, "caller": "Ellie Ward", "contact": "ellie",
+		"greeting": "Dispatch here.", "voicemail": "Ring me back.",
+		"topics": [{"label": "What's up?", "text": "Someone asked for the door code.",
+			"learn": {"flag": "door_code_call_known", "note": "Ellie told you about the door-code call."}}]}
+	s.data["desk_calls"] = [call]
+	return call
+
+
+func test_the_desk_phone_rings_and_gives_up() -> void:
+	var s = _session()
+	s.start("standard", true)
+	_with_call(s)
+	var events: Array = []
+	s.desk_phone.connect(func(id: String, state: String) -> void: events.append(state))
+	check(s.ringing_call().is_empty(), "quiet before its time")
+	s.advance(10.0 * 60.0 / Session.TIME_SCALE)  # 02:31 -> 02:41
+	check_eq(s.ringing_call().get("id", ""), "test_call", "it rings at 02:40")
+	check(s.line_on({"after_call": "test_call"}), "lines can wait for a call")
+	s.advance(6.0 * 60.0 / Session.TIME_SCALE)
+	check(s.ringing_call().is_empty() and s.desk_call_state("test_call") == "missed", "unanswered, it's missed")
+	check_eq(events, ["ringing", "missed"], "and says so")
+
+
+func test_answering_the_desk_phone_and_learning() -> void:
+	var s = _session()
+	s.start("standard", true)
+	_with_call(s)
+	s.advance(10.0 * 60.0 / Session.TIME_SCALE)
+	var c: Dictionary = s.answer_desk_phone()
+	check(c.id == "test_call" and s.desk_call_state("test_call") == "answered", "picked up")
+	check(s.answer_desk_phone().is_empty(), "nothing else ringing")
+	s.learn("door_code_call_known", "Ellie told you.")
+	check(s.night_summary().learned.has("door_code_call_known"), "what you learn goes into the night's summary")
+	var slept = _session()
+	slept.start("standard", true)
+	_with_call(slept)
+	slept.focus = 0.0
+	slept.fall_asleep(40.0)
+	check_eq(slept.desk_call_state("test_call"), "missed", "sleep through a call and it's simply missed")

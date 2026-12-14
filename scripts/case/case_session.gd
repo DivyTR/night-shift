@@ -73,6 +73,7 @@ const SNACK_MINUTES := 4.0
 const SNACK_STEADY_MINUTES := 40.0
 ## Motion-sensor lights: they switch off when nobody has walked around the office for this
 ## long (sitting at a laptop doesn't count), and the dark makes you sleepier.
+const DESK_RING_MINUTES := 5.0  ## How long the desk phone rings before the caller gives up.
 const LIGHTS_TIMEOUT_MINUTES := 45.0
 const DARK_DRAIN_FACTOR := 1.25
 ## Results shown to the player are capped.
@@ -85,6 +86,7 @@ signal active_changed
 signal focus_changed
 signal shift_ended  ## The day shift took over with work still open (timed mode only).
 signal lights_changed(on: bool)  ## The office's motion-sensor lights went off or came back on.
+signal desk_phone(call_id: String, state: String)  ## A desk call started "ringing", was "answered" or "missed".
 
 var data: Dictionary = {}
 var tables: Dictionary = {}
@@ -101,6 +103,8 @@ var snacks := 0
 var jitters_until := -1.0  ## Shift clock until which your hands shake.
 var steady_until := -1.0  ## Shift clock until which a snack slows the drain.
 var last_motion := 0.0  ## Shift clock when you last walked around the office.
+var night_flags: Dictionary = {}  ## Learned tonight outside an incident (a phone call): flag -> note.
+var _desk: Dictionary = {}  # desk call id -> {"state": "ringing"|"answered"|"missed", "since": clock}
 var _lights_were_on := true
 var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
@@ -174,6 +178,8 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	steady_until = -1.0
 	last_motion = clock
 	_lights_were_on = true
+	night_flags = {}
+	_desk = {}
 	return ""
 
 
@@ -269,6 +275,7 @@ func _pass_time(game_seconds: float) -> void:
 			focus_changed.emit()
 		_check_lights()
 	_check_arrivals()
+	_check_desk_calls()
 	if timed and not ended and clock >= shift_end:
 		ended = true
 		shift_ended.emit()
@@ -404,7 +411,61 @@ func line_on(item: Dictionary) -> bool:
 	if item.has("after"):
 		var i := index_of(item.after)
 		return i >= 0 and is_arrived(i)
+	if item.has("after_call"):
+		return _desk.has(item.after_call)
 	return true
+
+
+# --- The desk phone ----------------------------------------------------------------
+
+## Tonight's calls to the SOC desk phone (shift data "desk_calls"): who rings when, what
+## they say if you answer, and their voicemail if you don't.
+func desk_calls() -> Array:
+	return (data.get("desk_calls", []) as Array).filter(included)
+
+
+## Rings a call once its time comes; a call left ringing DESK_RING_MINUTES is missed. If the
+## whole ringing time passed while you were away (asleep, say), it was simply missed.
+func _check_desk_calls() -> void:
+	for c: Dictionary in desk_calls():
+		var at := float(seconds_of_day(c.at))
+		if not _desk.has(c.id):
+			if clock < at:
+				continue
+			var missed := clock - at >= float(c.get("ring_minutes", DESK_RING_MINUTES)) * 60.0
+			_desk[c.id] = {"state": "missed" if missed else "ringing", "since": at}
+			desk_phone.emit(c.id, _desk[c.id].state)
+		elif _desk[c.id].state == "ringing" and clock - float(_desk[c.id].since) >= float(c.get("ring_minutes", DESK_RING_MINUTES)) * 60.0:
+			_desk[c.id].state = "missed"
+			desk_phone.emit(c.id, "missed")
+
+
+## The call ringing now, or {}.
+func ringing_call() -> Dictionary:
+	for c: Dictionary in desk_calls():
+		if _desk.has(c.id) and _desk[c.id].state == "ringing":
+			return c
+	return {}
+
+
+## Picks up the ringing call; returns it ({} if nothing is ringing).
+func answer_desk_phone() -> Dictionary:
+	var c := ringing_call()
+	if c.is_empty():
+		return {}
+	_desk[c.id].state = "answered"
+	desk_phone.emit(c.id, "answered")
+	return c
+
+
+## "", "ringing", "answered" or "missed".
+func desk_call_state(id: String) -> String:
+	return str(_desk[id].state) if _desk.has(id) else ""
+
+
+## Something you found out tonight that later nights should know about.
+func learn(flag: String, note: String) -> void:
+	night_flags[flag] = note
 
 
 func _check_arrivals() -> void:
@@ -959,6 +1020,7 @@ func night_summary() -> Dictionary:
 			missed_attack = true
 	var out := totals.duplicate()
 	out.merge({"incidents": rows, "max_stars": incidents.size() * 3, "missed_attack": missed_attack,
+		"learned": night_flags.duplicate(),
 		"score": float(totals.points) / float(totals.max_points) if totals.max_points > 0 else 0.0})
 	return out
 

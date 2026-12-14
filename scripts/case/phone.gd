@@ -79,6 +79,15 @@ func ask(n: int) -> void:
 	_say(id, "me", t.label)
 	session.spend_minutes(QUESTION_MINUTES)
 	_say(id, "them", t.text)
+	if t.has("learn"):
+		session.learn(str(t.learn.flag), str(t.learn.note))
+	changed.emit()
+
+
+## A call to your desk phone went unanswered: its voicemail goes on the caller's page.
+func add_voicemail(id: String, text: String) -> void:
+	_say(id, "note", "Missed call on your desk phone. Voicemail:")
+	_say(id, "them", text)
 	changed.emit()
 
 

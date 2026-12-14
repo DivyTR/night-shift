@@ -69,6 +69,7 @@ var week: WeekView
 var review: NightReview
 var eyelids: Eyelids
 var _wait_btn: Button
+var _ring_t := 0.0
 var _shake_t := 0.0
 var pause_menu: PauseMenu
 var tip_card: TipCard
@@ -146,6 +147,11 @@ func _process(delta: float) -> void:
 		return
 	session.advance(delta)
 	eyelids.active = not night_over and not is_paused()
+	if not session.ringing_call().is_empty() and not is_paused() and not night_over:
+		_ring_t -= delta
+		if _ring_t <= 0.0:
+			_ring_t = 2.8
+			Audio.play("trill")
 	eyelids.dark = not session.lights_on() and not is_in_room()
 	_shake(delta)
 	_clock.text = CaseSession.format_clock(session.clock) + ("  %dx" % int(CaseSession.FAST_FORWARD) if session.fast_forward else "")
@@ -449,6 +455,7 @@ func _build() -> void:
 	debrief.setup()
 	debrief.continue_requested.connect(_on_debrief_continue)
 	session.incident_arrived.connect(_on_incident_arrived)
+	session.desk_phone.connect(_on_desk_phone)
 	session.lights_changed.connect(func(on: bool) -> void:
 		if not on:
 			Audio.play("click", 0.5)
@@ -868,6 +875,24 @@ func _shake(delta: float) -> void:
 			position = Vector2(randf_range(-1.6, 1.6), randf_range(-1.2, 1.2)).round()
 	elif position != Vector2.ZERO:
 		position = Vector2.ZERO
+
+
+## The SOC desk phone: it rings (main keeps it ringing, the office shows it), you answer it
+## at your desk, or the caller leaves a voicemail on their page in Chat.
+func _on_desk_phone(id: String, state: String) -> void:
+	var call: Dictionary = {}
+	for c: Dictionary in session.desk_calls():
+		if c.id == id:
+			call = c
+	match state:
+		"ringing":
+			_ring_t = 0.0
+			if not is_in_room():
+				toast("Your desk phone is ringing. Close the laptop to answer it.", Style.AMBER)
+		"missed":
+			toast("Missed call from %s. Their voicemail is in Chat." % str(call.get("caller", "someone")), Style.AMBER)
+			if call.has("contact"):
+				phone.add_voicemail(str(call.contact), str(call.get("voicemail", "")))
 
 
 ## Out of focus: you slept at the desk.

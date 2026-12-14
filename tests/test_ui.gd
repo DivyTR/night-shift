@@ -564,6 +564,37 @@ func test_no_fast_forward_before_signing_in() -> void:
 	check(room.shift_started, "the office knows the shift has started")
 
 
+func test_answering_the_desk_phone_in_the_office() -> void:
+	await _load_main("standard", true)
+	main.session.data["desk_calls"] = [{"id": "test_call", "at": "2026-12-10T02:40:00Z", "caller": "Ellie Ward",
+		"contact": "ellie", "greeting": "Dispatch here.", "voicemail": "Ring me back.",
+		"topics": [{"label": "What's up?", "text": "Someone asked for the door code.",
+			"learn": {"flag": "door_code_call_known", "note": "Ellie told you."}}]}]
+	main.close_laptop()
+	var room = main.room
+	main.session.advance(10.0 * 60.0 / Session.TIME_SCALE)
+	room._process(0.01)
+	room.player = room.spots.deskphone.pos
+	check_eq(room.current_spot(), "deskphone", "the ringing phone is what you reach for")
+	check_eq(room.interact(), "deskphone", "you pick it up")
+	check(room.is_talking() and main.session.desk_call_state("test_call") == "answered", "and talk")
+	room.choose_option(1)
+	check(main.session.night_flags.has("door_code_call_known"), "what she tells you is remembered")
+	room.choose_option(room.option_count())
+	check(not room.is_talking(), "hang up")
+	room._process(0.01)
+	check(room.spots.deskphone.pos.x < 0.0, "the phone is quiet again")
+
+
+func test_a_missed_call_leaves_a_voicemail_in_chat() -> void:
+	await _load_main("standard", true)
+	main.session.data["desk_calls"] = [{"id": "test_call", "at": "2026-12-10T02:40:00Z", "caller": "Ellie Ward",
+		"contact": "ellie", "greeting": "Dispatch here.", "voicemail": "Ring me back on the dispatch line.", "topics": []}]
+	main.session.advance(20.0 * 60.0 / Session.TIME_SCALE)
+	var lines: Array = main.phone.transcript("ellie")
+	check(lines.size() >= 2 and str(lines[-1].text).contains("Ring me back"), "the voicemail is on Ellie's page")
+
+
 func test_alert_heard_from_the_office() -> void:
 	await _load_main("standard", true)
 	main.close_laptop()

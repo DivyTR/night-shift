@@ -12,7 +12,7 @@ const EFFECTS := {
 	"click": [-14.0, 0.06], "key": [-21.0, 0.12], "pin": [-10.0, 0.0], "open": [-13.0, 0.0],
 	"alert": [-5.0, 0.0], "alert_high": [-3.0, 0.0], "message": [-9.0, 0.0], "stamp": [0.0, 0.04],
 	"coffee": [-7.0, 0.0], "step": [-17.0, 0.15], "ring": [-11.0, 0.0], "pickup": [-10.0, 0.0],
-	"beep": [-14.0, 0.0],
+	"beep": [-14.0, 0.0], "trill": [-12.0, 0.0],
 }
 
 static var _streams := {}
@@ -168,6 +168,8 @@ static func _make(name: String) -> AudioStreamWAV:
 			return _wav(_noise_burst(rng, 0.05, 0.008, false, 0.45))
 		"beep":
 			return _wav(_beep(1000.0, 0.3))
+		"trill":
+			return _wav(_trill())
 		"amb_office":
 			return _wav(_office(rng), AMBIENCE_RATE, true)
 		"amb_street":
@@ -250,6 +252,24 @@ static func _ring() -> PackedFloat32Array:
 			continue
 		var env := minf(1.0, local / 0.01) * minf(1.0, (0.4 - local) / 0.01)
 		out[i] = (sin(TAU * 400.0 * t) + sin(TAU * 450.0 * t)) * 0.22 * env
+	return out
+
+
+## An office phone ringing: two bursts of a fast warble between two tones.
+static func _trill() -> PackedFloat32Array:
+	var n := int(1.1 * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var local := t if t < 0.45 else t - 0.6
+		if local < 0.0 or local >= 0.45:
+			continue
+		var f := 1150.0 if int(t * 32.0) % 2 == 0 else 1420.0
+		phase += TAU * f / RATE
+		var env := minf(1.0, local / 0.01) * minf(1.0, (0.45 - local) / 0.01)
+		out[i] = sin(phase) * 0.3 * env
 	return out
 
 
