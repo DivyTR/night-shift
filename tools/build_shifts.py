@@ -21,7 +21,17 @@ flags through "carry" rules evaluated when they are closed.
                                   (Owen's approved archive job)
                        ALR-10491  PowerShell on Jon Hale's laptop        True Positive
                                   (a macro in a fake conference agenda)
-  Nights 4-5           not built yet.
+  Night 4  Sun 13 Dec  ALR-10502  New admin account on WP-DB01 (Medium)  Benign Positive
+                                  (the vendor's upgrade runbook, CHG-2201)
+                       ALR-10505  Tom's failed sign-ins, again (Low)    True Positive
+                                  (a password spray; Clara Voss's account opens)
+                       ALR-10506  Macro attachment for Lena (Low)       True Positive
+                                  (only if the summit domain was never blocked)
+                       ALR-10508  Jon's stolen session used (Medium)    True Positive
+                                  (only if Jon's sessions were never revoked)
+                       Morgan is off sick: no hints; escalations go to Ravi. Ellie rings the
+                       desk phone about a caller who wanted the server room door code.
+  Night 5              not built yet.
 
 Seeded, so the output is identical on every run; CI checks the committed files match.
 All people, companies and domains are fictional (.example). IP addresses come from the
@@ -46,6 +56,7 @@ D9 = D8 + timedelta(days=1)
 D10 = D8 + timedelta(days=2)
 D11 = D8 + timedelta(days=3)
 D12 = D8 + timedelta(days=4)
+D13 = D8 + timedelta(days=5)
 # Endpoint events reach the SIEM from Friday lunchtime (IT's mail m-17).
 EDR_START = D11 + timedelta(hours=12)
 
@@ -85,6 +96,15 @@ C2_IP = "198.51.100.77"
 LURE_SENDER = "agenda@dublin-logistics-summit.example"
 LURE_FILE = "Speaker_Agenda_DLS.docm"
 ARCHIVE_EXE = "ArchiveAgent.exe"
+# Night 4: a password spray from a hosting provider, a mailbox for stolen mail, and the
+# Warehouse Portal vendor working remotely.
+SPRAY_IPS = ["192.0.2.161", "192.0.2.162", "192.0.2.163", "192.0.2.164"]
+SPRAY_TARGETS = ["lena.marsh", "tom.bryce", "aisha.karim", "owen.pryce", "mei.tanaka", "sam.okoro", "ravi.menon",
+                 "clara.voss", "jon.hale", "nadia.ferreira"]
+DROP_DOMAIN = "mailvault-drop.example"
+KESTREL_IP = "198.51.100.40"
+LURE2_FILE = "Speaker_Travel_DLS.docm"
+JON_TOKEN = {"if_any": ["jon_token_live", "jon_compromise_missed"]}  # Jon's stolen session still works.
 ARCHIVE_DIR = "C:\\Program Files\\Halden Archive\\"
 OFFICE_DIR = "C:\\Program Files\\Microsoft Office\\root\\Office16\\"
 SYS32 = "C:\\Windows\\System32\\"
@@ -101,8 +121,10 @@ NIGHTS = [
      "teaser": "New tonight: a High-severity incident, and Low alerts competing for your time."},
     {"id": "night3", "number": 3, "date": "Sat 12 Dec", "day": D12, "title": "Crying wolf",
      "teaser": "New tonight: endpoint logs from laptops and servers, and alerts that land on top of each other."},
+    {"id": "night4", "number": 4, "date": "Sun 13 Dec", "day": D13, "title": "Alone",
+     "teaser": "Morgan is off sick: no hints, and only the on-call manager to escalate to. The desk phone rings too."},
 ]
-LATER_NIGHTS = [(4, "Sun 13 Dec"), (5, "Mon 14 Dec")]
+LATER_NIGHTS = [(5, "Mon 14 Dec")]
 # Focus at the start of each night: you've been up since the afternoon, and day sleep
 # never quite makes up for it, so the week wears on you.
 START_FOCUS = [90, 85, 80, 80, 75]
@@ -150,13 +172,15 @@ class World:
         self.device_of = {}
         self.kiosk = None
 
-    def add(self, table, row, tag=None):
+    def add(self, table, row, tag=None, when=None):
         if tag:
             row["_tag"] = tag
+        if when:
+            row["_when"] = when  # Only in weeks where earlier nights went this way (see CaseSession).
         self.tables.setdefault(table, []).append(row)
         return row
 
-    def signin(self, dt, short, app, ip, city, country, result=0, mfa=None, device=None, tag=None):
+    def signin(self, dt, short, app, ip, city, country, result=0, mfa=None, device=None, tag=None, when=None):
         dev_name, dev_id = device if device is not None else self.device_of[short]
         if mfa is None:
             mfa = "Not required (trusted office network)" if ip == OFFICE_IP else "MFA completed (Authenticator app)"
@@ -166,17 +190,17 @@ class World:
             "ResultType": result,
             "ResultDescription": "Success" if result == 0 else "Invalid username or password",
             "MfaDetail": mfa if result == 0 else "Not reached",
-        }, tag)
+        }, tag, when)
 
     def office_signin(self, dt, short, app, device=None, tag=None):
         ip, city, country = office_net(dt)
         return self.signin(dt, short, app, ip, city, country, device=device, tag=tag)
 
-    def email(self, dt, sender, recipient, subject, action="Delivered", urls=0, attachment="", tag=None):
+    def email(self, dt, sender, recipient, subject, action="Delivered", urls=0, attachment="", tag=None, when=None):
         return self.add("EmailEvents", {
             "TimeGenerated": iso(dt), "SenderAddress": sender, "RecipientAddress": recipient,
             "Subject": subject, "DeliveryAction": action, "UrlCount": urls, "AttachmentName": attachment,
-        }, tag)
+        }, tag, when)
 
     def device(self, dt, device, action, account, file, folder="", cmd="", parent="", remote="", details="", tag=None):
         return self.add("DeviceEvents", {
@@ -190,11 +214,11 @@ class World:
             "TimeGenerated": iso(dt), "AccountUpn": upn(short), "Url": url, "ActionType": action,
         }, tag)
 
-    def audit(self, dt, short, operation, ip, details, tag=None):
+    def audit(self, dt, short, operation, ip, details, tag=None, when=None):
         return self.add("MailboxAuditLogs", {
             "TimeGenerated": iso(dt), "UserId": upn(short), "Operation": operation,
             "ClientIP": ip, "Details": details,
-        }, tag)
+        }, tag, when)
 
     def finish(self):
         """Sorts rows by time, assigns ids and returns (tables, tag -> [ids])."""
@@ -323,6 +347,7 @@ def build_world(rng):
                                  "Status": status, "ApprovedBy": upn(by) if by else ""},
               tag="lena_travel" if who == "lena.marsh" else None)
     build_friday(w, rng)
+    build_weekend(w)
     return w
 
 
@@ -359,6 +384,55 @@ def build_friday(w, rng):
                 "ClickAllowed")
 
 
+def build_weekend(w):
+    """Saturday 12 December and the night into Sunday, for night 4. Its own random stream and
+    only times after night 3's shift ended, so nothing earlier moves."""
+    rng = random.Random(SEED + 4)
+    sat = D12
+    for short in ["ravi.menon", "mei.tanaka", "owen.pryce", "aisha.karim", "nadia.ferreira", "sam.okoro"]:
+        for _ in range(rng.randint(1, 3)):
+            t = sat + timedelta(hours=rng.uniform(9.0, 19.0))
+            w.signin(t, short, rng.choice(["Outlook", "Teams"]), w.home_ip[short], "Manchester", "GB")
+    # Lena flies home from Lisbon; Jon and Clara read their mail at home.
+    w.signin(sat + timedelta(hours=9, minutes=10, seconds=4), "lena.marsh", "Outlook", LISBON_IP, "Lisbon", "PT")
+    w.signin(sat + timedelta(hours=19, minutes=36, seconds=40), "lena.marsh", "Outlook", w.home_ip["lena.marsh"],
+             "Manchester", "GB", tag="lena_home")
+    w.signin(sat + timedelta(hours=12, minutes=9, seconds=12), "jon.hale", "Outlook", w.home_ip["jon.hale"],
+             "Manchester", "GB", tag="jon_weekend")
+    w.signin(sat + timedelta(hours=10, minutes=41, seconds=3), "clara.voss", "Outlook", w.home_ip["clara.voss"],
+             "Manchester", "GB", tag="clara_home")
+    # The warehouse night shift. The portal is down from 02:00 to 04:00, so no portal sign-ins then.
+    for short in ["dev.chauhan", "ellie.ward"]:
+        for _ in range(rng.randint(4, 6)):
+            t = sat + timedelta(hours=21 + rng.uniform(0, 8.0))
+            app = rng.choice(["Teams", "Outlook", "Warehouse Portal"])
+            if app == "Warehouse Portal" and D13 + timedelta(hours=2) <= t < D13 + timedelta(hours=4):
+                app = "Teams"
+            device = w.kiosk if (short == "dev.chauhan" and app == "Warehouse Portal") else None
+            w.office_signin(t, short, app, device=device)
+    for _ in range(8):
+        t = sat + timedelta(hours=rng.uniform(9.0, 20.0))
+        sender = rng.choice(["news@logistics-weekly.example", "noreply@payroll-portal.example",
+                             "orders@harbourline.example", upn(rng.choice(DAY_STAFF))])
+        w.email(t, sender, upn(rng.choice(DAY_STAFF)), rng.choice(["Weekend rota", "Re: delivery slot change",
+                                                                   "Your weekly digest", "Customer escalation"]))
+    for short in ["ravi.menon", "mei.tanaka", "lena.marsh"]:
+        laptop = w.device_of[short][0]
+        w.device(sat + timedelta(hours=rng.uniform(10.0, 18.0)), laptop, "ProcessCreated", short, "OUTLOOK.EXE",
+                 OFFICE_DIR, cmd='"OUTLOOK.EXE"', parent="explorer.exe")
+    for h in [21.3, 23.8, 25.2]:
+        w.device(sat + timedelta(hours=h, seconds=rng.randint(0, 59)), "KIOSK-WH01", "ProcessCreated", "dev.chauhan",
+                 "wpclient.exe", "C:\\Program Files\\Warehouse Portal\\", cmd='"wpclient.exe" --kiosk', parent="explorer.exe")
+    w.device(D13 + timedelta(hours=1, seconds=3), "FS-01", "ProcessCreated", "svc-backup", "BackupAgent.exe",
+             "C:\\Program Files\\Halden Backup\\", cmd='"BackupAgent.exe" --nightly --target \\\\BK-01\\fs01',
+             parent="svchost.exe", details="Started by the Task Scheduler (task 'Nightly backup')", tag="backup_sun")
+    # The Warehouse Portal's two servers, which the vendor looks after.
+    w.add("Devices", {"DeviceId": "dvc-5e1f0a02", "DeviceName": "WP-APP01", "Owner": "warehouse.systems@" + DOMAIN,
+                      "OS": "Windows Server 2022", "Compliant": True, "EnrolledOn": "2024-02-12"})
+    w.add("Devices", {"DeviceId": "dvc-5e1f0a03", "DeviceName": "WP-DB01", "Owner": "warehouse.systems@" + DOMAIN,
+                      "OS": "Windows Server 2022", "Compliant": True, "EnrolledOn": "2024-02-12"}, tag="wpdb_device")
+
+
 # The IT change calendar. Status depends on the night it is read.
 CHANGES = [
     ("CHG-2188", "Patch the Warehouse Portal servers", "owen.pryce", "2026-12-06T22:00:00Z", "2026-12-06T23:30:00Z",
@@ -368,7 +442,9 @@ CHANGES = [
      f"Second provider's line goes live. The office's public address changes from {OFFICE_IP} to {NEW_OFFICE_IP}. "
      "Expect a short outage.", "chg_2196"),
     ("CHG-2201", "Warehouse Portal maintenance", "warehouse.systems", "2026-12-13T02:00:00Z", "2026-12-13T04:00:00Z",
-     "Planned maintenance. Night shift uses the paper fallback.", None),
+     "Kestrel Systems upgrades the Warehouse Portal to 7.4 remotely, through the vendor access gateway (account "
+     "v-kestrel). Their runbook creates a temporary local admin account, kestrel_tmp, on WP-DB01 for the upgrade and "
+     "deletes it afterwards. Night shift uses the paper fallback.", "chg_2201"),
     ("CHG-2207", "Give night dispatch access to the nightdesk@ shared mailbox", "owen.pryce", "2026-12-11T03:30:00Z",
      "2026-12-11T04:30:00Z",
      "Requested by Ellie Ward for the new night dispatch rota. Done remotely by the IT on-call admin.", "chg_2207"),
@@ -1193,6 +1269,93 @@ def story_jon(w):
              cmd='net.exe group "Domain Admins" /domain', parent="powershell.exe", tag="jon_recon")
 
 
+# --- Night 4 stories ---------------------------------------------------------------------
+
+def story_kestrel(w):
+    """Kestrel Systems upgrades the Warehouse Portal remotely (CHG-2201, Sun 02:00-04:00). Their
+    runbook creates a temporary local admin account on WP-DB01, and deletes it when done."""
+    at = lambda h, m, s: D13 + timedelta(hours=h, minutes=m, seconds=s)
+    gateway = "Remote Desktop from the vendor access gateway VG-01 (10.20.0.30)"
+    w.signin(at(1, 58, 12), "v-kestrel", "Vendor Remote Access", KESTREL_IP, "Leeds", "GB",
+             device=("KESTREL-ENG07", ""), tag="kestrel_signin")
+    w.device(at(2, 1, 40), "WP-APP01", "RemoteLogon", "v-kestrel", "", details=gateway, tag="kestrel_logon")
+    w.device(at(2, 2, 10), "WP-DB01", "RemoteLogon", "v-kestrel", "", details=gateway, tag="kestrel_logon")
+    w.device(at(2, 3, 5), "WP-APP01", "ServiceStopped", "v-kestrel", "WarehousePortal.exe", "D:\\WarehousePortal\\",
+             details="Service 'Warehouse Portal' stopped", tag="kestrel_stop")
+    w.device(at(2, 6, 18), "WP-DB01", "UserAccountCreated", "v-kestrel", "net.exe", SYS32,
+             cmd="net user kestrel_tmp /add", parent="cmd.exe", details="Local account 'kestrel_tmp' created", tag="kestrel_tmp")
+    w.device(at(2, 6, 31), "WP-DB01", "UserAddedToGroup", "v-kestrel", "net.exe", SYS32,
+             cmd="net localgroup Administrators kestrel_tmp /add", parent="cmd.exe",
+             details="'kestrel_tmp' added to the local Administrators group", tag="kestrel_tmp")
+    w.device(at(2, 9, 44), "WP-DB01", "ProcessCreated", "kestrel_tmp", "KestrelUpgrade.exe", "D:\\Kestrel\\Upgrade 7.4\\",
+             cmd='"KestrelUpgrade.exe" --from 7.3.2 --to 7.4.0 --database WPDB', parent="explorer.exe",
+             details="Signed by Kestrel Systems Ltd", tag="kestrel_upgrade")
+    # Dev's kiosk can't reach the portal while it's down.
+    w.device(at(2, 15, 22), "KIOSK-WH01", "ProcessCreated", "dev.chauhan", "wpclient.exe",
+             "C:\\Program Files\\Warehouse Portal\\", cmd='"wpclient.exe" --kiosk', parent="explorer.exe",
+             details="Could not connect to the Warehouse Portal server", tag="kiosk_retry")
+    # After the alert: the upgrade finishes and the account goes, as the runbook says.
+    w.device(at(3, 52, 40), "WP-DB01", "UserAccountDeleted", "v-kestrel", "net.exe", SYS32,
+             cmd="net user kestrel_tmp /delete", parent="cmd.exe", details="Local account 'kestrel_tmp' deleted")
+    w.device(at(3, 55, 3), "WP-APP01", "ServiceStarted", "v-kestrel", "WarehousePortal.exe", "D:\\WarehousePortal\\",
+             details="Service 'Warehouse Portal' started (version 7.4.0)")
+
+
+def story_spray(w):
+    """A password spray from a hosting provider in Amsterdam: two passwords tried against ten
+    accounts over IMAP, then a third round cut short when Clara Voss's account opens (old mail
+    apps in Customer Service still sign in without MFA). Tom's failures look like his old
+    phone (INC-5521), but that was fixed on Friday."""
+    no_device = ("(unregistered)", "")
+    attempt = 0
+    for start, count, gap in [((2, 2, 0), 10, 96), ((2, 20, 0), 10, 96), ((2, 38, 0), 8, 24)]:
+        t0 = D13 + timedelta(hours=start[0], minutes=start[1])
+        for k, short in enumerate(SPRAY_TARGETS[:count]):
+            t = t0 + timedelta(seconds=k * gap + (attempt * 7) % 11)
+            ip = SPRAY_IPS[attempt % len(SPRAY_IPS)]
+            attempt += 1
+            if short == "clara.voss" and count == 8:
+                w.signin(t + timedelta(seconds=4), short, "Exchange Online (IMAP4)", ip, "Amsterdam", "NL",
+                         mfa="Not required (legacy authentication)", device=no_device, tag="spray_success")
+                break
+            w.signin(t, short, "Exchange Online (IMAP4)", ip, "Amsterdam", "NL", result=50126, device=no_device,
+                     tag="spray_tom" if short == "tom.bryce" else "spray_attempts")
+    ip = SPRAY_IPS[(attempt - 1) % len(SPRAY_IPS)]
+    w.audit(D13 + timedelta(hours=2, minutes=44, seconds=50), "clara.voss", "New-InboxRule", ip,
+            f"Name: 'Sync'; ForwardTo: cs.archive@{DROP_DOMAIN}; applies to all messages", tag="spray_rule")
+    w.audit(D13 + timedelta(hours=2, minutes=46, seconds=12), "clara.voss", "MailItemsAccessed", ip,
+            "IMAP4: 312 items synced from Inbox and Sent Items", tag="spray_access")
+    w.email(D13 + timedelta(hours=2, minutes=49, seconds=30), upn("clara.voss"), f"cs.archive@{DROP_DOMAIN}",
+            "FW: Customer complaint #4471 - Brightwater Foods", tag="spray_forward")
+
+
+def story_jon_token(w):
+    """Only in weeks where Jon's sessions were never revoked: the browser session his macro
+    stole on Friday still works, and on Sunday night someone uses it to search his mail for
+    prices and send them out."""
+    t0 = D13 + timedelta(hours=3, minutes=36, seconds=10)
+    w.signin(t0, "jon.hale", "Outlook", C2_IP, "Paris", "FR", mfa="MFA requirement satisfied by claim in the token",
+             device=("(unregistered)", ""), tag="jon_token", when=JON_TOKEN)
+    w.audit(t0 + timedelta(seconds=154), "jon.hale", "SearchQueryInitiated", C2_IP,
+            "Search: 'pricing OR contract OR rates'", tag="jon_search", when=JON_TOKEN)
+    w.audit(t0 + timedelta(seconds=190), "jon.hale", "MailItemsAccessed", C2_IP, "37 items opened in folder 'Customers'",
+            tag="jon_search", when=JON_TOKEN)
+    w.email(t0 + timedelta(seconds=235), upn("jon.hale"), f"j.hale.files@{DROP_DOMAIN}",
+            "FW: 2027 pricing - Brightwater Foods", attachment="Pricing_2027_Brightwater.xlsx", tag="jon_exfil",
+            when=JON_TOKEN)
+
+
+def story_second_lure(w):
+    """The fake summit domain tries again, this time on Lena, whom Jon covers for. Delivered
+    if the domain was never blocked; blocked if it was."""
+    t = D13 + timedelta(hours=3, minutes=20, seconds=44)
+    subject = "Dublin Logistics Summit: speaker hotel and travel"
+    w.email(t, LURE_SENDER, upn("lena.marsh"), subject, urls=1, attachment=LURE2_FILE, tag="lure2",
+            when={"if": "summit_domain_open"})
+    w.email(t, LURE_SENDER, upn("lena.marsh"), subject, action="Blocked", urls=1, attachment=LURE2_FILE,
+            when={"unless": "summit_domain_open"})
+
+
 def incident_archive(ids):
     return {
         "id": "ALR-10488",
@@ -1448,8 +1611,468 @@ def incident_jon(ids):
              "note": "Jon's laptop stayed on the network until Morgan isolated it."},
             {"when": {"correct": True, "picked": "isolate_host"}, "set": "jon_contained",
              "note": "Jon's laptop was isolated before the attacker could move on."},
+            {"when": {"correct": True, "not_picked": "revoke_sessions"}, "set": "jon_token_live",
+             "note": "Jon's sessions weren't revoked, so anything the macro took from his browser still works."},
             {"when": {"not_picked": "block_sender"}, "set": "summit_domain_open",
              "note": "The fake summit domain wasn't blocked, so it can still send lures."},
+        ],
+    }
+
+
+# --- Night 4 incidents ---------------------------------------------------------------------
+
+def incident_kestrel(ids):
+    vendor = upn("v-kestrel")
+    return {
+        "id": "ALR-10502",
+        "arrives_at": "2026-12-13T02:10:50Z",
+        "title": "New admin account on the portal database",
+        "alert": {
+            "id": "ALR-10502", "rule": "A new local administrator account was created on a server",
+            "severity": "Medium", "time": "2026-12-13T02:10:50Z", "user": "kestrel_tmp", "host": "WP-DB01",
+            "summary": "On WP-DB01, the Warehouse Portal's database server, a new local account kestrel_tmp was created and "
+                       "added to the Administrators group at 02:06. Attackers often create admin accounts to keep "
+                       "their access.",
+            "entities": [
+                {"type": "Host", "value": "WP-DB01", "query": 'DeviceEvents | where DeviceName == "WP-DB01" | order by TimeGenerated desc'},
+                {"type": "Account", "value": "kestrel_tmp", "query": 'DeviceEvents | where AccountName == "kestrel_tmp"'},
+                {"type": "Account", "value": vendor, "query": f'SigninLogs | where UserPrincipalName == "{vendor}"'},
+            ],
+        },
+        "comments": [{"author": "Priya Shah (evening shift)", "time": "2026-12-13T02:26:00Z",
+                      "text": "Came in near handover. I think it's the portal upgrade, but I haven't checked. Left it for you."}],
+        "sla": MEDIUM_SLA,
+        "playbook": CHANGE_PLAYBOOK,
+        "truth": {
+            "classification": "BenignPositive",
+            "summary": "Kestrel Systems, the Warehouse Portal vendor, upgraded the portal tonight under the approved change "
+                       "CHG-2201. Their engineer signed in through the vendor access gateway from Kestrel's office in Leeds "
+                       "with MFA at 01:58, stopped the portal at 02:03 and, as their runbook says, created a temporary "
+                       "local admin account, kestrel_tmp, on the database server to run the signed upgrade tool. The rule "
+                       "fired correctly: a new admin account really was created. But it was planned, inside the change "
+                       "window, from the expected account and place, and the account was deleted at 03:52 when the upgrade "
+                       "finished. Correct outcome: Benign Positive, no action, and no need to wake the on-call manager.",
+            "timeline": [
+                {"time": "2026-12-12T11:02:00Z", "text": "Warehouse Systems reminds everyone about tonight's maintenance."},
+                {"time": "2026-12-13T01:58:12Z", "text": "Kestrel's engineer signs in through the vendor gateway, with MFA."},
+                {"time": "2026-12-13T02:03:05Z", "text": "The portal service is stopped for the upgrade."},
+                {"time": "2026-12-13T02:06:18Z", "text": "The runbook creates kestrel_tmp and makes it a local admin."},
+                {"time": "2026-12-13T02:09:44Z", "text": "kestrel_tmp runs Kestrel's signed upgrade tool."},
+                {"time": "2026-12-13T02:10:50Z", "text": "Alert fires."},
+                {"time": "2026-12-13T03:52:40Z", "text": "The upgrade done, kestrel_tmp is deleted and the portal restarts."}],
+            "techniques": [],
+        },
+        "checkpoints": [
+            {"id": "cp_created", "task": "Find the account that was created, and who created it",
+             "finding": "kestrel_tmp, created and made a local admin at 02:06 by the vendor account v-kestrel",
+             "row_ids": ids["kestrel_tmp"],
+             "why": "Who made the account matters more than the account itself: here it's the vendor's own account.",
+             "how": 'DeviceEvents | where DeviceName == "WP-DB01" and ActionType startswith "User"'},
+            {"id": "cp_vendor", "task": "Check how the vendor got in",
+             "finding": "v-kestrel signed in through the vendor access gateway from Kestrel's office in Leeds, with MFA, at 01:58",
+             "row_ids": ids["kestrel_signin"] + ids["kestrel_logon"],
+             "why": "The expected account, from the expected place, through the expected door, just before the window.",
+             "how": f'SigninLogs | where UserPrincipalName == "{vendor}"'},
+            {"id": "cp_work", "task": "See what the new account was used for",
+             "finding": "Kestrel's signed upgrade tool, 7.3.2 to 7.4.0, after the portal service was stopped at 02:03",
+             "row_ids": ids["kestrel_upgrade"] + ids["kestrel_stop"],
+             "why": "A temporary admin account that runs the vendor's signed installer is doing what the change says.",
+             "how": 'DeviceEvents | where AccountName == "kestrel_tmp"'},
+            {"id": "cp_change", "task": "Check whether it was planned",
+             "finding": "CHG-2201: Kestrel's remote upgrade tonight, 02:00 to 04:00, including the temporary kestrel_tmp account",
+             "row_ids": ids["chg_2201"] + ["m-23"],
+             "why": "The change even names the account. A planned change can still be abused, which is why you checked "
+                    "the rest too.",
+             "how": 'ChangeRequests | where Title contains "Warehouse Portal"',
+             "how_alt": "Or: Warehouse Systems' reminder about tonight's maintenance, in Mail."},
+        ],
+        "decoys": [
+            {"label": "Dev's kiosk failing to reach the portal", "row_ids": ids["kiosk_retry"],
+             "why": "The outage everyone was told about, not part of the account change."},
+            {"label": "The nightly backup on FS-01", "row_ids": ids["backup_sun"],
+             "why": "Routine, on a different server."},
+        ],
+        "responses": {
+            "required": [],
+            "recommended": [],
+            "none_needed": True,
+            "harmful": {
+                "isolate_host": "Cutting the database server off in the middle of the upgrade leaves the portal half-upgraded "
+                                "for the morning shift.",
+                "disable_account": "Locking out the vendor's account stalls an approved upgrade halfway.",
+                "reset_password": "Resetting the vendor account's password stalls an approved upgrade halfway.",
+                "revoke_sessions": "Kicks the vendor's engineer out in the middle of an approved upgrade.",
+                "escalate": "Waking the on-call manager at 2 am for maintenance that's on the change calendar.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "Not an intruder: the vendor's runbook account, created by the vendor's own account inside the "
+                            "approved change window, and deleted when the upgrade finished.",
+            "BenignPositive": "It happened, it matched the rule, and it was planned: Kestrel's upgrade under CHG-2201.",
+            "FalsePositive": "The account really was created, so the rule was right. Real but legitimate is Benign Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"picked": "isolate_host"},
+             "text": "You isolated the portal database halfway through Kestrel's upgrade. It came back half-upgraded and "
+                     "dispatch ran on paper until eleven on Monday."},
+            {"when": {"picked": "escalate"},
+             "text": "You woke Ravi at two in the morning for maintenance that's in the change calendar and in Priya's "
+                     "handover. He was polite about it. Just."},
+            {"when": {"picked_any": CONTAINMENT},
+             "text": "Locking Kestrel's account stalled the upgrade halfway; they finished it on Monday morning."},
+            {"when": {"chosen": "TruePositive"},
+             "text": "A temporary admin account from the vendor's runbook, inside the change window, from their own office "
+                     "with MFA. That's the plan working, not an intruder."},
+            {"when": {"chosen": "FalsePositive"},
+             "text": "The account really was created; the rule was right. Real but legitimate is Benign Positive."},
+            {"when": {}, "text": "A new admin account at 2 am deserves a hard look. You found the change behind it and left "
+                                 "the upgrade alone. Good."},
+        ],
+        "carry": [
+            {"when": {"picked": "isolate_host"}, "set": "portal_upgrade_broken",
+             "note": "The portal database was cut off mid-upgrade; dispatch ran on paper into Monday."},
+            {"when": {"picked": "escalate"}, "set": "ravi_woken_for_nothing",
+             "note": "Ravi was woken at 2 am for planned maintenance."},
+            {"when": {"picked_any": CONTAINMENT}, "set": "kestrel_locked_out",
+             "note": "Kestrel's upgrade stalled when their account was locked; they finished on Monday."},
+        ],
+    }
+
+
+def incident_spray(ids, tables):
+    tom, clara = upn("tom.bryce"), upn("clara.voss")
+    alert_time = "2026-12-13T02:52:40Z"
+    rows = {r["_id"]: r for r in tables["SigninLogs"]}
+    tom_rows = [rows[i] for i in ids["spray_tom"]]
+    success = rows[ids["spray_success"][0]]
+    first = min(rows[i]["TimeGenerated"] for i in ids["spray_attempts"] + ids["spray_tom"])
+    return {
+        "id": "ALR-10505",
+        "arrives_at": alert_time,
+        "title": "Failed sign-ins for the fleet coordinator, again",
+        "alert": {
+            "id": "ALR-10505", "rule": "Multiple failed sign-ins for one user",
+            "severity": "Low", "time": alert_time, "user": tom, "host": "-",
+            "summary": f"{len(tom_rows)} failed sign-ins for {tom} in the last hour, most recently from "
+                       f"{tom_rows[-1]['IPAddress']} (Amsterdam, NL) via Exchange Online (IMAP4).",
+            "entities": [
+                {"type": "Account", "value": tom, "query": f'SigninLogs | where UserPrincipalName == "{tom}" | order by TimeGenerated desc'},
+                {"type": "IP", "value": tom_rows[-1]["IPAddress"], "query": f'SigninLogs | where IPAddress == "{tom_rows[-1]["IPAddress"]}"'},
+            ],
+        },
+        "comments": [{"author": "Nightjar (automatic)", "time": alert_time,
+                      "text": "Similar to ALR-10469, closed as Benign Positive on 11 Dec: \"Old phone retrying an expired "
+                              "password. Tracked in INC-5521.\""}],
+        "sla": LOW_SLA,
+        "playbook": SUSPICIOUS_SIGNIN_PLAYBOOK,
+        "truth": {
+            "classification": "TruePositive",
+            "summary": f"A password spray, hiding behind Tom's familiar noise. From {first[11:16]}, servers at a hosting "
+                       f"provider in Amsterdam ({SPRAY_IPS[0]} to {SPRAY_IPS[-1]}) tried two common passwords against ten "
+                       f"accounts over IMAP, a few minutes apart, to stay under lockout limits. Tom's account was one of the "
+                       f"ten, which is why his alert fired; his old phone (INC-5521) had been fixed on Friday. In the third "
+                       f"round, at {success['TimeGenerated'][11:19]}, Clara Voss's password worked: Customer Service's old "
+                       f"mail apps still use IMAP, which never asks for MFA. Within minutes the attacker added an inbox rule "
+                       f"forwarding all her mail to a drop box at {DROP_DOMAIN}, and synced hundreds of messages. Correct "
+                       f"outcome: True Positive; reset Clara's password, revoke her sessions, remove the forwarding rule, "
+                       f"and escalate to the on-call manager.",
+            "timeline": [
+                {"time": "2026-12-11T10:15:00Z", "text": "IT closes INC-5521: Tom's old phone is fixed."},
+                {"time": first, "text": "The spray starts: ten accounts, one password, over IMAP."},
+                {"time": tom_rows[0]["TimeGenerated"], "text": "Tom's account fails, as do the other nine."},
+                {"time": success["TimeGenerated"], "text": "Third round: Clara Voss's password works, without MFA."},
+                {"time": "2026-12-13T02:44:50Z", "text": f"A rule forwards all Clara's mail to {DROP_DOMAIN}."},
+                {"time": "2026-12-13T02:46:12Z", "text": "The attacker syncs 312 of her messages."},
+                {"time": alert_time, "text": "Alert fires, on Tom's account."}],
+            "techniques": [
+                {"id": "T1110.003", "name": "Brute Force: Password Spraying"},
+                {"id": "T1078.004", "name": "Valid Accounts: Cloud Accounts"},
+                {"id": "T1114.003", "name": "Email Collection: Email Forwarding Rule"},
+            ],
+        },
+        "checkpoints": [
+            {"id": "cp_not_phone", "task": "Check where tonight's failures came from",
+             "finding": f"From {SPRAY_IPS[0]}-{SPRAY_IPS[-1][-3:]}, a hosting provider in Amsterdam, over IMAP: not Tom's old "
+                        f"phone ({TOM_PHONE_IP}, ActiveSync)",
+             "row_ids": ids["spray_tom"],
+             "why": "Same city, different addresses and a different app. Familiar noise is exactly what an attacker can hide in.",
+             "how": f'SigninLogs | where UserPrincipalName == "{tom}" | order by TimeGenerated desc'},
+            {"id": "cp_known", "task": "Find out what became of Tom's old phone",
+             "finding": "INC-5521 was closed on Friday: Tom removed the old account from his phone and the failures stopped",
+             "row_ids": ["m-16", "m-18", "m-19"],
+             "why": "Last week's explanation no longer fits. The automatic 'similar to' note was wrong.",
+             "how_mail": "Mail: the IT Service Desk's note closing INC-5521 on Friday, or Priya's Saturday handover."},
+            {"id": "cp_spray", "task": "Find out who else the same addresses tried",
+             "finding": "Ten accounts, a few minutes apart, two or three attempts each: a password spray",
+             "row_ids": ids["spray_attempts"],
+             "why": "One or two guesses per account, spread out, stays under lockout limits. Looking across accounts shows it.",
+             "how": 'SigninLogs | where IPAddress startswith "192.0.2.16" | order by TimeGenerated asc'},
+            {"id": "cp_success", "task": "Find out whether any attempt worked",
+             "finding": f"Clara Voss's password worked at {success['TimeGenerated'][11:19]}, over IMAP, which never asks for MFA",
+             "row_ids": ids["spray_success"],
+             "why": "One success among dozens of failures is the whole point of a spray. Old protocols without MFA are the weak spot.",
+             "how": 'SigninLogs | where IPAddress startswith "192.0.2.16" and ResultType == 0'},
+            {"id": "cp_rule", "task": "See what the attacker did with the account",
+             "finding": f"An inbox rule forwarding all Clara's mail to {DROP_DOMAIN}, and 312 messages synced",
+             "row_ids": ids["spray_rule"] + ids["spray_access"] + ids["spray_forward"],
+             "why": "A forwarding rule keeps leaking mail even after the password is reset, so it must be removed.",
+             "how": f'MailboxAuditLogs | where UserId == "{clara}"'},
+        ],
+        "decoys": [
+            {"label": "Clara's newsletter rule", "row_ids": ids["clara_rule"],
+             "why": "An old, harmless rule from the office; tonight's forwards everything outside."},
+            {"label": "Clara reading her mail at home on Saturday", "row_ids": ids["clara_home"],
+             "why": "Clara herself, from home, with MFA: her normal pattern."},
+        ],
+        "responses": {
+            "required": ["reset_password", "revoke_sessions", "remove_rule", "escalate"],
+            "recommended": ["notify_users"],
+            "harmful": {
+                "tune_rule": "This rule just caught a real spray. Tuning it would hide the next one.",
+                "isolate_host": "No company device was involved: the attacker signs in from their own servers.",
+            },
+            "why": {
+                "reset_password": "The attacker knows Clara's password.",
+                "revoke_sessions": "Her IMAP session keeps syncing mail until it's revoked.",
+                "remove_rule": "The forwarding rule keeps leaking her mail even after a password reset.",
+                "escalate": "A successful attack on a company account, with mail leaving the building: Ravi's call.",
+                "notify_users": "Nine more people were sprayed; they should check their passwords aren't the common ones.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "A password spray that got into Clara's account, hidden behind Tom's old noise.",
+            "BenignPositive": "Not Tom's phone, which was fixed on Friday: a spray from a hosting provider against ten "
+                              "accounts, and one of them opened.",
+            "FalsePositive": "The failures really happened, and they were an attack: True Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? Tom's old phone was fixed on Friday. Those failures came from a hosting provider in "
+                     "Amsterdam, against ten accounts, and Clara's opened. Her mail was forwarding to a drop box until the "
+                     "day shift caught it."},
+            {"when": {"missed": "remove_rule"},
+             "text": "You contained Clara's account, but the forwarding rule stayed, so her mail kept going out until the "
+                     "day shift removed it."},
+            {"when": {"missed": "revoke_sessions"},
+             "text": "Clara's password was reset but her session wasn't revoked: the attacker kept syncing her mail for "
+                     "another hour."},
+            {"when": {"missed": "escalate"},
+             "text": "Good catch on the spray. But a successful attack on our accounts is exactly what Ravi is on call "
+                     "for, and he heard about it from the day shift."},
+            {"when": {"picked": "tune_rule"},
+             "text": "Good containment, but don't ask to tune the rule that just caught a real spray."},
+            {"when": {}, "text": "A spray hiding behind Tom's old noise, caught on your own and escalated to Ravi. That's "
+                                 "Tier 2 work."},
+        ],
+        "carry": [
+            {"when": {"correct": False}, "set": "spray_missed",
+             "note": "A password spray got into Clara Voss's account and went unnoticed overnight."},
+            {"when": {"correct": True, "missed": "remove_rule"}, "set": "clara_forwarding_live",
+             "note": "Clara's forwarding rule leaked her mail until the day shift removed it."},
+            {"when": {"correct": True, "picked": "escalate"}, "set": "ravi_informed",
+             "note": "You escalated the spray to Ravi, who handled Customer Service on Monday."},
+        ],
+    }
+
+
+def incident_jon_token(ids):
+    jon = upn("jon.hale")
+    return {
+        "id": "ALR-10508",
+        "if_any": JON_TOKEN["if_any"],
+        "arrives_at": "2026-12-13T03:41:30Z",
+        "title": "Sign-in from a known-bad address",
+        "alert": {
+            "id": "ALR-10508", "rule": "Sign-in from an address on a threat intelligence list",
+            "severity": "Medium", "time": "2026-12-13T03:41:30Z", "user": jon, "host": "-",
+            "summary": f"{jon} signed in to Outlook at 03:36 from {C2_IP}, which threat intelligence lists as malicious.",
+            "entities": [
+                {"type": "Account", "value": jon, "query": f'SigninLogs | where UserPrincipalName == "{jon}" | order by TimeGenerated desc'},
+                {"type": "IP", "value": C2_IP, "query": f'SigninLogs | where IPAddress == "{C2_IP}"'},
+            ],
+        },
+        "comments": [],
+        "sla": MEDIUM_SLA,
+        "playbook": SUSPICIOUS_SIGNIN_PLAYBOOK,
+        "truth": {
+            "classification": "TruePositive",
+            "summary": f"The long tail of Friday's macro. When Jon opened the fake speaker agenda, the attacker's script ran "
+                       f"in his browser's account and took his session cookie. His laptop was isolated on Saturday, but his "
+                       f"sessions were never revoked, so the cookie still worked: no password, no MFA prompt. Tonight "
+                       f"someone used it from the same server as Friday's download ({C2_IP}), searched his mailbox for "
+                       f"pricing and contracts, and mailed a 2027 price list to a drop box at {DROP_DOMAIN}, the same "
+                       f"service Clara's forwarding rule fed tonight. Correct outcome: True Positive; revoke Jon's sessions "
+                       f"and reset his password, and escalate: customer pricing has left the company.",
+            "timeline": [
+                {"time": "2026-12-11T19:03:05Z", "text": f"Friday: the macro's PowerShell talks to {C2_IP}."},
+                {"time": "2026-12-13T03:36:10Z", "text": "Jon's stolen session signs in, with no MFA prompt."},
+                {"time": "2026-12-13T03:38:44Z", "text": "His mailbox is searched for pricing and contracts."},
+                {"time": "2026-12-13T03:40:05Z", "text": f"A 2027 price list is mailed to {DROP_DOMAIN}."},
+                {"time": "2026-12-13T03:41:30Z", "text": "Alert fires."}],
+            "techniques": [
+                {"id": "T1539", "name": "Steal Web Session Cookie"},
+                {"id": "T1550.004", "name": "Use Alternate Authentication Material: Web Session Cookie"},
+                {"id": "T1114.002", "name": "Email Collection: Remote Email Collection"},
+            ],
+        },
+        "checkpoints": [
+            {"id": "cp_signin", "task": "Find the sign-in behind the alert",
+             "finding": f"Outlook from {C2_IP} at 03:36, 'MFA requirement satisfied by claim in the token', on no "
+                        f"registered device",
+             "row_ids": ids["jon_token"],
+             "why": "No password typed, no MFA prompt: someone is replaying a stolen session, not signing in.",
+             "how": f'SigninLogs | where IPAddress == "{C2_IP}"'},
+            {"id": "cp_link", "task": "Connect the address to Friday's attack",
+             "finding": f"{C2_IP} is the server the macro on Jon's laptop downloaded from on Friday",
+             "row_ids": ids["jon_c2"],
+             "why": "Same attacker, coming back through a door nobody closed.",
+             "how": f'DeviceEvents | where RemoteIP == "{C2_IP}"'},
+            {"id": "cp_search", "task": "Find out what they looked for",
+             "finding": "Searches for pricing, contracts and rates, and 37 customer emails opened",
+             "row_ids": ids["jon_search"],
+             "why": "This is what they came for: commercial information worth selling or using.",
+             "how": f'MailboxAuditLogs | where UserId == "{jon}"'},
+            {"id": "cp_exfil", "task": "Find out what left the company",
+             "finding": f"A 2027 price list for Brightwater Foods, mailed to {DROP_DOMAIN}",
+             "row_ids": ids["jon_exfil"],
+             "why": "Data has left: this is no longer only about locking the door, someone has to deal with the customer.",
+             "how": f'EmailEvents | where SenderAddress == "{jon}" | order by TimeGenerated desc'},
+        ],
+        "decoys": [
+            {"label": "Jon reading his mail at home on Saturday", "row_ids": ids["jon_weekend"],
+             "why": "Jon himself, from home, with MFA."},
+        ],
+        "responses": {
+            "required": ["revoke_sessions", "reset_password", "escalate"],
+            "recommended": ["disable_account"],
+            "harmful": {
+                "tune_rule": "The threat intel match just caught a real intruder. Don't tune it away.",
+            },
+            "why": {
+                "revoke_sessions": "The stolen cookie keeps working until the sessions are revoked: a reset alone won't do.",
+                "reset_password": "Whatever else the macro took, assume his password is known too.",
+                "escalate": "Customer pricing has left the company: Ravi needs to know tonight.",
+                "disable_account": "Jon's away from work until his trip; keeping his account off for now is reasonable.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "Jon's stolen session, used from Friday's attacker server to take customer pricing.",
+            "BenignPositive": "Not Jon: no password, no MFA prompt, from the server Friday's macro downloaded from, "
+                              "searching for pricing.",
+            "FalsePositive": "The sign-in really happened, from a known-bad address, and data left: True Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? A sign-in from the same server as Friday's macro, with a stolen token, searching for pricing "
+                     "and mailing it out. That was Jon's session, and the price list is gone."},
+            {"when": {"missed": "revoke_sessions"},
+             "text": "You reset Jon's password, but a stolen session doesn't care about passwords. It kept working until "
+                     "the day shift revoked it."},
+            {"when": {"missed": "escalate"},
+             "text": "Customer pricing left the company. Ravi needed that call tonight, not from the day shift."},
+            {"when": {}, "text": "The macro's long tail: a session stolen on Friday, used on Sunday. You shut it down and got "
+                                 "Ravi involved. Revoke sessions every time, and this wouldn't have happened."},
+        ],
+        "carry": [
+            {"when": {"correct": False}, "set": "pricing_leak_missed",
+             "note": "Customer pricing was mailed out of Jon's account, and nobody noticed overnight."},
+            {"when": {"correct": True, "picked": "revoke_sessions"}, "set": "jon_session_killed",
+             "clear": ["jon_token_live"], "note": "Jon's stolen session was finally revoked."},
+        ],
+    }
+
+
+def incident_second_lure(ids):
+    lena = upn("lena.marsh")
+    return {
+        "id": "ALR-10506",
+        "if": "summit_domain_open",
+        "arrives_at": "2026-12-13T03:21:15Z",
+        "title": "Macro attachment for Lena",
+        "alert": {
+            "id": "ALR-10506", "rule": "Macro-enabled attachment from a newly registered domain",
+            "severity": "Low", "time": "2026-12-13T03:21:15Z", "user": lena, "host": "-",
+            "summary": f"An email with a macro-enabled attachment ({LURE2_FILE}) from {LURE_SENDER}, a domain registered "
+                       f"this month, was delivered to {lena} at 03:20.",
+            "entities": [
+                {"type": "Account", "value": lena, "query": f'EmailEvents | where RecipientAddress == "{lena}" | order by TimeGenerated desc'},
+                {"type": "Sender", "value": LURE_SENDER, "query": f'EmailEvents | where SenderAddress == "{LURE_SENDER}"'},
+            ],
+        },
+        "comments": [],
+        "sla": LOW_SLA,
+        "playbook": {"name": "Phishing triage", "steps": [
+            {"id": "pb1", "text": "Find the email and what it carries."},
+            {"id": "pb2", "text": "Check the sender against what you already know."},
+            {"id": "pb3", "text": "Check whether anyone opened it, and whether it could run."},
+            {"id": "pb4", "text": "Stop more of the same, and warn the people it targets."}]},
+        "truth": {
+            "classification": "TruePositive",
+            "summary": f"The same look-alike conference domain that sent Jon's macro on Friday tries again, this time on "
+                       f"Lena Marsh, the colleague Jon covers for: a 'speaker hotel and travel' document with a macro. The "
+                       f"domain was never blocked, so it was delivered. Nobody has opened it yet, and Lena's laptop has the "
+                       f"update that blocks macros in documents from the internet, unlike Jon's. It's still an attack: "
+                       f"True Positive. Block the domain and warn Lena before she opens her mail on Monday.",
+            "timeline": [
+                {"time": "2026-12-11T18:40:12Z", "text": "Friday: the first lure reaches Jon."},
+                {"time": "2026-12-13T03:20:44Z", "text": "The second lure reaches Lena."},
+                {"time": "2026-12-13T03:21:15Z", "text": "Alert fires."}],
+            "techniques": [{"id": "T1566.001", "name": "Phishing: Spearphishing Attachment"}],
+        },
+        "checkpoints": [
+            {"id": "cp_email", "task": "Find the email and what it carries",
+             "finding": f"'Dublin Logistics Summit: speaker hotel and travel', with {LURE2_FILE}, delivered to Lena at 03:20",
+             "row_ids": ids["lure2"],
+             "why": "A .docm is a Word document with macros: the same trick as Friday.",
+             "how": f'EmailEvents | where SenderAddress == "{LURE_SENDER}"'},
+            {"id": "cp_link", "task": "Check the sender against what you already know",
+             "finding": "The same domain sent the agenda whose macro took over Jon's laptop on Friday",
+             "row_ids": ids["jon_lure"],
+             "why": "A sender that already attacked you once has no benefit of the doubt.",
+             "how": f'EmailEvents | where SenderAddress == "{LURE_SENDER}"'},
+            {"id": "cp_device", "task": "Check whether it could run on Lena's laptop",
+             "finding": "LAPTOP-LM01 is compliant: it has the update that blocks macros in documents from the internet",
+             "row_ids": ids["lena_device"],
+             "why": "Lucky this time. Jon's laptop missed that update, which is how Friday happened.",
+             "how": 'Devices | where DeviceName == "LAPTOP-LM01"'},
+        ],
+        "decoys": [
+            {"label": "Lena back home on Saturday evening", "row_ids": ids["lena_home"],
+             "why": "Lena reading her mail at home, with MFA: nothing to do with the lure."},
+        ],
+        "responses": {
+            "required": ["block_sender", "notify_users"],
+            "recommended": [],
+            "harmful": {
+                "isolate_host": "Nothing ran on Lena's laptop; isolating it achieves nothing.",
+                "disable_account": "Lena did nothing wrong, and she's asleep.",
+                "reset_password": "Nothing suggests her password is known: she hasn't opened anything.",
+            },
+            "why": {
+                "block_sender": "Stops a third lure from the same domain.",
+                "notify_users": "The email is still in Lena's inbox: she should know not to open it on Monday.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "A second lure from the domain behind Friday's macro, stopped before anyone opened it.",
+            "BenignPositive": "Not legitimate: the same look-alike domain as Friday's attack, with another macro document.",
+            "FalsePositive": "The email really arrived and really is malicious: True Positive, even unopened.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? Same look-alike domain as Jon's lure, a macro document again, this time for Lena. That's an "
+                     "attack, even if nobody has opened it yet."},
+            {"when": {"missed": "block_sender"},
+             "text": "Lena's warned, but the domain still isn't blocked. That's two lures from it now."},
+            {"when": {"missed": "notify_users"},
+             "text": "The domain's blocked now, but the email is still in Lena's inbox and nobody told her."},
+            {"when": {}, "text": "The second lure from the summit domain, blocked and Lena warned before she saw it. Good."},
+        ],
+        "carry": [
+            {"when": {"picked": "block_sender"}, "set": "summit_domain_blocked", "clear": ["summit_domain_open"],
+             "note": "The fake summit domain is blocked at last."},
+            {"when": {"not_picked": "notify_users"}, "set": "lena_lure_waiting",
+             "note": "The second summit lure is still in Lena's inbox, and nobody has warned her."},
         ],
     }
 
@@ -1493,6 +2116,115 @@ def night3_people():
                              "me the agenda they'd sent him. Said it took ages to open and asked him to enable something."},
                     {"label": "Busy week?",
                      "text": "For us? Same as ever. I hear you lot had a proper week, though. Phishing, Iceland, all sorts."},
+                    COFFEE_TOPIC,
+                ],
+            },
+        },
+    }
+
+
+def night4_phone():
+    return [
+        owen_phone("Owen. Third night running? I'm starting to think you like me.", [
+            {"after": "ALR-10502", "label": "Do you know about an admin account on WP-DB01?",
+             "text": "That'll be Kestrel. Their upgrade runbook creates kestrel_tmp on the database server and deletes it "
+                     "when they're done. It's in CHG-2201. If it's still there at five, ring me."},
+            {"after": "ALR-10505", "label": "Do any of our accounts still use old mail apps?",
+             "text": "Customer Service does. Their shared scanner and a couple of old mail clients still sign in over plain "
+                     "IMAP and SMTP, which never asks for MFA. We're switching that off in January. Why?"},
+            {"after": "ALR-10508", "label": "Can a stolen session survive a password reset?",
+             "text": "Yes. A session cookie stays valid until you revoke it. Reset and revoke, always both."},
+        ]),
+        {"id": "ravi", "name": "Ravi Menon", "role": "Operations Manager", "status": "On call (manager)", "answers": True,
+         "greeting": "Ravi Menon. Is something on fire?",
+         "voicemail": "Ravi Menon. Leave a message.",
+         "topics": [
+             {"label": "When should I escalate to you?",
+              "text": "If it's a real attack on our people or systems, tick Escalate on the ticket and I'll take it from "
+                      "there: calling people, the bank, legal, whatever's needed. If it's planned work or noise, please "
+                      "let me sleep."},
+             {"after": "ALR-10502", "label": "Is the portal maintenance expected?",
+              "text": "Yes, Warehouse Systems booked Kestrel for two till four. Their engineer works remotely from Leeds. "
+                      "Nobody from Kestrel should be on site."},
+         ]},
+        ellie_phone("Dispatch, Ellie. We're on paper tonight.", [
+            {"call_missed": "ellie_door", "label": "You left me a voicemail?",
+             "text": "Yeah. A man rang the dispatch line about half one, said he was from Kestrel, the portal people, and "
+                     "that his engineer needed the server room door code tonight. I didn't give it. He knew all about the "
+                     "upgrade, which is why I nearly did."},
+            {"call_missed": "ellie_door", "label": "Good call. I'll get the code changed.",
+             "text": "Thanks. I'll tell Dev to keep an eye on that door too.",
+             "learn": {"flag": "door_code_reported",
+                       "note": "You had the server room door code changed after a caller posing as Kestrel asked for it."}},
+            {"label": "How's dispatch with the portal down?",
+             "text": "Slower, but fine. Paper loading lists, like the old days. The 4 am trucks will be late, they always "
+                     "are on paper nights."},
+        ]),
+        {"id": "clara", "name": "Clara Voss", "role": "Customer Service", "status": "Asleep", "answers": False,
+         "voicemail": "Hi, you've reached Clara Voss in Customer Service. We're in from eight on Monday. Leave a message!"},
+        {"id": "tom", "name": "Tom Bryce", "role": "Fleet Coordinator", "status": "Asleep", "answers": False,
+         "voicemail": "Tom Bryce, Fleet. New phone, same number! Leave a message."},
+        {"id": "jon", "if_any": JON_TOKEN["if_any"], "name": "Jon Hale", "role": "Sales Executive", "status": "Asleep",
+         "answers": False,
+         "voicemail": "Hi, Jon Hale, Sales. I'm speaking at the Dublin Logistics Summit this week, so I may be slow to call "
+                      "back. Leave a message!"},
+        PRIYA_PHONE,
+    ]
+
+
+def night4_people():
+    return {
+        "lead_on_call": False,
+        "lead_status": "Off sick tonight",
+        "action_labels": {"escalate": "Escalate to the on-call manager (Ravi Menon)"},
+        "lead_intro": {
+            "sent_at": "2026-12-12T21:42:00Z",
+            "lines": [
+                {"text": "Hi {name}. I've got flu and I'm going to bed with my phone off, so no hints from me tonight. Ravi "
+                         "Menon is the on-call manager: if something is a real attack on our accounts or systems, tick "
+                         "Escalate on the ticket and he gets the call. Don't wake him for planned work or noise. You've got this."},
+            ],
+            "replies": [{"label": "Get well soon!", "answer": ""}, {"label": "Will do.", "answer": ""}],
+        },
+        "phone": night4_phone(),
+        "desk_calls": [{
+            "id": "ellie_door", "at": "2026-12-13T03:08:00Z", "caller": "Ellie Ward", "contact": "ellie",
+            "greeting": "Hiya, is that the SOC? It's Ellie in dispatch. Sorry, I know you're busy.",
+            "topics": [
+                {"label": "What's up?",
+                 "text": "A man rang the dispatch line about half one. Said he was from Kestrel, the portal people, and that "
+                         "his engineer needed the server room door code to get in tonight. I didn't give it him. Was that right?"},
+                {"label": "Did he leave a name or number?",
+                 "text": "Said he was Mark. Number withheld. He knew all about the upgrade and the paper fallback, which is "
+                         "why I nearly believed him."},
+                {"label": "You did exactly right. I'll get the code changed.",
+                 "text": "Phew. The Kestrel email said their engineer works from Leeds anyway. I'll tell Dev to keep an eye "
+                         "on the door.",
+                 "learn": {"flag": "door_code_reported",
+                           "note": "You had the server room door code changed after a caller posing as Kestrel asked for it."}},
+            ],
+            "voicemail": "Hi, it's Ellie in dispatch. Someone rang us earlier asking for the server room door code, said he "
+                         "was from Kestrel. I didn't give it him. Can you ring me back?",
+        }],
+        "room": {
+            "lines": {
+                "lead": "Morgan's office is dark. A sticky note on the door: 'Off sick. Ravi is on call. M.'",
+                "server": "Server room. The keypad glows red and the door is shut tight. Nobody's been in tonight.",
+            },
+            "dev": {
+                "greetings": [
+                    {"after": "ALR-10505", "text": "Still holding the fort? Coffee's on me. Well, on the machine."},
+                    {"text": "Portal's down, so it's paper and pens tonight. Proper old school."},
+                ],
+                "topics": [
+                    {"label": "Where's Morgan?",
+                     "text": "Off sick, apparently. Flu. So it's you and me holding the fort. No pressure."},
+                    {"after": "ALR-10505", "label": "Seen Tom this week?",
+                     "text": "Tom? He was in on Friday showing everyone his new phone. IT finally sorted the old one that "
+                             "kept nagging him about his password. Why?"},
+                    {"after": "ALR-10502", "label": "How's the portal outage going?",
+                     "text": "Paper loading lists, like the old days. Kestrel's doing the upgrade from Leeds, the email said. "
+                             "Funny thing, though: Ellie took a weird call earlier. Ask her about it."},
                     COFFEE_TOPIC,
                 ],
             },
@@ -1610,6 +2342,28 @@ def all_mail():
          "body": "Mei held the Northgate Freight payment this morning after the SOC warned her that the 'new bank details' "
                  "email from Aisha's account was fake. She called Northgate on their usual number: their bank details "
                  "haven't changed. Thank you, night shift.\n\nFinance"},
+        {"id": "m-23", "from": "Warehouse Systems", "to": "All staff", "time": "2026-12-12T11:02:00Z",
+         "subject": "Reminder: Warehouse Portal maintenance tonight",
+         "body": "The Warehouse Portal will be down tonight (Sunday) from 02:00 to 04:00 while Kestrel Systems upgrades it "
+                 "to version 7.4 (change CHG-2201). Night shift: please use the paper fallback for loading lists.\n\n"
+                 "Kestrel's engineer works remotely through the vendor access gateway; nobody from Kestrel will come to "
+                 "the building.\n\nWarehouse Systems"},
+        {"id": "m-24", "from": "Morgan Reyes", "to": "SOC team", "time": "2026-12-12T21:42:00Z",
+         "subject": "Off sick tonight",
+         "body": "Night shift, I've got flu and I'm going to bed with my phone off.\n\nRavi Menon (operations manager) is "
+                 "the on-call manager tonight. If something is a real attack on our accounts or systems, tick Escalate on "
+                 "the ticket and he gets the call; he'll handle the people side. Don't wake him for planned work or noise."
+                 "\n\nPriya's handover is in your mail. You've got this.\n\nM."},
+        {"id": "m-25", "from": "Priya Shah", "to": "SOC team", "time": "2026-12-13T02:27:00Z",
+         "subject": "Shift handover, Sun 13 Dec",
+         "body": "Evening, night shift!\n\n- Morgan's off sick (see her mail). Ravi is the on-call manager.\n- Kestrel's "
+                 "portal upgrade is on tonight, 02:00 to 04:00 (CHG-2201), so the portal's down and dispatch is on paper. "
+                 "An alert from WP-DB01 came in at 02:10; I've left it for you.\n- Lena's back from Lisbon.\n- Otherwise "
+                 "quiet.\n\nHave a good one,\nPriya"},
+        {"id": "m-26", "if": "jon_contained", "from": "IT Service Desk", "to": "SOC team", "time": "2026-12-12T15:30:00Z",
+         "subject": "Jon Hale's laptop",
+         "body": "Following up ALR-10491: Jon's laptop has been wiped and reinstalled, and the update that blocks macros in "
+                 "downloaded documents is now on every laptop. Thanks for isolating it quickly.\n\nIT Service Desk"},
         {"id": "m-22", "if": "aisha_token_live", "from": "IT Service Desk", "to": "SOC team", "time": "2026-12-11T09:30:00Z",
          "subject": "Aisha's mailbox: what the attacker saw",
          "body": "Follow-up on ALR-10471: the attacker's stolen session stayed active for about an hour after the alert, "
@@ -1649,6 +2403,15 @@ QUEUE = [
     {"id": "ALR-10483", "title": "New scheduled task on a server: FS-01", "severity": "Low", "status": "Closed",
      "owner": "Jordan Lee", "created": "2026-12-11T13:50:40Z", "classification": "BenignPositive",
      "note": "Owen setting up an archive job for Saturday night. Expected."},
+    {"id": "ALR-10494", "title": "Sign-in from a country not seen: lena.marsh", "severity": "Medium",
+     "status": "Closed", "owner": "Jordan Lee", "created": "2026-12-12T09:10:30Z", "classification": "BenignPositive",
+     "note": "Lena at Lisbon airport, flying home. Travel TR-2304."},
+    {"id": "ALR-10497", "title": "Mass download from SharePoint", "severity": "Medium", "status": "Closed",
+     "owner": "Jordan Lee", "created": "2026-12-12T14:31:08Z", "classification": "BenignPositive",
+     "note": "Sam exporting training records for Monday's audit. Confirmed by phone."},
+    {"id": "ALR-10499", "title": "Multiple failed sign-ins: dev.chauhan", "severity": "Low", "status": "Closed",
+     "owner": "Priya Shah", "created": "2026-12-12T21:58:44Z", "classification": "BenignPositive",
+     "note": "Dev mistyped his kiosk PIN three times. He says it's the gloves."},
     {"id": "ALR-10486", "if": "mei_not_warned", "title": "Supplier bank details changed: Northgate Freight",
      "severity": "Medium", "status": "Closed", "owner": "Jordan Lee", "created": "2026-12-11T16:31:02Z",
      "classification": "TruePositive",
@@ -1879,12 +2642,13 @@ TABLE_INFO = {
                        "columns": ["TimeGenerated", "AccountUpn", "Url", "ActionType"],
                        "summary_columns": ["TimeGenerated", "AccountUpn", "Url", "ActionType"]},
     "DeviceEvents": {"description": "Endpoint events from company devices: programs started, files created or renamed, "
-                                    "scheduled tasks, network connections. Collected from Fri 11 Dec, 12:00.",
+                                    "scheduled tasks, services, local accounts, remote logons, network connections. "
+                                    "Collected from Fri 11 Dec, 12:00.",
                      "columns": ["TimeGenerated", "DeviceName", "ActionType", "AccountName", "FileName", "FolderPath",
                                  "CommandLine", "InitiatingProcess", "RemoteIP", "Details"],
                      "summary_columns": ["TimeGenerated", "DeviceName", "ActionType", "FileName", "InitiatingProcess"],
                      "since_night": 3},
-    "MailboxAuditLogs": {"description": "Changes to mailbox settings: rules, permissions, auto-replies.",
+    "MailboxAuditLogs": {"description": "Mailbox activity: rules, permissions, auto-replies, searches and items opened.",
                          "columns": ["TimeGenerated", "UserId", "Operation", "ClientIP", "Details"],
                          "summary_columns": ["TimeGenerated", "UserId", "Operation", "ClientIP", "Details"]},
 }
@@ -1894,6 +2658,20 @@ TABLE_INFO = {
 # Available from night 3, when the licence comes through. Keys are lower case.
 INTEL_FROM_NIGHT = 3
 INTEL = {
+    **{ip: {"_since": 4, "type": "IP address", "verdict": "Malicious", "first_seen": "2026-12-09", "feeds": 2,
+            "tags": ["password spraying", "hosting provider"],
+            "summary": "A hosting provider's server in Amsterdam. Two feeds list it this week for password spraying "
+                       "against Microsoft 365 companies over IMAP and SMTP."} for ip in SPRAY_IPS},
+    DROP_DOMAIN: {"_since": 4, "type": "Domain", "verdict": "Malicious", "first_seen": "2026-12-01", "feeds": 3,
+                  "tags": ["data theft", "throwaway mailboxes"],
+                  "summary": "Free throwaway mailboxes used as drop boxes for stolen mail. Three feeds list it."},
+    KESTREL_IP: {"_since": 4, "type": "IP address", "verdict": "Benign", "first_seen": "2021-03-14", "feeds": 0,
+                 "tags": ["vendor", "Kestrel Systems"],
+                 "summary": "Kestrel Systems Ltd's office in Leeds: the Warehouse Portal vendor, allowed through the "
+                            "vendor access gateway (Halden & Rowe's note)."},
+    "kestrelupgrade.exe": {"_since": 4, "type": "File", "verdict": "Benign", "first_seen": "2024-06-02", "feeds": 0,
+                           "tags": ["vendor tool", "signed"],
+                           "summary": "Kestrel Systems' signed upgrade tool for the Warehouse Portal."},
     C2_IP: {"type": "IP address", "verdict": "Malicious", "first_seen": "2026-11-28", "feeds": 3,
             "tags": ["malware download", "PowerShell stager"],
             "summary": "Serves PowerShell download scripts used in macro-document campaigns. Three feeds list it as a "
@@ -1991,7 +2769,9 @@ def build_night(night, prev_clock, tables, incidents, people, analyst="j.doe"):
         "mail": mail,
         "tables": night_tables,
         "incidents": incidents,
-        **({"intel": INTEL} if night["number"] >= INTEL_FROM_NIGHT else {}),
+        **({"intel": {k: {kk: vv for kk, vv in v.items() if kk != "_since"} for k, v in INTEL.items()
+                      if v.get("_since", INTEL_FROM_NIGHT) <= night["number"]}}
+           if night["number"] >= INTEL_FROM_NIGHT else {}),
         **people,
     }
 
@@ -2008,6 +2788,10 @@ def main():
     story_endpoints(w)
     story_archive(w)
     story_jon(w)
+    story_kestrel(w)
+    story_spray(w)
+    story_jon_token(w)
+    story_second_lure(w)
     tables, ids = w.finish()
     _, ch_ids = change_rows("")
     ids.update(ch_ids)
@@ -2019,6 +2803,9 @@ def main():
                     night2_people()),
         build_night(NIGHTS[2], "2026-12-11T02:31:00Z", tables, [incident_archive(ids), incident_jon(ids)],
                     night3_people()),
+        build_night(NIGHTS[3], "2026-12-12T02:31:00Z", tables,
+                    [incident_kestrel(ids), incident_spray(ids, tables), incident_second_lure(ids),
+                     incident_jon_token(ids)], night4_people()),
     ]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for shift in nights:

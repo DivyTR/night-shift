@@ -517,8 +517,7 @@ func test_night_three_through_ui() -> void:
 		_close_all_correctly()
 	check(main.is_review_visible(), "review after the last incident")
 	check(main.review.last_outcome.passed, "a correct night 3 passes")
-	check(main.career.waiting_for_content(), "night 4 isn't built yet, so the week waits")
-	check(main.review._body.text.contains("last night built"), "the review says so")
+	check(main.career.is_playable() and main.career.current == 3, "night 4 is next")
 
 
 func test_practice_replay_changes_nothing() -> void:

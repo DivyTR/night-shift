@@ -91,8 +91,11 @@ func test_good_nights_and_promotion() -> void:
 	check(c.is_playable(), "night 3 is playable")
 	var n3 := _play_night(c, true)
 	check(n3.passed and n3.grade == "excellent", "a perfect night 3")
-	# Nights 4 and 5 aren't built yet: the week waits for them.
-	check(c.waiting_for_content(), "waiting for night 4")
+	check(c.is_playable(), "night 4 is playable")
+	var n4 := _play_night(c, true)
+	check(n4.passed, "night 4 passed: %s" % n4.reason)
+	# Night 5 isn't built yet: the week waits for it.
+	check(c.waiting_for_content(), "waiting for night 5")
 	check_eq(c.status, "active", "not promoted yet")
 	# A one-night campaign checks the end of the week.
 	var c2 := Career.new(SAVE)

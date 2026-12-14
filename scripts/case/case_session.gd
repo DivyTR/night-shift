@@ -141,6 +141,7 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	data = shift.duplicate()
 	for key: String in ["incidents", "mail", "queue"]:
 		data[key] = (shift.get(key, []) as Array).filter(included)
+	data.incidents = (data.incidents as Array).map(func(inc: Dictionary) -> Dictionary: return inc.duplicate(true))
 	incidents = data.incidents
 	tables = {}
 	_row_index = {}
@@ -148,9 +149,13 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 		var t: Dictionary = shift.tables[name]
 		var rows: Array = []
 		for row: Dictionary in t.rows:
+			if row.has("_when") and not included(row._when):
+				continue  # Only in weeks where earlier nights went a certain way.
 			# JSON numbers arrive as floats; turn whole numbers back into ints so 50126 shows as 50126.
 			var clean := {}
 			for k: String in row:
+				if k == "_when":
+					continue
 				var v: Variant = row[k]
 				if typeof(v) == TYPE_FLOAT and v == floorf(v):
 					v = int(v)
@@ -162,6 +167,11 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 			"summary_columns": t.get("summary_columns", (t.columns as Array).slice(0, 4))}
 	for m: Dictionary in data.mail:
 		_row_index[m.id] = {"table": "Mail", "row": m}
+	# Evidence can point at rows or mail that only some weeks have (a handover written two
+	# ways, say): keep the ones in this week.
+	for inc: Dictionary in incidents:
+		for item: Dictionary in (inc.checkpoints as Array) + (inc.get("decoys", []) as Array):
+			item.row_ids = (item.row_ids as Array).filter(func(id: String) -> bool: return _row_index.has(id))
 	query_history.clear()
 	clock = float(seconds_of_day(shift.shift_clock))
 	shift_end = float(seconds_of_day(shift.shift_end)) if shift.has("shift_end") else clock + 6 * 3600.0
@@ -413,6 +423,8 @@ func line_on(item: Dictionary) -> bool:
 		return i >= 0 and is_arrived(i)
 	if item.has("after_call"):
 		return _desk.has(item.after_call)
+	if item.has("call_missed"):
+		return desk_call_state(item.call_missed) == "missed"
 	return true
 
 

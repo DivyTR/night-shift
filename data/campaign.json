@@ -32,9 +32,9 @@
    "id": "night4",
    "number": 4,
    "date": "Sun 13 Dec",
-   "title": "",
-   "teaser": "",
-   "shift": ""
+   "title": "Alone",
+   "teaser": "Morgan is off sick: no hints, and only the on-call manager to escalate to. The desk phone rings too.",
+   "shift": "res://data/shifts/night4.json"
   },
   {
    "id": "night5",

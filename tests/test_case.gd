@@ -124,6 +124,7 @@ func test_every_incident_is_well_formed() -> void:
 				for key: String in ["task", "finding", "why"]:
 					check(str(cp.get(key, "")) != "", where + "%s has %s" % [cp.id, key])
 				check(cp.has("how") or cp.has("how_mail"), where + "%s says how to find it" % cp.id)
+				check(not (cp.row_ids as Array).is_empty(), where + "%s has evidence in this week" % cp.id)
 				for id: String in cp.row_ids:
 					check(ids.has(id), where + "%s points at existing %s" % [cp.id, id])
 					task_rows[id] = true

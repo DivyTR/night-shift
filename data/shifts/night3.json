@@ -4517,6 +4517,24 @@
      "Compliant": true,
      "EnrolledOn": "2023-09-18",
      "_id": "dv-014"
+    },
+    {
+     "DeviceId": "dvc-5e1f0a02",
+     "DeviceName": "WP-APP01",
+     "Owner": "warehouse.systems@haldenrowe.example",
+     "OS": "Windows Server 2022",
+     "Compliant": true,
+     "EnrolledOn": "2024-02-12",
+     "_id": "dv-015"
+    },
+    {
+     "DeviceId": "dvc-5e1f0a03",
+     "DeviceName": "WP-DB01",
+     "Owner": "warehouse.systems@haldenrowe.example",
+     "OS": "Windows Server 2022",
+     "Compliant": true,
+     "EnrolledOn": "2024-02-12",
+     "_id": "dv-016"
     }
    ]
   },
@@ -4628,7 +4646,7 @@
      "WindowStart": "2026-12-13T02:00:00Z",
      "WindowEnd": "2026-12-13T04:00:00Z",
      "Status": "Approved",
-     "Details": "Planned maintenance. Night shift uses the paper fallback.",
+     "Details": "Kestrel Systems upgrades the Warehouse Portal to 7.4 remotely, through the vendor access gateway (account v-kestrel). Their runbook creates a temporary local admin account, kestrel_tmp, on WP-DB01 for the upgrade and deletes it afterwards. Night shift uses the paper fallback.",
      "_id": "ch-003"
     },
     {
@@ -5761,7 +5779,7 @@
    ]
   },
   "DeviceEvents": {
-   "description": "Endpoint events from company devices: programs started, files created or renamed, scheduled tasks, network connections. Collected from Fri 11 Dec, 12:00.",
+   "description": "Endpoint events from company devices: programs started, files created or renamed, scheduled tasks, services, local accounts, remote logons, network connections. Collected from Fri 11 Dec, 12:00.",
    "columns": [
     "TimeGenerated",
     "DeviceName",
@@ -7371,7 +7389,7 @@
    ]
   },
   "MailboxAuditLogs": {
-   "description": "Changes to mailbox settings: rules, permissions, auto-replies.",
+   "description": "Mailbox activity: rules, permissions, auto-replies, searches and items opened.",
    "columns": [
     "TimeGenerated",
     "UserId",
@@ -8083,6 +8101,14 @@
      },
      "set": "jon_contained",
      "note": "Jon's laptop was isolated before the attacker could move on."
+    },
+    {
+     "when": {
+      "correct": true,
+      "not_picked": "revoke_sessions"
+     },
+     "set": "jon_token_live",
+     "note": "Jon's sessions weren't revoked, so anything the macro took from his browser still works."
     },
     {
      "when": {
