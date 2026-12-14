@@ -483,6 +483,7 @@ func _show_dialogue(speaker: String, text: String, options: Array) -> void:
 	_dlg_name.visible = speaker != ""
 	_dlg_text.text = Style.esc(text)
 	for c in _dlg_options.get_children():
+		_dlg_options.remove_child(c)  # Out now, so the box measures only the new options.
 		c.queue_free()
 	for i in options.size():
 		var b := Style.button("%d.  %s" % [i + 1, options[i][0]])
@@ -491,6 +492,12 @@ func _show_dialogue(speaker: String, text: String, options: Array) -> void:
 		b.pressed.connect(cb)
 		_dlg_options.add_child(b)
 	_dialogue.visible = true
+	_place_dialogue()
+	_place_dialogue.call_deferred()  # Again once the text has been laid out.
+
+
+## Shrinks the dialogue box to its content and sits it above the bottom of the screen.
+func _place_dialogue() -> void:
 	_dialogue.reset_size()
 	_dialogue.position = Vector2((size.x - _dialogue.size.x) / 2.0, size.y - _dialogue.size.y - 44)
 
