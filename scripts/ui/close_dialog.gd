@@ -150,6 +150,7 @@ func contain_with(actions: Array) -> void:
 
 ## For tests and keyboard-free flows: choose and confirm in one call.
 func choose(classification: String, comment := "", actions: Array = []) -> void:
+	containing = false  # Choosing a classification is always a close, never Contain now.
 	_choices[classification].button_pressed = true
 	for a: String in _actions:
 		_actions[a].button_pressed = actions.has(a)

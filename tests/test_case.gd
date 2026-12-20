@@ -9,6 +9,7 @@ const NIGHT1 := "res://data/shifts/night1.json"
 const NIGHT2 := "res://data/shifts/night2.json"
 const NIGHT3 := "res://data/shifts/night3.json"
 const NIGHT4 := "res://data/shifts/night4.json"
+const NIGHT5 := "res://data/shifts/night5.json"
 const CAMPAIGN := "res://data/campaign.json"
 
 
@@ -192,6 +193,13 @@ func test_outcome_rules_are_well_formed() -> void:
 			for rule: Dictionary in inc.get("carry", []):
 				settable[rule.set] = true
 				check(str(rule.get("note", "")) != "", "%s: flag %s has a note for the review" % [inc.id, rule.set])
+		# Things you learn on the phone set flags too.
+		var talk: Array = s.data.get("desk_calls", []) + s.data.get("phone", [])
+		for who: Dictionary in talk:
+			for t: Dictionary in who.get("topics", []):
+				if t.has("learn"):
+					settable[t.learn.flag] = true
+					check(str(t.learn.get("note", "")) != "", "learned flag %s has a note" % t.learn.flag)
 	for variant: Dictionary in _variants():
 		for f: String in variant.flags:
 			check(settable.has(f), "flag '%s' used in %s is set by some incident" % [f, variant.path])
@@ -977,3 +985,84 @@ func test_closing_without_containment_lets_the_attacker_finish() -> void:
 	s.finish_shift()
 	check(s.breached(0), "after you've gone, the critical step goes ahead")
 	check(s.night_summary().missed_attack, "and a breach counts as a missed attack")
+
+
+# --- Night 5 -----------------------------------------------------------------------------
+
+func _night5(flags: Dictionary = {}) -> RefCounted:
+	var s = _session(NIGHT5, flags)
+	s.start("standard", true)
+	return s
+
+
+func _arrive(s, at: String) -> void:
+	s.clock = float(Session.seconds_of_day(at))
+	s.advance(1.0)
+
+
+func _stage_states(s, i: int) -> Dictionary:
+	var out := {}
+	for st: Dictionary in s.stage_status(i):
+		out[st.id] = st.state
+	return out
+
+
+func test_the_server_room_door_depends_on_the_phone_call() -> void:
+	var held = _night5({"door_code_reported": 4})
+	var i: int = held.index_of("ALR-10529")
+	check_eq(held.incident(i).alert.severity, "Low", "with the code changed, only wrong codes")
+	check(not (held.visible_tables().DeviceEvents.rows as Array).any(func(r): return r.get("RemoteIP", "") == "10.20.0.199"),
+		"and nothing plugged in")
+	var opened = _night5()
+	i = opened.index_of("ALR-10529")
+	check_eq(opened.incident(i).alert.severity, "Medium", "without it, the door opens")
+	check((opened.visible_tables().DeviceEvents.rows as Array).any(func(r): return r.get("RemoteIP", "") == "10.20.0.199"),
+		"and a device turns up on the server network")
+	check(opened.incident(i).responses.required.has("isolate_host"), "which has to be isolated")
+
+
+func test_the_fake_hotfix_runs_on_the_attackers_clock() -> void:
+	var s = _night5()
+	var i: int = s.index_of("ALR-10531")
+	check_eq(s.action_label("isolate_host"), "Isolate the affected devices", "tonight's isolate label")
+	_arrive(s, "2026-12-14T02:41:30Z")
+	check(s.is_arrived(i), "the alert is in")
+	var fired: Array = []
+	s.stage_fired.connect(func(_id: String, st: Dictionary) -> void: fired.append(st.id))
+	_arrive(s, "2026-12-14T03:06:00Z")
+	check_eq(fired, ["lateral"], "at 03:05 they reach the file server")
+	s.contain_now(["isolate_host"], i)
+	s.finish_shift()
+	check_eq(_stage_states(s, i), {"lateral": "fired", "staging": "stopped", "exfil": "stopped", "backups": "stopped",
+		"encrypt": "stopped"}, "isolated after the first step: the rest never happens")
+	check(not s.breached(i), "no breach")
+	# Left alone, it runs to the end.
+	var slow = _night5()
+	_arrive(slow, "2026-12-14T02:41:30Z")
+	slow.finish_shift()
+	check(slow.breached(slow.index_of("ALR-10531")), "uncontained, the file server is encrypted")
+	check(slow.night_summary().missed_attack, "which counts as a missed attack")
+
+
+func test_the_case_board_and_case_file_point_at_real_things() -> void:
+	var campaign: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CAMPAIGN))
+	var tasks := {}
+	for n: Dictionary in campaign.nights:
+		if str(n.shift) == "":
+			continue
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(n.shift))
+		for inc: Dictionary in raw.incidents:
+			for cp: Dictionary in inc.checkpoints:
+				tasks["%s/%s" % [inc.id, cp.id]] = int(n.number)
+	check(campaign.get("clues", []).size() >= 8, "a week's worth of clues")
+	for c: Dictionary in campaign.clues:
+		var src := str(c.from)
+		if src.begins_with("flag:"):
+			continue
+		check(tasks.has(src), "clue %s comes from a real task: %s" % [c.id, src])
+		check_eq(tasks.get(src, 0), int(c.night), "clue %s is found on the night it says" % c.id)
+	var s = _night5()
+	var cf: Dictionary = s.data.get("case_file", {})
+	check(cf.get("questions", []).size() == 3, "the last night has a three-question case file")
+	for q: Dictionary in cf.get("questions", []):
+		check(int(q.answer) >= 0 and int(q.answer) < q.options.size() and str(q.explain) != "", "%s is answerable" % q.id)

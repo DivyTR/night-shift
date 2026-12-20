@@ -40,9 +40,88 @@
    "id": "night5",
    "number": 5,
    "date": "Mon 14 Dec",
-   "title": "",
-   "teaser": "",
-   "shift": ""
+   "title": "The big one",
+   "teaser": "The last night of the rota. Everything from this week comes back, and this time the attacker won't wait for you.",
+   "shift": "res://data/shifts/night5.json"
+  }
+ ],
+ "clues": [
+  {
+   "id": "c_northgate",
+   "night": 2,
+   "from": "ALR-10471/cp_email",
+   "title": "A fake Northgate invoice",
+   "text": "A look-alike supplier domain sent Aisha a fake invoice with one link."
+  },
+  {
+   "id": "c_frankfurt",
+   "night": 2,
+   "from": "ALR-10471/cp_replay",
+   "title": "A stolen session",
+   "text": "Aisha's session was replayed from a rented server (198.51.100.150). No password needed."
+  },
+  {
+   "id": "c_bank",
+   "night": 2,
+   "from": "ALR-10471/cp_bec",
+   "title": "New bank details",
+   "text": "From Aisha's account: please change Northgate's bank details. They were after a payment."
+  },
+  {
+   "id": "c_summit",
+   "night": 3,
+   "from": "ALR-10491/cp_lure",
+   "title": "A conference agenda",
+   "text": "A look-alike summit domain sent Jon a document with a macro."
+  },
+  {
+   "id": "c_c2",
+   "night": 3,
+   "from": "ALR-10491/cp_c2",
+   "title": "198.51.100.77",
+   "text": "The macro's PowerShell took its orders from this server."
+  },
+  {
+   "id": "c_spray",
+   "night": 4,
+   "from": "ALR-10505/cp_spray",
+   "title": "A password spray",
+   "text": "Ten accounts tried at once over old mail apps. Clara's password worked."
+  },
+  {
+   "id": "c_drop",
+   "night": 4,
+   "from": "ALR-10505/cp_rule",
+   "title": "mailvault-drop.example",
+   "text": "Clara's mail was forwarded to a throwaway drop box. Jon's price list went to the same place."
+  },
+  {
+   "id": "c_doorcall",
+   "night": 4,
+   "from": "flag:door_code_reported",
+   "title": "A call for the door code",
+   "text": "Someone posing as Kestrel asked dispatch for the server room code. You had it changed."
+  },
+  {
+   "id": "c_hotfix",
+   "night": 5,
+   "from": "ALR-10531/cp_lure",
+   "title": "A fake Kestrel hotfix",
+   "text": "A third look-alike domain, registered by the same people as the Northgate and summit domains."
+  },
+  {
+   "id": "c_c2_again",
+   "night": 5,
+   "from": "ALR-10531/cp_c2",
+   "title": "198.51.100.77, again",
+   "text": "The fake hotfix called the same server as Friday's macro."
+  },
+  {
+   "id": "c_door",
+   "night": 5,
+   "from": "ALR-10529/cp_attempts",
+   "title": "The server room door",
+   "text": "Someone followed Dev in and went straight for the server room."
   }
  ]
 }

@@ -270,7 +270,7 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 	if strikes >= STRIKES_TO_FIRE:
 		status = "fired"
 	elif current >= nights.size():
-		status = "promoted"
+		status = "promoted" if verdict.passed else "finished"  # The last night has to go well.
 	var new_clues := _earn_clues(int(n.get("number", night_index + 1)), summary)
 	var context := ctx.duplicate()
 	context["promoted"] = status == "promoted"
@@ -282,7 +282,7 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 	save()
 	var out := verdict.duplicate()
 	out.merge({"night": n, "strike": strike, "strikes": strikes, "fired": status == "fired",
-		"promoted": status == "promoted", "flags_set": new_flags, "next_playable": is_playable(),
+		"promoted": status == "promoted", "finished": status == "finished", "flags_set": new_flags, "next_playable": is_playable(),
 		"waiting": waiting_for_content(), "new_commendations": new_commendations, "new_clues": new_clues,
 		"case": summary.get("case", {})})
 	return out
@@ -311,7 +311,12 @@ static func review_line(outcome: Dictionary, name: String) -> String:
 		return "Practice run, %s: that would have been a strike. %s Better here than for real." % [name, str(outcome.reason)]
 	if outcome.fired:
 		return "I'm sorry, %s. That's strike %d. I went to bat for you, but HR has made the call: that was your last shift with us." % [name, int(outcome.strikes)]
+	if outcome.get("finished", false):
+		return "You made it through all five nights, %s, but last night the attacker got what they came for. I can't put you forward for Tier 2 this time. Run the week again and show me." % name
 	if outcome.promoted:
+		var case: Dictionary = outcome.get("case", {})
+		if int(case.get("of", 0)) > 0 and int(case.get("right", 0)) == int(case.of):
+			return "Five nights, and you didn't just survive them: you worked out who was behind it all. I put you forward for Tier 2 and it's approved. Congratulations, %s." % name
 		return "Five nights, and you're still standing. I put you forward for Tier 2 and it's approved. Congratulations, %s." % name
 	if not outcome.passed:
 		var left := STRIKES_TO_FIRE - int(outcome.strikes)

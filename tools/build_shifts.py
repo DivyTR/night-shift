@@ -7,7 +7,8 @@ holds the rows logged before that night's shift ends (the game hides rows newer 
 shift clock), plus that night's incidents, mail, Morgan's lines and Dev's dialogue.
 
 Incidents, mail, queue items and lines can depend on flags carried over from earlier
-nights: "if": flag (only with it) or "unless": flag (only without it). Incidents set
+nights: "if": flag (only with it) or "unless": flag (only without it); either can take a
+list, and "if_any" takes a list. Incidents set
 flags through "carry" rules evaluated when they are closed.
 
   Night 1  Thu 10 Dec  ALR-10442  Lena Marsh signs in from Lisbon        Benign Positive
@@ -31,11 +32,24 @@ flags through "carry" rules evaluated when they are closed.
                                   (only if Jon's sessions were never revoked)
                        Morgan is off sick: no hints; escalations go to Ravi. Ellie rings the
                        desk phone about a caller who wanted the server room door code.
-  Night 5              not built yet.
+  Night 5  Mon 14 Dec  ALR-10529  The server room door                   True Positive
+                                  (Low if the code was changed after Ellie's call: the
+                                  door holds; Medium if not: it opens, a device is planted)
+                       ALR-10531  Sign-in secrets read on Owen's laptop  True Positive
+                                  (High: a fake Kestrel hotfix. Its "stages" are the
+                                  attacker's next steps, stopped by isolating in time;
+                                  the last one, encryption at 04:25, is a breach)
+                       ALR-10534  USB on the warehouse kiosk (Medium)    Benign Positive
+                       Morgan is back. The week ends with the case file (three questions);
+                       clues for the case board come from tasks across the week (CLUES).
+
+Rows can carry "_when" (a condition: only in that version of the night) and "_stage"
+("ALR-x:stage": only once that attacker step has happened).
 
 Seeded, so the output is identical on every run; CI checks the committed files match.
 All people, companies and domains are fictional (.example). IP addresses come from the
-RFC 5737 documentation ranges. MITRE ATT&CK IDs are from memory: verify before release.
+RFC 5737 documentation ranges. MITRE ATT&CK IDs and names were checked against attack.mitre.org
+in December 2026.
 """
 import base64
 import json
@@ -57,6 +71,7 @@ D10 = D8 + timedelta(days=2)
 D11 = D8 + timedelta(days=3)
 D12 = D8 + timedelta(days=4)
 D13 = D8 + timedelta(days=5)
+D14 = D8 + timedelta(days=6)
 # Endpoint events reach the SIEM from Friday lunchtime (IT's mail m-17).
 EDR_START = D11 + timedelta(hours=12)
 
@@ -105,6 +120,14 @@ DROP_DOMAIN = "mailvault-drop.example"
 KESTREL_IP = "198.51.100.40"
 LURE2_FILE = "Speaker_Travel_DLS.docm"
 JON_TOKEN = {"if_any": ["jon_token_live", "jon_compromise_missed"]}  # Jon's stolen session still works.
+# Night 5: a fake vendor support domain and its "hotfix", and where the stolen files go.
+HOTFIX_DOMAIN = "kestrel-systems-support.example"
+HOTFIX_SENDER = f"support@{HOTFIX_DOMAIN}"
+HOTFIX_FILE = "KestrelHotfix_7402.exe"
+OWEN_LAPTOP = "LAPTOP-OP04"
+EXFIL_IP = "198.51.100.88"
+DOOR_HELD = {"if": "door_code_reported"}  # The server room code was changed on Sunday.
+DOOR_OPEN = {"unless": "door_code_reported"}
 ARCHIVE_DIR = "C:\\Program Files\\Halden Archive\\"
 OFFICE_DIR = "C:\\Program Files\\Microsoft Office\\root\\Office16\\"
 SYS32 = "C:\\Windows\\System32\\"
@@ -123,8 +146,10 @@ NIGHTS = [
      "teaser": "New tonight: endpoint logs from laptops and servers, and alerts that land on top of each other."},
     {"id": "night4", "number": 4, "date": "Sun 13 Dec", "day": D13, "title": "Alone",
      "teaser": "Morgan is off sick: no hints, and only the on-call manager to escalate to. The desk phone rings too."},
+    {"id": "night5", "number": 5, "date": "Mon 14 Dec", "day": D14, "title": "The big one",
+     "teaser": "The last night of the rota. Everything from this week comes back, and this time the attacker won't wait for you."},
 ]
-LATER_NIGHTS = [(5, "Mon 14 Dec")]
+LATER_NIGHTS = []
 # Focus at the start of each night: you've been up since the afternoon, and day sleep
 # never quite makes up for it, so the week wears on you.
 START_FOCUS = [90, 85, 80, 80, 75]
@@ -202,12 +227,21 @@ class World:
             "Subject": subject, "DeliveryAction": action, "UrlCount": urls, "AttachmentName": attachment,
         }, tag, when)
 
-    def device(self, dt, device, action, account, file, folder="", cmd="", parent="", remote="", details="", tag=None):
-        return self.add("DeviceEvents", {
+    def device(self, dt, device, action, account, file, folder="", cmd="", parent="", remote="", details="", tag=None,
+               when=None, stage=None):
+        row = self.add("DeviceEvents", {
             "TimeGenerated": iso(dt), "DeviceName": device, "ActionType": action, "AccountName": account,
             "FileName": file, "FolderPath": folder, "CommandLine": cmd, "InitiatingProcess": parent,
             "RemoteIP": remote, "Details": details,
-        }, tag)
+        }, tag, when)
+        if stage:
+            row["_stage"] = stage  # Only in the logs if the attacker gets that far (CaseSession stages).
+        return row
+
+    def door(self, dt, door, method, credential, result, tag=None, when=None):
+        return self.add("DoorAccessLogs", {
+            "TimeGenerated": iso(dt), "Door": door, "Method": method, "Credential": credential, "Result": result,
+        }, tag, when)
 
     def click(self, dt, short, url, action, tag=None):
         return self.add("UrlClickEvents", {
@@ -223,7 +257,8 @@ class World:
     def finish(self):
         """Sorts rows by time, assigns ids and returns (tables, tag -> [ids])."""
         prefixes = {"SigninLogs": "si", "Devices": "dv", "TravelRequests": "tr", "EmailEvents": "em",
-                    "UrlClickEvents": "uc", "MailboxAuditLogs": "au", "ChangeRequests": "ch", "DeviceEvents": "de"}
+                    "UrlClickEvents": "uc", "MailboxAuditLogs": "au", "ChangeRequests": "ch", "DeviceEvents": "de",
+                    "DoorAccessLogs": "da"}
         tags = {}
         for name, rows in self.tables.items():
             if rows and "TimeGenerated" in rows[0]:
@@ -348,6 +383,7 @@ def build_world(rng):
               tag="lena_travel" if who == "lena.marsh" else None)
     build_friday(w, rng)
     build_weekend(w)
+    build_monday(w)
     return w
 
 
@@ -1269,6 +1305,117 @@ def story_jon(w):
              cmd='net.exe group "Domain Admins" /domain', parent="powershell.exe", tag="jon_recon")
 
 
+def build_monday(w):
+    """Sunday 13 December after night 4, the night into Monday, and the door system's history
+    (connected to the SIEM on Sunday, so it only shows from night 5). Own random stream."""
+    rng = random.Random(SEED + 5)
+    for day in range(6):
+        base = D8 + timedelta(days=day)
+        if day < 4:
+            for short in DAY_STAFF:
+                if rng.random() < 0.85:
+                    w.door(base + timedelta(hours=rng.uniform(7.4, 9.3)), "MAIN ENTRANCE", "Badge", short, "Granted")
+        for short in ["dev.chauhan", "ellie.ward"]:
+            w.door(base + timedelta(hours=rng.uniform(20.7, 21.2)), "MAIN ENTRANCE", "Badge", short, "Granted")
+    for t in [D8 + timedelta(hours=10, minutes=22), D9 + timedelta(hours=14, minutes=7), D11 + timedelta(hours=11, minutes=40)]:
+        w.door(t, "SERVER ROOM", "Badge", "owen.pryce", "Granted", tag="owen_server_badge")
+    sun = D13
+    for short in ["ravi.menon", "lena.marsh", "jon.hale", "mei.tanaka"]:
+        w.signin(sun + timedelta(hours=rng.uniform(10.0, 20.0)), short, rng.choice(["Outlook", "Teams"]), w.home_ip[short],
+                 "Manchester", "GB")
+    for short in ["dev.chauhan", "ellie.ward"]:
+        for _ in range(rng.randint(4, 6)):
+            t = sun + timedelta(hours=21 + rng.uniform(0, 7.5))
+            device = w.kiosk if (short == "dev.chauhan" and rng.random() < 0.5) else None
+            w.office_signin(t, short, rng.choice(["Teams", "Outlook", "Warehouse Portal"]), device=device)
+    for h in [21.4, 23.1, 24.6]:
+        w.device(sun + timedelta(hours=h, seconds=rng.randint(0, 59)), "KIOSK-WH01", "ProcessCreated", "dev.chauhan",
+                 "wpclient.exe", "C:\\Program Files\\Warehouse Portal\\", cmd='"wpclient.exe" --kiosk', parent="explorer.exe",
+                 tag="kiosk_normal")
+    w.device(D14 + timedelta(hours=1, seconds=2), "FS-01", "ProcessCreated", "svc-backup", "BackupAgent.exe",
+             "C:\\Program Files\\Halden Backup\\", cmd='"BackupAgent.exe" --nightly --target \\\\BK-01\\fs01',
+             parent="svchost.exe", details="Started by the Task Scheduler (task 'Nightly backup')", tag="backup_mon")
+    w.signin(sun + timedelta(hours=15, minutes=10, seconds=22), "v-kestrel", "Vendor Remote Access", KESTREL_IP, "Leeds", "GB",
+             device=("KESTREL-ENG07", ""), tag="kestrel_check")
+    for _ in range(5):
+        w.email(sun + timedelta(hours=rng.uniform(9.0, 20.0)), rng.choice(["news@logistics-weekly.example",
+                "noreply@payroll-portal.example", upn(rng.choice(DAY_STAFF))]), upn(rng.choice(DAY_STAFF)),
+                rng.choice(["Your weekly digest", "Monday rota", "Re: delivery slot change"]))
+
+
+# --- Night 5 stories ---------------------------------------------------------------------
+
+def story_door(w):
+    """Someone in a hi-vis vest follows Dev in through the main entrance and tries the server
+    room keypad with the code the fake Kestrel caller was after. If the code was changed on
+    Sunday (door_code_reported), the door holds; if not, it opens, and a small device is
+    plugged into the server network before they leave by the loading bay."""
+    at = lambda h, m, s: D14 + timedelta(hours=h, minutes=m, seconds=s)
+    w.door(at(1, 41, 5), "MAIN ENTRANCE", "Badge", "dev.chauhan", "Granted", tag="door_tailgate")
+    for k, (m, s) in enumerate([(46, 12), (46, 31), (46, 58)]):
+        w.door(at(1, m, s), "SERVER ROOM", "Keypad", "(code)", "Denied: wrong code", tag="door_attempts", when=DOOR_HELD)
+    w.door(at(1, 47, 40), "LOADING BAY", "Push bar", "-", "Opened from inside", tag="door_exit", when=DOOR_HELD)
+    w.door(at(1, 46, 12), "SERVER ROOM", "Keypad", "(code)", "Granted", tag="door_attempts", when=DOOR_OPEN)
+    w.device(at(1, 55, 20), "FS-01", "NetworkConnection", "-", "", remote="10.20.0.199",
+             details="Inbound from 10.20.0.199, port 445: a device nobody manages, on the server network",
+             tag="rogue_device", when=DOOR_OPEN)
+    w.door(at(1, 58, 40), "SERVER ROOM", "Push button", "-", "Opened from inside", tag="door_attempts", when=DOOR_OPEN)
+    w.door(at(1, 59, 10), "LOADING BAY", "Push bar", "-", "Opened from inside", tag="door_exit", when=DOOR_OPEN)
+
+
+def story_hotfix(w):
+    """A look-alike Kestrel support domain emails Owen an 'urgent hotfix' after Sunday's
+    upgrade. On call and half asleep, he runs it at 02:24. It's a remote access tool: it
+    reads Windows' sign-in secrets, looks around, and then, on the attacker's clock, moves to
+    FS-01, packs up the shares, sends them out, deletes the backups and starts encrypting.
+    Each step after the alert only happens if the devices aren't isolated in time."""
+    at = lambda h, m, s: D14 + timedelta(hours=h, minutes=m, seconds=s)
+    owen = "owen.pryce"
+    w.email(D13 + timedelta(hours=23, minutes=50, seconds=12), HOTFIX_SENDER, upn(owen),
+            "Urgent: Warehouse Portal 7.4 hotfix (KB-7402) - apply before 03:00", urls=1, tag="hf_mail")
+    w.click(at(2, 23, 40), owen, f"https://{HOTFIX_DOMAIN}/kb/7402", "ClickAllowed", tag="hf_click")
+    w.device(at(2, 24, 5), OWEN_LAPTOP, "FileCreated", owen, HOTFIX_FILE, "C:\\Users\\owen.pryce\\Downloads\\",
+             parent="msedge.exe", details=f"Downloaded from {HOTFIX_DOMAIN}", tag="hf_file")
+    w.device(at(2, 24, 10), OWEN_LAPTOP, "ProcessCreated", owen, HOTFIX_FILE, "C:\\Users\\owen.pryce\\Downloads\\",
+             cmd=f'"{HOTFIX_FILE}"', parent="explorer.exe",
+             details="Not signed. Asked for administrator rights, and Owen said yes", tag="hf_run")
+    w.device(at(2, 24, 13), OWEN_LAPTOP, "NetworkConnection", owen, HOTFIX_FILE, remote=C2_IP, parent="explorer.exe",
+             details="Outbound, port 443", tag="hf_c2")
+    w.device(at(2, 31, 40), OWEN_LAPTOP, "ProcessCreated", owen, "rundll32.exe", SYS32,
+             cmd="rundll32.exe comsvcs.dll MiniDump (lsass.exe)", parent=HOTFIX_FILE,
+             details="Read the memory of lsass.exe, where Windows keeps sign-in secrets", tag="hf_dump")
+    w.device(at(2, 40, 12), OWEN_LAPTOP, "ProcessCreated", owen, "nltest.exe", SYS32, cmd="nltest /dclist:haldenrowe",
+             parent=HOTFIX_FILE, tag="hf_recon")
+    w.device(at(2, 40, 48), OWEN_LAPTOP, "ProcessCreated", owen, "net.exe", SYS32, cmd="net view \\\\FS-01",
+             parent=HOTFIX_FILE, tag="hf_recon")
+    # The attacker's clock: rows that only appear if each step goes ahead.
+    st = lambda n: f"ALR-10531:{n}"
+    w.device(at(3, 5, 10), "FS-01", "RemoteLogon", owen, "", details=f"From {OWEN_LAPTOP}, with Owen's admin account",
+             stage=st("lateral"))
+    w.device(at(3, 25, 30), "FS-01", "ProcessCreated", owen, "7z.exe", "C:\\ProgramData\\",
+             cmd="7z.exe a -p C:\\ProgramData\\upd.7z D:\\Dispatch D:\\Finance", parent="cmd.exe", stage=st("staging"))
+    w.device(at(3, 41, 2), "FS-01", "FileCreated", owen, "upd.7z", "C:\\ProgramData\\", parent="7z.exe",
+             details="Encrypted archive, 3.8 GB", stage=st("staging"))
+    w.device(at(3, 45, 15), "FS-01", "NetworkConnection", owen, "curl.exe", remote=EXFIL_IP, parent="cmd.exe",
+             details=f"Upload to files.{DROP_DOMAIN}, 3.8 GB", stage=st("exfil"))
+    w.device(at(4, 10, 5), "FS-01", "ProcessCreated", owen, "vssadmin.exe", SYS32, cmd="vssadmin delete shadows /all /quiet",
+             parent="cmd.exe", details="Deleted the file server's shadow copies", stage=st("backups"))
+    w.device(at(4, 10, 40), "FS-01", "ServiceStopped", owen, "BackupAgent.exe", "C:\\Program Files\\Halden Backup\\",
+             details="Service 'Halden Backup' stopped", stage=st("backups"))
+    for k, name in enumerate(["loading_list_2026-12.xlsx", "delivery_notes_2026-12.pdf", "route_sheets_2026-12.xlsx",
+                              "invoices_2026-Q4.xlsx", "payroll_2026-12.csv"]):
+        w.device(at(4, 25, 3 + k * 4), "FS-01", "FileRenamed", owen, name + ".lck", "D:\\Dispatch\\", parent="svchost.exe",
+                 details=f"Previous name: {name}; encrypted", stage=st("encrypt"))
+    w.device(at(4, 25, 30), "FS-01", "FileCreated", owen, "READ_ME_HALDEN.txt", "D:\\Dispatch\\", parent="svchost.exe",
+             details="Ransom note", stage=st("encrypt"))
+
+
+def story_kiosk(w):
+    """Dev charges his phone on the warehouse kiosk: the port only charges (IT's policy)."""
+    w.device(D14 + timedelta(hours=4, minutes=50, seconds=31), "KIOSK-WH01", "UsbDeviceConnected", "dev.chauhan", "",
+             details="Apple iPhone. Charging only: data blocked by the kiosk USB policy", tag="usb")
+
+
 # --- Night 4 stories ---------------------------------------------------------------------
 
 def story_kestrel(w):
@@ -2077,6 +2224,482 @@ def incident_second_lure(ids):
     }
 
 
+# --- Night 5 incidents ---------------------------------------------------------------------
+
+def _door_common(ids):
+    return {
+        "comments": [],
+        "playbook": {"name": "Physical security triage", "steps": [
+            {"id": "pb1", "text": "Find the door events behind the alert."},
+            {"id": "pb2", "text": "Work out who was there: badges, codes, the way in and out."},
+            {"id": "pb3", "text": "Check whether anything on the network changed while they were there."},
+            {"id": "pb4", "text": "Decide who needs to know, and what to contain."}]},
+        "decoys": [
+            {"label": "Owen's badge at the server room last week", "row_ids": ids["owen_server_badge"],
+             "why": "Owen going in during office hours, with his own badge: normal."},
+        ],
+    }
+
+
+def incident_door_held(ids):
+    return {
+        **_door_common(ids),
+        "id": "ALR-10529", **DOOR_HELD,
+        "arrives_at": "2026-12-14T01:51:30Z",
+        "title": "Wrong codes at the server room",
+        "alert": {
+            "id": "ALR-10529", "rule": "Repeated wrong codes at a restricted door",
+            "severity": "Low", "time": "2026-12-14T01:51:30Z", "user": "-", "host": "SERVER ROOM",
+            "summary": "Three wrong codes were entered on the server room keypad between 01:46 and 01:47.",
+            "entities": [{"type": "Door", "value": "SERVER ROOM",
+                          "query": 'DoorAccessLogs | where Door == "SERVER ROOM" | order by TimeGenerated desc'}],
+        },
+        "sla": LOW_SLA,
+        "truth": {
+            "classification": "TruePositive",
+            "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance. At 01:46 they tried "
+                       "the server room keypad three times with the old code, the one the fake Kestrel caller was after on "
+                       "Saturday, and left by the loading bay at 01:47. The code had been changed on Sunday because you "
+                       "reported the call, so the door held. An attempted break-in is still an attack: True Positive. "
+                       "Nothing to contain on the network; escalate, and warn the night staff about tailgating.",
+            "timeline": [
+                {"time": "2026-12-13T01:30:00Z", "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."},
+                {"time": "2026-12-13T10:05:00Z", "text": "Sunday: Facilities change the code after your report."},
+                {"time": "2026-12-14T01:41:05Z", "text": "Someone follows Dev in through the main entrance."},
+                {"time": "2026-12-14T01:46:12Z", "text": "Three wrong codes at the server room door."},
+                {"time": "2026-12-14T01:47:40Z", "text": "They leave by the loading bay."}],
+            "techniques": [],
+        },
+        "checkpoints": [
+            {"id": "cp_attempts", "task": "Find the door events behind the alert",
+             "finding": "Three wrong codes at the server room keypad in under a minute, at 01:46",
+             "row_ids": ids["door_attempts"],
+             "why": "Three tries in a row at 2 am is someone trying a code they were given, not someone who forgot theirs.",
+             "how": 'DoorAccessLogs | where Door == "SERVER ROOM" | order by TimeGenerated desc'},
+            {"id": "cp_tailgate", "task": "Work out how they got into the building",
+             "finding": "Dev's badge opened the main entrance at 01:41: they followed him in",
+             "row_ids": ids["door_tailgate"],
+             "why": "No badge of their own: tailgating behind someone who works nights.",
+             "how": 'DoorAccessLogs | where Door == "MAIN ENTRANCE" | order by TimeGenerated desc'},
+            {"id": "cp_exit", "task": "Find out how they left",
+             "finding": "The loading bay door opened from inside at 01:47",
+             "row_ids": ids["door_exit"],
+             "why": "In and out in six minutes: they came for the server room and nothing else.",
+             "how": 'DoorAccessLogs | where Door == "LOADING BAY"'},
+            {"id": "cp_changed", "task": "Find out why the code didn't work",
+             "finding": "Facilities changed the server room code on Sunday after the suspicious call you reported",
+             "row_ids": ["m-27"],
+             "why": "Your report on Saturday is the only reason this door held.",
+             "how_mail": "Mail: Facilities' note about the new server room code, on Sunday."},
+        ],
+        "responses": {
+            "required": ["escalate"],
+            "recommended": ["notify_users"],
+            "harmful": {"isolate_host": "Nothing on the network was touched: the door held."},
+            "why": {"escalate": "Someone tried to break into the server room: Morgan and building security need to know now.",
+                    "notify_users": "Dev and Ellie should know someone is tailgating in tonight."},
+        },
+        "feedback": {
+            "TruePositive": "An attempted break-in, stopped by the code change you triggered on Saturday.",
+            "BenignPositive": "Not legitimate: nobody with a reason to be there tries the old code three times at 2 am.",
+            "FalsePositive": "The codes really were entered: True Positive, even though the door held.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? Someone followed Dev in and tried the old server room code three times. That's an attempted break-in."},
+            {"when": {"missed": "escalate"}, "text": "The door held, but an attempted break-in needs a call to me and to building security."},
+            {"when": {}, "text": "The door held because you reported that call on Saturday. That's what a good SOC does: one small report, one big save."},
+        ],
+        "carry": [],
+    }
+
+
+def incident_door_open(ids):
+    return {
+        **_door_common(ids),
+        "id": "ALR-10529", **DOOR_OPEN,
+        "arrives_at": "2026-12-14T02:01:30Z",
+        "title": "The server room, opened at night",
+        "alert": {
+            "id": "ALR-10529", "rule": "Restricted door opened outside working hours",
+            "severity": "Medium", "time": "2026-12-14T02:01:30Z", "user": "-", "host": "SERVER ROOM",
+            "summary": "The server room door was opened with the keypad code at 01:46, outside working hours.",
+            "entities": [{"type": "Door", "value": "SERVER ROOM",
+                          "query": 'DoorAccessLogs | where Door == "SERVER ROOM" | order by TimeGenerated desc'},
+                         {"type": "IP", "value": "10.20.0.199", "query": 'DeviceEvents | where RemoteIP == "10.20.0.199"'}],
+        },
+        "sla": MEDIUM_SLA,
+        "truth": {
+            "classification": "TruePositive",
+            "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance and opened the server "
+                       "room with the keypad code: the code the fake Kestrel caller was after on Saturday, which nobody "
+                       "changed. At 01:55 a device nobody manages started talking to FS-01 from inside the server room, and "
+                       "they left by the loading bay at 01:59. A physical break-in with a planted device: True Positive. "
+                       "Isolate the server network device, escalate, and warn the night staff.",
+            "timeline": [
+                {"time": "2026-12-13T01:30:00Z", "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."},
+                {"time": "2026-12-14T01:41:05Z", "text": "Someone follows Dev in through the main entrance."},
+                {"time": "2026-12-14T01:46:12Z", "text": "The server room opens with the keypad code."},
+                {"time": "2026-12-14T01:55:20Z", "text": "An unmanaged device talks to FS-01."},
+                {"time": "2026-12-14T01:59:10Z", "text": "They leave by the loading bay."}],
+            "techniques": [{"id": "T1200", "name": "Hardware Additions"}],
+        },
+        "checkpoints": [
+            {"id": "cp_attempts", "task": "Find the door events behind the alert",
+             "finding": "The keypad code opened the server room at 01:46; it was opened from inside at 01:58",
+             "row_ids": ids["door_attempts"],
+             "why": "Twelve minutes inside a server room at 2 am, with a code instead of a badge.",
+             "how": 'DoorAccessLogs | where Door == "SERVER ROOM" | order by TimeGenerated desc'},
+            {"id": "cp_tailgate", "task": "Work out how they got into the building",
+             "finding": "Dev's badge opened the main entrance at 01:41: they followed him in",
+             "row_ids": ids["door_tailgate"],
+             "why": "No badge of their own: tailgating behind someone who works nights.",
+             "how": 'DoorAccessLogs | where Door == "MAIN ENTRANCE" | order by TimeGenerated desc'},
+            {"id": "cp_device", "task": "Check whether anything on the network changed",
+             "finding": "From 01:55, a device nobody manages (10.20.0.199) talks to FS-01 from the server network",
+             "row_ids": ids["rogue_device"],
+             "why": "A planted device is a way back in that doesn't need a password.",
+             "how": 'DeviceEvents | where RemoteIP == "10.20.0.199"'},
+            {"id": "cp_exit", "task": "Find out how they left",
+             "finding": "The loading bay door opened from inside at 01:59",
+             "row_ids": ids["door_exit"],
+             "why": "They came for the server room and nothing else.",
+             "how": 'DoorAccessLogs | where Door == "LOADING BAY"'},
+        ],
+        "responses": {
+            "required": ["escalate", "isolate_host"],
+            "recommended": ["notify_users"],
+            "harmful": {},
+            "why": {"escalate": "A physical break-in with a planted device: Morgan and building security, now.",
+                    "isolate_host": "Cut the planted device and FS-01 off until someone pulls it out.",
+                    "notify_users": "Dev and Ellie should know someone is tailgating in tonight."},
+        },
+        "feedback": {
+            "TruePositive": "A break-in with the code from Saturday's call, and a device planted on the server network.",
+            "BenignPositive": "Not legitimate: nobody works in the server room at 2 am with a keypad code and an unknown device.",
+            "FalsePositive": "The door really opened, and something really was plugged in: True Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? Someone followed Dev in, opened the server room with the code from Saturday's call and plugged something in."},
+            {"when": {"missed": "isolate_host"}, "text": "You called it, but that device stayed on the server network all night."},
+            {"when": {}, "text": "A break-in with the code that caller was after. If that call had been reported on Saturday, the code would have been changed. Remember that."},
+        ],
+        "carry": [],
+    }
+
+
+HOTFIX_STAGES = [
+    {"id": "lateral", "at": "2026-12-14T03:05:10Z", "stopped_by": ["isolate_host"],
+     "text": "Owen's admin account signed in to FS-01 from his laptop.",
+     "lead": "Owen's admin account just signed in to the file server from his laptop. Is that him?"},
+    {"id": "staging", "at": "2026-12-14T03:25:30Z", "stopped_by": ["isolate_host"], "needs": "lateral",
+     "text": "An encrypted archive of the Dispatch and Finance shares is being built on FS-01.",
+     "lead": "Someone's packing up the Dispatch and Finance shares on FS-01. Contain it."},
+    {"id": "exfil", "at": "2026-12-14T03:45:15Z", "stopped_by": ["isolate_host"], "needs": "staging",
+     "text": f"3.8 GB uploaded from FS-01 to files.{DROP_DOMAIN}.",
+     "lead": "A big upload from the file server to that drop domain. They're taking the files."},
+    {"id": "backups", "at": "2026-12-14T04:10:05Z", "stopped_by": ["isolate_host"], "needs": "lateral",
+     "text": "FS-01's shadow copies deleted and the backup agent stopped.",
+     "lead": "They've deleted the file server's backups. That's what happens right before ransomware. Isolate everything, now."},
+    {"id": "encrypt", "at": "2026-12-14T04:25:03Z", "stopped_by": ["isolate_host"], "needs": "backups", "critical": True,
+     "text": "Files on FS-01 are being encrypted, and a ransom note has appeared.",
+     "lead": "FS-01 is being encrypted. We've lost the file server."},
+]
+
+
+def incident_hotfix(ids):
+    owen = upn("owen.pryce")
+    return {
+        "id": "ALR-10531",
+        "arrives_at": "2026-12-14T02:41:20Z",
+        "title": "Sign-in secrets read on an admin's laptop",
+        "alert": {
+            "id": "ALR-10531", "rule": "A process read the memory of lsass.exe",
+            "severity": "High", "time": "2026-12-14T02:41:20Z", "user": owen, "host": OWEN_LAPTOP,
+            "summary": f"On {OWEN_LAPTOP} (Owen Pryce, IT administrator), a program from the Downloads folder read the "
+                       "memory of lsass.exe at 02:31, where Windows keeps sign-in secrets, then ran network discovery commands.",
+            "entities": [
+                {"type": "Host", "value": OWEN_LAPTOP, "query": f'DeviceEvents | where DeviceName == "{OWEN_LAPTOP}" | order by TimeGenerated desc'},
+                {"type": "Account", "value": owen, "query": f'EmailEvents | where RecipientAddress == "{owen}" | order by TimeGenerated desc'},
+                {"type": "Process", "value": HOTFIX_FILE, "query": f'DeviceEvents | where FileName == "{HOTFIX_FILE}"'},
+            ],
+        },
+        "comments": [],
+        "sla": HIGH_SLA,
+        "stages": HOTFIX_STAGES,
+        "playbook": {"name": "Active intrusion", "steps": [
+            {"id": "pb1", "text": "Find the program behind the alert, and what it did."},
+            {"id": "pb2", "text": "Find out how it got there."},
+            {"id": "pb3", "text": "Contain early: an attacker with admin passwords moves fast."},
+            {"id": "pb4", "text": "Then the account: reset, revoke, escalate."}]},
+        "truth": {
+            "classification": "TruePositive",
+            "summary": f"The week's attacker, again. On Sunday night a look-alike support domain, {HOTFIX_DOMAIN}, "
+                       f"registered with the same details as the fake Northgate and Dublin summit domains, emailed Owen an "
+                       f"'urgent hotfix' after Sunday's real Kestrel upgrade. On call and half asleep, he downloaded it at "
+                       f"02:24 and let it run as administrator. It was a remote access tool talking to {C2_IP}, the server "
+                       f"Friday's macro used. At 02:31 it read Windows' sign-in secrets, which gave the attacker Owen's admin "
+                       f"password, and looked for the file server. From there, every step was on the attacker's clock: FS-01 "
+                       f"at 03:05, the Dispatch and Finance shares packed at 03:25 and uploaded at 03:45, backups deleted at "
+                       f"04:10 and encryption at 04:25. Isolating the devices in time stops all of it. Correct outcome: True "
+                       f"Positive; isolate, reset Owen's password, revoke his sessions, block the domain and escalate.",
+            "timeline": [
+                {"time": "2026-12-13T23:50:12Z", "text": "The fake 'urgent hotfix' email reaches Owen."},
+                {"time": "2026-12-14T02:24:10Z", "text": "Owen runs it as administrator."},
+                {"time": "2026-12-14T02:24:13Z", "text": f"It connects to {C2_IP}, Friday's server."},
+                {"time": "2026-12-14T02:31:40Z", "text": "It reads the sign-in secrets from memory."},
+                {"time": "2026-12-14T02:40:12Z", "text": "It looks for domain controllers and the file server."},
+                {"time": "2026-12-14T02:41:20Z", "text": "Alert fires. The clock starts."}],
+            "techniques": [
+                {"id": "T1566.002", "name": "Phishing: Spearphishing Link"},
+                {"id": "T1204.002", "name": "User Execution: Malicious File"},
+                {"id": "T1003.001", "name": "OS Credential Dumping: LSASS Memory"},
+                {"id": "T1018", "name": "Remote System Discovery"},
+                {"id": "T1486", "name": "Data Encrypted for Impact"},
+            ],
+        },
+        "checkpoints": [
+            {"id": "cp_program", "task": "Find the program behind the alert",
+             "finding": f"{HOTFIX_FILE}, unsigned, run from Downloads at 02:24 with administrator rights",
+             "row_ids": ids["hf_run"] + ids["hf_file"],
+             "why": "Real vendor fixes are signed and come through the vendor's gateway, not as downloads.",
+             "how": f'DeviceEvents | where FileName == "{HOTFIX_FILE}"'},
+            {"id": "cp_lure", "task": "Find out how it got there",
+             "finding": f"An 'urgent hotfix' email from {HOTFIX_SENDER} on Sunday night, clicked at 02:23. Threat intel: the "
+                        f"domain was registered with the same details as the fake Northgate and summit domains",
+             "row_ids": ids["hf_mail"] + ids["hf_click"],
+             "why": "Same people, a third disguise. They learned about Kestrel's upgrade and used it.",
+             "how": f'EmailEvents | where SenderAddress == "{HOTFIX_SENDER}"'},
+            {"id": "cp_c2", "task": "Find where it connected",
+             "finding": f"Straight to {C2_IP}, the server Friday's macro on Jon's laptop downloaded from",
+             "row_ids": ids["hf_c2"],
+             "why": "The same server across nights ties the attacks together.",
+             "how": f'DeviceEvents | where RemoteIP == "{C2_IP}" | order by TimeGenerated desc'},
+            {"id": "cp_creds", "task": "Find out what it did with Owen's account",
+             "finding": "It read the memory of lsass.exe at 02:31: Owen's admin password is now theirs",
+             "row_ids": ids["hf_dump"],
+             "why": "An IT admin's password opens every server. This is why the clock is running.",
+             "how": f'DeviceEvents | where DeviceName == "{OWEN_LAPTOP}" and InitiatingProcess == "{HOTFIX_FILE}"'},
+            {"id": "cp_recon", "task": "Find out what it was looking for",
+             "finding": "It listed the domain controllers and the shares on FS-01",
+             "row_ids": ids["hf_recon"],
+             "why": "The file server is the target: that's where the next step lands.",
+             "how": f'DeviceEvents | where DeviceName == "{OWEN_LAPTOP}" and FileName == "net.exe"'},
+            {"id": "cp_real", "task": "Check what the real Kestrel did",
+             "finding": "Kestrel's real upgrade (CHG-2201) ran on Sunday through the vendor gateway, by their engineer in Leeds. "
+                        "Vendors patch through change requests, not emailed downloads",
+             "row_ids": ids["chg_2201"],
+             "why": "Knowing what normal looks like for a vendor is how you spot someone pretending to be them.",
+             "how": 'ChangeRequests | where Title contains "Warehouse Portal"'},
+        ],
+        "decoys": [
+            {"label": "The real Kestrel checking the upgrade on Sunday", "row_ids": ids["kestrel_check"],
+             "why": "Kestrel's own account through the vendor gateway, from Leeds: the genuine vendor."},
+            {"label": "The nightly backup on FS-01", "row_ids": ids["backup_mon"],
+             "why": "Routine, and finished before any of this."},
+        ],
+        "responses": {
+            "required": ["isolate_host", "reset_password", "revoke_sessions", "escalate"],
+            "recommended": ["block_sender"],
+            "harmful": {"tune_rule": "This rule just caught an intrusion in progress."},
+            "why": {
+                "isolate_host": "Cuts the attacker off before they reach the file server. Every minute counts.",
+                "reset_password": "The attacker has Owen's admin password.",
+                "revoke_sessions": "And any sessions signed in with it.",
+                "escalate": "An intrusion with stolen admin rights: Morgan needs to be on this now.",
+                "block_sender": "Stops more 'hotfixes' from the fake support domain.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "The week's attacker, through a fake vendor hotfix on an IT admin's laptop.",
+            "BenignPositive": "Not legitimate: an unsigned 'hotfix' from a look-alike domain read the sign-in secrets.",
+            "FalsePositive": "It really happened: True Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"correct": False},
+             "text": "{chosen}? A fake hotfix stole Owen's admin password and went for the file server."},
+            {"when": {"missed": "isolate_host"},
+             "text": "You called it, but nothing was isolated, and the attacker had Owen's admin password."},
+            {"when": {"missed": "escalate"},
+             "text": "Good work, but an intrusion with stolen admin rights is exactly what I want to be woken for."},
+            {"when": {}, "text": "That was the big one. Fast containment on an IT admin's laptop is the difference between a bad night and a disaster."},
+        ],
+        "carry": [],
+    }
+
+
+def incident_kiosk(ids):
+    return {
+        "id": "ALR-10534",
+        "arrives_at": "2026-12-14T04:52:00Z",
+        "title": "Something plugged into the warehouse kiosk",
+        "alert": {
+            "id": "ALR-10534", "rule": "Removable device connected to a warehouse kiosk",
+            "severity": "Medium", "time": "2026-12-14T04:52:00Z", "user": upn("dev.chauhan"), "host": "KIOSK-WH01",
+            "summary": "A USB device was connected to KIOSK-WH01 at 04:50.",
+            "entities": [{"type": "Host", "value": "KIOSK-WH01",
+                          "query": 'DeviceEvents | where DeviceName == "KIOSK-WH01" | order by TimeGenerated desc'}],
+        },
+        "comments": [],
+        "sla": MEDIUM_SLA,
+        "playbook": {"name": "Removable media triage", "steps": [
+            {"id": "pb1", "text": "Find out what was plugged in."},
+            {"id": "pb2", "text": "Check whether anything was copied or run."},
+            {"id": "pb3", "text": "Check the device's owner and policy."}]},
+        "truth": {
+            "classification": "BenignPositive",
+            "summary": "Dev charged his phone on the warehouse kiosk at 04:50. The kiosk's USB ports only charge: IT "
+                       "blocks data on them, and nothing was copied or run. After the night you've had, it's easy to "
+                       "see an attacker everywhere; this time it's a phone on 3%. Correct outcome: Benign Positive, no action.",
+            "timeline": [
+                {"time": "2026-12-13T12:00:00Z", "text": "IT's reminder: kiosk USB ports only charge."},
+                {"time": "2026-12-14T04:50:31Z", "text": "Dev plugs his phone into the kiosk."},
+                {"time": "2026-12-14T04:52:00Z", "text": "Alert fires."}],
+            "techniques": [],
+        },
+        "checkpoints": [
+            {"id": "cp_usb", "task": "Find out what was plugged in",
+             "finding": "An iPhone, charging only: data blocked by the kiosk USB policy",
+             "row_ids": ids["usb"],
+             "why": "The event itself says what it was and what it could do.",
+             "how": 'DeviceEvents | where DeviceName == "KIOSK-WH01" and ActionType == "UsbDeviceConnected"'},
+            {"id": "cp_owner", "task": "Check the device's owner",
+             "finding": "KIOSK-WH01 is Dev's kiosk, managed and compliant",
+             "row_ids": ids["kiosk_device"],
+             "why": "Dev at his own kiosk is where he's supposed to be.",
+             "how": 'Devices | where DeviceName == "KIOSK-WH01"'},
+            {"id": "cp_policy", "task": "Check the policy for kiosk USB ports",
+             "finding": "IT's reminder on Sunday: kiosk USB ports are charge-only",
+             "row_ids": ["m-28"],
+             "why": "The control did its job: no data can move through that port.",
+             "how_mail": "Mail: IT's reminder about kiosk USB ports, on Sunday."},
+        ],
+        "decoys": [
+            {"label": "Owen's laptop", "row_ids": ids["hf_run"],
+             "why": "A different device and a different alert (ALR-10531)."},
+        ],
+        "responses": {
+            "required": [],
+            "recommended": [],
+            "none_needed": True,
+            "harmful": {
+                "isolate_host": "Isolating the kiosk stops dispatch an hour before the morning trucks, for a phone charger.",
+                "disable_account": "Locking Dev out for charging his phone.",
+            },
+        },
+        "feedback": {
+            "TruePositive": "Not an attack: Dev's phone, on a port that only charges.",
+            "BenignPositive": "Dev charging his phone on a charge-only port. Real, and harmless.",
+            "FalsePositive": "A device really was plugged in: real but harmless is Benign Positive.",
+        },
+        "lead_reactions": [
+            {"when": {"picked": "isolate_host"},
+             "text": "You isolated the warehouse kiosk over Dev's phone charger. Dispatch was down for the 6 am trucks."},
+            {"when": {"chosen": "TruePositive"},
+             "text": "After a night like this I don't blame you, but that was Dev's phone on a charge-only port."},
+            {"when": {}, "text": "Dev's phone. Good: you kept your head after a night like that."},
+        ],
+        "carry": [],
+    }
+
+
+def night5_people():
+    return {
+        "action_labels": {"isolate_host": "Isolate the affected devices"},
+        "lead_intro": {
+            "lines": [
+                {"text": "Evening, {name}. Last night of the rota, and I'm back, flu permitting. Read Priya's handover. It's "
+                         "been a busy week, and I don't think it's over."},
+                {"if": "door_code_reported", "text": "Facilities changed the server room code on Sunday because of you. Good instinct."},
+                {"unless": "door_code_reported", "text": "Facilities say someone was asking around about the server room code "
+                                                       "this weekend. Keep an eye out."},
+                {"if": "spray_missed", "text": "And the day shift found a spray got into Clara's account on Sunday. We'll talk about that."},
+                {"if_any": ["portal_upgrade_broken", "kestrel_locked_out"],
+                 "text": "Ravi's still cross about the portal upgrade. Dispatch was on paper all Sunday."},
+            ],
+            "replies": [
+                {"label": "Ready.", "answer": "Good. After tonight, we talk about Tier 2."},
+                {"label": "What's been going on?",
+                 "answer": "Phishing on Thursday, a macro on Friday, a spray and that phone call at the weekend. Some of it "
+                           "smells like the same people. The corkboard by my door has what we've got."},
+            ],
+        },
+        "phone": [
+            owen_phone("Owen. I'm up, I'm up. What is it?", [
+                {"after": "ALR-10531", "label": "Did you install a Kestrel hotfix tonight?",
+                 "text": "Yes, about twenty past two. They emailed that Sunday's upgrade needed an urgent fix before three. "
+                         "Why... oh no. Isolate my laptop. Do it from the console, I'm logging out now."},
+                {"after": "ALR-10529", "label": "Is anyone from IT in the server room tonight?",
+                 "text": "No. Nobody's booked, and I'm at home. If the door opened tonight, it wasn't us."},
+            ]),
+            ellie_phone("Dispatch, Ellie. Last night of your rota, isn't it?", [
+                {"after": "ALR-10529", "label": "Did anyone come in with Dev tonight?",
+                 "text": "A bloke in a Kestrel hi-vis, around twenty to two. Dev held the door for him; he said he'd been "
+                         "sent to check the portal. He was gone ten minutes later."},
+                {"label": "How's dispatch?", "unless": ["portal_upgrade_broken", "kestrel_locked_out"],
+                 "text": "Back on the portal, thank goodness. The new version's faster."},
+                {"label": "How's dispatch?", "if_any": ["portal_upgrade_broken", "kestrel_locked_out"],
+                 "text": "Still on paper. The upgrade never finished after Saturday night, so Kestrel's finishing it later "
+                         "today. Two nights of paper lists. My hand hurts."},
+            ]),
+            {"id": "ravi", "name": "Ravi Menon", "role": "Operations Manager", "status": "Asleep", "answers": False,
+             "voicemail": "Ravi Menon. Morgan's on call tonight. Leave a message."},
+            PRIYA_PHONE,
+        ],
+        "room": {
+            "lines": {"server": "Server room. The keypad glows red. Someone's left a muddy bootprint by the door."},
+            "dev": {
+                "greetings": [
+                    {"after": "ALR-10534", "text": "Sorry, that was my phone on the kiosk. It was on three per cent."},
+                    {"text": "Last night of your rota? Go on then, finish strong."},
+                ],
+                "topics": [
+                    {"after": "ALR-10529", "if": "door_code_reported", "label": "Did someone come in with you tonight?",
+                     "text": "A Kestrel engineer, he said. Hi-vis, clipboard, the lot. I held the door for him. Five minutes "
+                             "later he went out the loading bay. Ellie told me about that phone call... that was him, wasn't it?"},
+                    {"after": "ALR-10529", "unless": "door_code_reported", "label": "Did someone come in with you tonight?",
+                     "text": "A Kestrel engineer, he said. Same bloke who rang me on Sunday for the server room code; I gave "
+                             "it him, he knew all about the upgrade. He was in there ten minutes. That was wrong, wasn't it?"},
+                    {"after": "ALR-10534", "label": "Did you plug something into the kiosk?",
+                     "text": "My phone. It was dying. The port only charges, IT made sure of that. Is that a problem?"},
+                    COFFEE_TOPIC,
+                ],
+            },
+        },
+        "case_file": {
+            "intro": "Before your review, Morgan wants your view on the week. Use the case board and what you saw tonight.",
+            "questions": [
+                {"id": "q_first", "q": "Who did they get in through first, and how?",
+                 "options": ["Aisha, through a fake invoice page that stole her session on Thursday",
+                             "Jon, through a macro in a conference agenda on Friday",
+                             "Clara, through a password spray on Sunday",
+                             "Owen, through a fake hotfix tonight"],
+                 "answer": 0,
+                 "explain": "Thursday's fake Northgate invoice page came first. Its domain shares registration details with the "
+                            "summit domain and tonight's fake Kestrel support domain."},
+                {"id": "q_link", "q": "What ties the week's attacks together?",
+                 "options": ["Their infrastructure: look-alike domains with the same registrant, the same servers and the "
+                             "same drop mailboxes",
+                             "Tom's old phone",
+                             "The office's new internet line",
+                             "Kestrel Systems' engineer"],
+                 "answer": 0,
+                 "explain": f"The same download server ({C2_IP}) on Friday and tonight, the same drop domain on Sunday and "
+                            "tonight, and look-alike domains registered by the same people."},
+                {"id": "q_goal", "q": "What were they after?",
+                 "options": ["Lena's travel plans",
+                             "Money: a supplier payment, customer pricing, and tonight the file server for ransom",
+                             "Breaking the Warehouse Portal",
+                             "Testing our defences for a security vendor"],
+                 "answer": 1,
+                 "explain": "Thursday's fake bank details, Sunday's price list and mail, and tonight's archive, upload and "
+                            "encryption: steal, sell, extort."},
+            ],
+        },
+    }
+
+
 def night3_people():
     return {
         "phone": night3_phone(),
@@ -2364,6 +2987,23 @@ def all_mail():
          "subject": "Jon Hale's laptop",
          "body": "Following up ALR-10491: Jon's laptop has been wiped and reinstalled, and the update that blocks macros in "
                  "downloaded documents is now on every laptop. Thanks for isolating it quickly.\n\nIT Service Desk"},
+        {"id": "m-27", "if": "door_code_reported", "from": "Facilities", "to": "SOC team; Night staff",
+         "time": "2026-12-13T10:05:00Z", "subject": "Server room code changed",
+         "body": "After the night shift reported a caller asking dispatch for the server room door code, we changed the "
+                 "keypad code this morning. IT staff have the new one from Owen.\n\nA reminder to everyone: Kestrel "
+                 "Systems works remotely. Nobody from Kestrel, or any other vendor, should be let into the building "
+                 "without a booking.\n\nFacilities"},
+        {"id": "m-28", "from": "IT Service Desk", "to": "All staff", "time": "2026-12-13T12:00:00Z",
+         "subject": "Two things from IT",
+         "body": "1. The door access system is now connected to Nightjar, so the SOC can see badge and keypad events "
+                 "in the door logs.\n\n2. A reminder: the USB ports on the warehouse kiosks are charge-only. Data is "
+                 "blocked by policy, so charging your phone is fine; copying files won't work.\n\nIT Service Desk"},
+        {"id": "m-29", "from": "Priya Shah", "to": "SOC team", "time": "2026-12-14T02:27:00Z",
+         "subject": "Shift handover, Mon 14 Dec",
+         "body": "Evening, night shift! Last one of your rota.\n\n- Morgan's back tonight.\n- New tonight: the door logs, "
+                 "badge and keypad events from the doors. It only went in yesterday, so nobody knows what normal looks "
+                 "like yet. A door alert came in just before I left; I've left it for you.\n- Owen is on call for IT. "
+                 "Kestrel's portal upgrade was on Sunday (CHG-2201).\n- Otherwise quiet. Fingers crossed.\n\nGood luck,\nPriya"},
         {"id": "m-22", "if": "aisha_token_live", "from": "IT Service Desk", "to": "SOC team", "time": "2026-12-11T09:30:00Z",
          "subject": "Aisha's mailbox: what the attacker saw",
          "body": "Follow-up on ALR-10471: the attacker's stolen session stayed active for about an hour after the alert, "
@@ -2412,6 +3052,12 @@ QUEUE = [
     {"id": "ALR-10499", "title": "Multiple failed sign-ins: dev.chauhan", "severity": "Low", "status": "Closed",
      "owner": "Priya Shah", "created": "2026-12-12T21:58:44Z", "classification": "BenignPositive",
      "note": "Dev mistyped his kiosk PIN three times. He says it's the gloves."},
+    {"id": "ALR-10511", "title": "Sign-in from a vendor account: v-kestrel", "severity": "Low", "status": "Closed",
+     "owner": "Jordan Lee", "created": "2026-12-13T15:12:10Z", "classification": "BenignPositive",
+     "note": "Kestrel checking the upgrade from Leeds, through the vendor gateway. Expected (CHG-2201)."},
+    {"id": "ALR-10515", "title": "Multiple failed sign-ins: ellie.ward", "severity": "Low", "status": "Closed",
+     "owner": "Priya Shah", "created": "2026-12-13T22:05:40Z", "classification": "BenignPositive",
+     "note": "Ellie's password expired over the weekend. Reset by the service desk."},
     {"id": "ALR-10486", "if": "mei_not_warned", "title": "Supplier bank details changed: Northgate Freight",
      "severity": "Medium", "status": "Closed", "owner": "Jordan Lee", "created": "2026-12-11T16:31:02Z",
      "classification": "TruePositive",
@@ -2648,6 +3294,11 @@ TABLE_INFO = {
                                  "CommandLine", "InitiatingProcess", "RemoteIP", "Details"],
                      "summary_columns": ["TimeGenerated", "DeviceName", "ActionType", "FileName", "InitiatingProcess"],
                      "since_night": 3},
+    "DoorAccessLogs": {"description": "Door events from the badge and keypad system: which door, how, by whom, and "
+                                      "whether it opened. Connected to Nightjar on Sunday.",
+                       "columns": ["TimeGenerated", "Door", "Method", "Credential", "Result"],
+                       "summary_columns": ["TimeGenerated", "Door", "Method", "Credential", "Result"],
+                       "since_night": 5},
     "MailboxAuditLogs": {"description": "Mailbox activity: rules, permissions, auto-replies, searches and items opened.",
                          "columns": ["TimeGenerated", "UserId", "Operation", "ClientIP", "Details"],
                          "summary_columns": ["TimeGenerated", "UserId", "Operation", "ClientIP", "Details"]},
@@ -2672,6 +3323,17 @@ INTEL = {
     "kestrelupgrade.exe": {"_since": 4, "type": "File", "verdict": "Benign", "first_seen": "2024-06-02", "feeds": 0,
                            "tags": ["vendor tool", "signed"],
                            "summary": "Kestrel Systems' signed upgrade tool for the Warehouse Portal."},
+    HOTFIX_DOMAIN: {"_since": 5, "type": "Domain", "verdict": "Malicious", "first_seen": "2026-12-11", "feeds": 1,
+                    "tags": ["newly registered", "look-alike", "vendor impersonation"],
+                    "summary": "Registered on Friday, with the same registrant email as northgate-freight-invoices.example "
+                               "and dublin-logistics-summit.example. Kestrel Systems' real domain is kestrelsystems.example."},
+    HOTFIX_FILE.lower(): {"_since": 5, "type": "File", "verdict": "Malicious", "first_seen": "2026-12-13", "feeds": 2,
+                          "tags": ["remote access tool", "unsigned"],
+                          "summary": "Not a Kestrel file. A remote access tool dressed up as a vendor patch: it reads "
+                                     "Windows' sign-in secrets and takes orders from 198.51.100.77."},
+    EXFIL_IP: {"_since": 5, "type": "IP address", "verdict": "Malicious", "first_seen": "2026-12-01", "feeds": 3,
+               "tags": ["data theft", "file upload"],
+               "summary": f"The upload server behind files.{DROP_DOMAIN}, the throwaway drop service."},
     C2_IP: {"type": "IP address", "verdict": "Malicious", "first_seen": "2026-11-28", "feeds": 3,
             "tags": ["malware download", "PowerShell stager"],
             "summary": "Serves PowerShell download scripts used in macro-document campaigns. Three feeds list it as a "
@@ -2776,6 +3438,33 @@ def build_night(night, prev_clock, tables, incidents, people, analyst="j.doe"):
     }
 
 
+# The case board: what the week's clues are, and which task (or flag) earns each.
+CLUES = [
+    {"id": "c_northgate", "night": 2, "from": "ALR-10471/cp_email", "title": "A fake Northgate invoice",
+     "text": "A look-alike supplier domain sent Aisha a fake invoice with one link."},
+    {"id": "c_frankfurt", "night": 2, "from": "ALR-10471/cp_replay", "title": "A stolen session",
+     "text": f"Aisha's session was replayed from a rented server ({ATTACKER_IP}). No password needed."},
+    {"id": "c_bank", "night": 2, "from": "ALR-10471/cp_bec", "title": "New bank details",
+     "text": "From Aisha's account: please change Northgate's bank details. They were after a payment."},
+    {"id": "c_summit", "night": 3, "from": "ALR-10491/cp_lure", "title": "A conference agenda",
+     "text": "A look-alike summit domain sent Jon a document with a macro."},
+    {"id": "c_c2", "night": 3, "from": "ALR-10491/cp_c2", "title": C2_IP,
+     "text": "The macro's PowerShell took its orders from this server."},
+    {"id": "c_spray", "night": 4, "from": "ALR-10505/cp_spray", "title": "A password spray",
+     "text": "Ten accounts tried at once over old mail apps. Clara's password worked."},
+    {"id": "c_drop", "night": 4, "from": "ALR-10505/cp_rule", "title": DROP_DOMAIN,
+     "text": "Clara's mail was forwarded to a throwaway drop box. Jon's price list went to the same place."},
+    {"id": "c_doorcall", "night": 4, "from": "flag:door_code_reported", "title": "A call for the door code",
+     "text": "Someone posing as Kestrel asked dispatch for the server room code. You had it changed."},
+    {"id": "c_hotfix", "night": 5, "from": "ALR-10531/cp_lure", "title": "A fake Kestrel hotfix",
+     "text": "A third look-alike domain, registered by the same people as the Northgate and summit domains."},
+    {"id": "c_c2_again", "night": 5, "from": "ALR-10531/cp_c2", "title": f"{C2_IP}, again",
+     "text": "The fake hotfix called the same server as Friday's macro."},
+    {"id": "c_door", "night": 5, "from": "ALR-10529/cp_attempts", "title": "The server room door",
+     "text": "Someone followed Dev in and went straight for the server room."},
+]
+
+
 def main():
     rng = random.Random(SEED)
     w = build_world(rng)
@@ -2792,6 +3481,9 @@ def main():
     story_spray(w)
     story_jon_token(w)
     story_second_lure(w)
+    story_door(w)
+    story_hotfix(w)
+    story_kiosk(w)
     tables, ids = w.finish()
     _, ch_ids = change_rows("")
     ids.update(ch_ids)
@@ -2806,6 +3498,9 @@ def main():
         build_night(NIGHTS[3], "2026-12-12T02:31:00Z", tables,
                     [incident_kestrel(ids), incident_spray(ids, tables), incident_second_lure(ids),
                      incident_jon_token(ids)], night4_people()),
+        build_night(NIGHTS[4], "2026-12-13T02:31:00Z", tables,
+                    [incident_door_held(ids), incident_door_open(ids), incident_hotfix(ids), incident_kiosk(ids)],
+                    night5_people()),
     ]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for shift in nights:
@@ -2822,6 +3517,7 @@ def main():
                     "teaser": n["teaser"], "shift": f"res://data/shifts/{n['id']}.json"} for n in NIGHTS]
                   + [{"id": f"night{num}", "number": num, "date": date, "title": "", "teaser": "", "shift": ""}
                      for num, date in LATER_NIGHTS],
+        "clues": CLUES,
     }
     CAMPAIGN.write_text(json.dumps(campaign, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {CAMPAIGN.relative_to(ROOT)}")

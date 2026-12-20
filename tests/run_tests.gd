@@ -2,7 +2,7 @@ extends SceneTree
 ## Minimal headless test runner (no addon needed).
 ## Usage: godot --headless --path . -s res://tests/run_tests.gd
 ## Runs every method starting with "test_" in every tests/test_*.gd file.
-## Exits with code 1 if any test fails.
+## Exits with code 1 if any test fails. TEST_ONLY=text runs only the tests whose name contains it.
 
 const TEST_DIR := "res://tests"
 
@@ -20,6 +20,7 @@ func _run() -> void:
 	files.sort()
 	var passed := 0
 	var failed := 0
+	var only := OS.get_environment("TEST_ONLY")
 	for f in files:
 		var script: GDScript = load(TEST_DIR.path_join(f))
 		# A file with a parse error must fail loudly, not be skipped.
@@ -29,7 +30,7 @@ func _run() -> void:
 			continue
 		for m in script.get_script_method_list():
 			var name: String = m.name
-			if not name.begins_with("test_"):
+			if not name.begins_with("test_") or (only != "" and not name.contains(only)):
 				continue
 			var suite: Object = script.new()
 			if suite.has_method("setup"):

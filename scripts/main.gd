@@ -552,6 +552,8 @@ func _title_status() -> String:
 			return "YOUR WEEK IS OVER. START A NEW ONE."
 		"promoted":
 			return "PROMOTED. START A NEW WEEK?"
+		"finished":
+			return "THE WEEK IS OVER. TRY AGAIN?"
 	if career.waiting_for_content():
 		return "NIGHT %d ISN'T BUILT YET" % (career.current + 1)
 	return "TONIGHT: NIGHT %d OF %d" % [career.current + 1, career.nights.size()]

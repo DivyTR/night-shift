@@ -156,11 +156,13 @@ func refresh() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_child(note)
 
-	_over_stamp.visible = career.status in ["fired", "promoted"]
+	_over_stamp.visible = career.status in ["fired", "promoted", "finished"]
 	if career.status == "fired":
 		_over_stamp.setup("DISMISSED", Style.STAMP_RED, 54, -0.14)
 	elif career.status == "promoted":
 		_over_stamp.setup("PROMOTED", Style.STAMP_GREEN, 54, -0.14)
+	elif career.status == "finished":
+		_over_stamp.setup("NOT THIS TIME", Style.STAMP_RED, 44, -0.14)
 	_over_stamp.size = _over_stamp.custom_minimum_size
 	_over_stamp.position = Vector2(SHEET.x - _over_stamp.size.x - 40, 74)
 
@@ -168,7 +170,7 @@ func refresh() -> void:
 	_new_week.text = "Start a new week"
 	_start.disabled = false
 	match career.status:
-		"fired", "promoted":
+		"fired", "promoted", "finished":
 			_start.text = "Start a new week"
 		_:
 			if career.is_playable():
@@ -212,6 +214,8 @@ func note() -> String:
 			return "Sorry it didn't work out, %s. Clear your desk before the day shift comes in. M. Reyes" % who
 		"promoted":
 			return "Tier 2 suits you, %s. Drinks on me. M. Reyes" % who
+		"finished":
+			return "You got through the week, %s, but Monday night got away from us. Next rota, we go again. M. Reyes" % who
 	if career.waiting_for_content():
 		return "That's every night we've rostered so far, %s. The rest of the week is still being planned, and your sheet is kept on file. M. Reyes" % who
 	if career.results.is_empty():
@@ -328,7 +332,7 @@ static func _result_note(r: Dictionary) -> String:
 
 
 func _on_start() -> void:
-	if career.status in ["fired", "promoted"]:
+	if career.status in ["fired", "promoted", "finished"]:
 		new_week_requested.emit()
 		return
 	if career.is_playable():

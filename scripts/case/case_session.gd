@@ -447,7 +447,9 @@ func _check_stages(until: float) -> void:
 			var key := "%s:%s" % [incidents[i].id, st.id]
 			if _stages.has(key) or float(seconds_of_day(st.at)) > until:
 				continue
-			if contained_by(i, st.get("stopped_by", []), float(seconds_of_day(st.at))):
+			if st.has("needs") and _stages.get("%s:%s" % [incidents[i].id, st.needs], "") != "fired":
+				_stages[key] = "stopped"  # The step it builds on never happened.
+			elif contained_by(i, st.get("stopped_by", []), float(seconds_of_day(st.at))):
 				_stages[key] = "stopped"
 			else:
 				_stages[key] = "fired"

@@ -676,9 +676,62 @@ func test_night_four_through_ui() -> void:
 	check(main.is_review_visible(), "review after the last incident")
 	check(main.review.last_outcome.passed, "a correct night 4 passes")
 	check(main.career.flags.has("door_code_reported"), "night 5 will know about the door code")
-	check(main.career.waiting_for_content(), "night 5 isn't built yet, so the week waits")
-	check(main.review._body.text.contains("last night built"), "the review says so")
+	check(main.career.is_playable() and not main.career.waiting_for_content(), "night 5 is next")
 
+
+func test_night_five_through_ui() -> void:
+	_wipe_save()
+	_save_week(4, 0, {"door_code_reported": 4})
+	await _load_main("", true, true)
+	check_eq(main.session.data.id, "night5", "night 5 is loaded")
+	main.begin_night()
+	main.login._on_start()
+	check(main.session.lead_on_call(), "Morgan's back")
+	var i: int = main.session.index_of("ALR-10531")
+	main.session.clock = float(Session.seconds_of_day("2026-12-14T02:41:40Z"))
+	main.session.advance(1.0)
+	main.show_app("siem")
+	main.incidents.open_incident(i)
+	main.close_dialog.contain_with(["isolate_host"])
+	check(main.session.taken_actions(i).has("isolate_host"), "contained before the attacker moves")
+	var guard := 0
+	while not main.session.all_closed() and guard < 12:
+		guard += 1
+		_close_all_correctly()
+	main.end_night()
+	check(main.case_file.visible and not main.is_review_visible(), "the week ends with the case file")
+	main.case_file.answer([0, 0, 1])
+	main.case_file._on_submit()
+	main.case_file._on_submit()
+	check(main.is_review_visible(), "then Morgan's review")
+	check_eq(main.review.last_outcome.case, {"right": 3, "of": 3}, "every answer right")
+	check(main.review.last_outcome.promoted, "a clean last night: promoted")
+	check(main.career.commendations.has("case_closed"), "and the case closed commendation")
+
+
+func test_a_lost_last_night_ends_the_week() -> void:
+	_wipe_save()
+	_save_week(4)
+	await _load_main("", true, true)
+	main.begin_night()
+	main.login._on_start()
+	main.session.clock = float(Session.seconds_of_day("2026-12-14T05:00:00Z"))
+	main.session.advance(1.0)
+	for i in main.session.incidents.size():
+		main.session.close_case(main.session.incident(i).truth.classification, "", [], i)
+	main.end_night()
+	main.case_file.answer([0, 1, 1])
+	main.case_file._on_submit()
+	main.case_file._on_submit()
+	var out: Dictionary = main.review.last_outcome
+	check(out.finished and not out.promoted, "nothing isolated: the file server is lost, and so is the promotion")
+	check_eq(main.review._stamp_label.text, "NOT THIS TIME", "the review says so")
+	check(main.review._body.text.contains("Case file:[/b] 2 of 3"), "with the case file's score")
+	main.queue_free()
+	await _load_main("", true, true)
+	check_eq(main.week._over_stamp.text, "NOT THIS TIME", "the rota is stamped")
+	check(main.week.note().contains("got away from us"), "Morgan's note: %s" % main.week.note())
+	check_eq(main._title_status(), "THE WEEK IS OVER. TRY AGAIN?", "and the title screen knows")
 
 func test_contain_now_from_the_incident() -> void:
 	await _load_main("standard", true)

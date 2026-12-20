@@ -95,9 +95,22 @@ func test_good_nights_and_promotion() -> void:
 	check(c.is_playable(), "night 4 is playable")
 	var n4 := _play_night(c, true)
 	check(n4.passed, "night 4 passed: %s" % n4.reason)
-	# Night 5 isn't built yet: the week waits for it.
-	check(c.waiting_for_content(), "waiting for night 5")
 	check_eq(c.status, "active", "not promoted yet")
+	check(c.is_playable() and not c.waiting_for_content(), "night 5 is playable")
+	var n5 := _play_night(c, true)
+	check(n5.passed, "night 5 passed: %s" % n5.reason)
+	check(n5.promoted and c.status == "promoted", "five good nights: promoted")
+	check(Career.review_line(n5, "jane.doe").contains("Tier 2"), "Morgan puts you forward")
+	check(c.clues.has("c_hotfix") and c.clues.has("c_northgate"), "the case board filled up over the week")
+	# The last night has to go well: a breach on it ends the week without promotion.
+	var c3 := Career.new(SAVE)
+	c3.nights = [{"id": "a", "number": 1, "shift": "x"}]
+	c3.begin_week("jane.doe", "standard", true)
+	var lost := c3.record_night(0, _summary(0.9, true))
+	check(lost.finished and not lost.promoted and not lost.fired, "a breach on the last night: finished, not promoted")
+	check_eq(c3.status, "finished", "the week is over")
+	check(not c3.is_playable(), "no more nights")
+	check(Career.review_line(lost, "jane.doe").contains("Run the week again"), "Morgan says why")
 	# A one-night campaign checks the end of the week.
 	var c2 := Career.new(SAVE)
 	c2.nights = [{"id": "a", "number": 1, "shift": "x"}]

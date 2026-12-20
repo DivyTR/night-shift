@@ -136,6 +136,9 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 		ink = Style.STAMP_RED
 	elif outcome.promoted:
 		verdict = "PROMOTED"
+	elif outcome.get("finished", false):
+		verdict = "NOT THIS TIME"  # The last night went wrong: the week ends without promotion.
+		ink = Style.STAMP_RED
 	elif outcome.strike:
 		verdict = "STRIKE %d" % int(outcome.strikes)
 		ink = Style.STAMP_RED
@@ -164,6 +167,9 @@ func show_review(outcome: Dictionary, summary: Dictionary, analyst: String) -> v
 		t += "[color=#%s][b]Commendation: %s.[/b] %s[/color]\n" % [Style.hex(Style.STAMP_GREEN), Style.esc(c.name), Style.esc(c.desc)]
 	if not (outcome.get("new_commendations", []) as Array).is_empty():
 		t += "\n"
+	var case: Dictionary = outcome.get("case", {})
+	if not case.is_empty():
+		t += "[b]Case file:[/b] %d of %d right.\n\n" % [int(case.right), int(case.of)]
 	t += "[b]Tonight's incidents[/b]\n"
 	for r: Dictionary in summary.incidents:
 		var stars := ""
