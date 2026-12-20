@@ -6,7 +6,7 @@ really happened, and classify the alert as a True Positive, Benign Positive or
 False Positive. The debrief then shows the ground truth and the evidence you
 found or missed.
 
-**Status:** a week-long campaign of five nights, of which nights 1 to 4 are built.
+**Status:** release 1.0, the first complete release: a week-long campaign of five nights.
 Progress is saved in your browser. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Play it
@@ -31,7 +31,8 @@ Tier 2.
 night rota opens. Each night ends with a review by
 Morgan, your shift lead. A night passes with at least 50% of its points, as long as no
 real attack was closed as harmless or left open. A failed night is a strike, and the
-second strike gets you dismissed. What you do carries over: a rule you ask to have
+second strike gets you dismissed. To be promoted, the last night has to go well too:
+fail it and the week ends without promotion. What you do carries over: a rule you ask to have
 tuned stops firing, and a colleague you lock out remembers it the next night. Your
 username, difficulty and clock are fixed for the week; *Start a new week* on the rota
 resets everything.
@@ -81,6 +82,22 @@ for an alert's SLA to run out, and wake up groggy.
 
 Settings can turn the on-screen effects (blinking, shaking) off.
 
+### The attacker's clock
+
+On some incidents the attacker doesn't wait for you: their next steps happen at set
+times unless the right response is taken first. *Contain now…* on the incident takes
+response actions straight away, without closing it, and they count from that moment.
+Each step that goes ahead shows up in the logs, and Morgan tells you. The debrief lists
+which steps happened and which you stopped. If the last step happens, it's a breach, and
+the night counts it as a missed attack.
+
+### The case board
+
+The corkboard by Morgan's door (and *Case board* on the rota) collects clues as you find
+them across the week: each one comes from evidence you pinned, or something you did.
+Some attacks are connected. The last night ends with a case file: three questions on who
+was behind the week and what they wanted, marked and explained before Morgan's review.
+
 ### Help on the night
 
 - **The desk phone** on your desk rings now and then. You hear it on the laptop; walk to
@@ -111,7 +128,7 @@ Settings can turn the on-screen effects (blinking, shaking) off.
 | 2, Quarter-end | A High-severity incident, and Low alerts competing for your time |
 | 3, Crying wolf | Endpoint logs, and two alerts at once: one loud, one quiet |
 | 4, Alone | Morgan is off sick: no hints, escalations go to the on-call manager, and the desk phone rings. Loose ends from night 3 come back |
-| 5 | Not built yet |
+| 5, The big one | Everything comes back: the server room door, and an attacker on the clock. Ends with the case file and the promotion review |
 
 ### Difficulty
 
@@ -177,7 +194,8 @@ add `| where Column == value` to the query, or press P to pin the row as evidenc
 ```
 scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
 scripts/room/                Pixel-art office (office_room.gd) and its sprites and pixel font
-scripts/ui/                 SIEM pages: incidents, logs, close dialog, debrief, style
+scripts/ui/                 SIEM pages (incidents, logs, close dialog, debrief), the rota, Morgan's
+                            review, the case board and case file, style
 scripts/query/              NQL lexer, parser, executor and autocomplete
 scripts/case/case_session.gd  One night: loading, evidence, tasks, scoring, carried-over flags
 scripts/case/career.gd      The week: strikes, pass or fail, promotion, saving progress
@@ -218,6 +236,8 @@ python3 tools/build_shifts.py
 ## Safety
 
 All data is synthetic. The people, company and domain (`haldenrowe.example`) are
-fictional, and IP addresses come from the documentation ranges in RFC 5737.
+fictional, and IP addresses come from the documentation ranges in RFC 5737. The MITRE
+ATT&CK technique IDs and names shown in debriefs were checked against attack.mitre.org
+in December 2026.
 "Halden & Rowe" and "Nightjar SIEM" are placeholder names that still need checking
 against real companies and products.

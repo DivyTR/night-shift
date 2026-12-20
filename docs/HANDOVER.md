@@ -1,7 +1,7 @@
 # Handover: project state and memory
 
-Last updated: 11 Dec 2026, after sprint 5 (the week on nights: rota, nights 1-2, Morgan's review,
-strikes, carried-over consequences, saved progress).
+Last updated: 20 Dec 2026, release 1.0 (sprint 11: night 5, the attacker's clock, Contain now,
+the case board and case file, the "finished" ending, MITRE IDs verified).
 
 ## What this is
 
@@ -15,7 +15,8 @@ Since sprint 5 the game is a **week of five nights** (owner's idea, structure mo
 Papers, Please's escalating days rather than Granny's lives): each night adds something
 new, Morgan reviews every night, a failed night is a strike, the 2nd strike gets you
 dismissed, surviving all five gets you promoted to Tier 2. Decisions carry over between
-nights through flags. Nights 1 and 2 are built; 3-5 show "In development".
+nights through flags. All five nights are built (release 1.0, `config/version` in
+project.godot, shown on the title screen).
 
 - Repo: https://github.com/DivyTR/night-shift (public). Work directly on `main` so far;
   the owner has been fine with that.
@@ -173,6 +174,17 @@ have `"if": flag` / `"unless": flag` (CaseSession.included). Dev's lines may als
 not taken) — CaseSession.outcome_matches. A checkpoint found only in Mail uses
 `how_mail` (text) instead of `how` (query).
 
+Added in sprint 11: incident `stages[{id, at, text, lead?, stopped_by[], needs?, critical?}]`
+(the attacker's next steps: each goes ahead at `at` unless every `stopped_by` action was
+taken before then, via Contain now or closing; `needs` = only if that earlier step went
+ahead, else "stopped"; a `critical` step that goes ahead is a breach = missed attack;
+`lead` is Morgan's line when it fires). Rows with `_stage: "ALR-x:id"` appear only once
+that step has fired. Night-level `case_file{intro, questions[{id, q, options[], answer,
+explain}]}` (opened by main.end_night before the review, not in practice).
+`campaign.json` gained `clues[{id, night, from, title, text}]`: `from` is
+"INCIDENT/checkpoint" (earned when that task is done) or "flag:name"
+(Career._earn_clues). New table DoorAccessLogs (since night 5).
+
 Added in sprint 10: `desk_calls[{id, at, caller, contact?, greeting, topics[{label, text,
 learn?{flag, note}, after?, if?, call_missed?}], voicemail, ring_minutes?}]` (CaseSession
 desk_phone signal, ringing_call, answer_desk_phone, learn -> summary.learned -> career
@@ -224,7 +236,6 @@ Night 2, Fri 11 Dec, "Quarter-end" (volume and priorities):
   replay, inbox rule '..', 03:04 BEC email to Mei; Finance payment run Fri 10:00 (m-15).
   Required: reset password, revoke sessions, remove rule. Flags: aisha_compromise_missed,
   aisha_token_live, aisha_rule_live, mei_warned / mei_not_warned (for nights 3+).
-  MITRE IDs are from memory: verify.
 - ALR-10473 (Low, BP, 03:47): Owen (IT admin, from home, MFA) grants Ellie access to the
   nightdesk@ mailbox; approved change CHG-2207 in ChangeRequests.
 - ALR-10474 (Medium, FP, 04:31, only `unless: geo_rule_tuned`): Nadia's first sign-in on
@@ -283,6 +294,25 @@ Night 4, Sun 13 Dec, "Alone" (no lead; familiar noise hides an attack; consequen
 - Conditional table rows (`_when` on a row) exist only in matching weeks; evidence ids
   that a week lacks are dropped at load (Priya's two handover versions).
 
+Night 5, Mon 14 Dec, "The big one" (everything comes back; the attacker's clock):
+- Morgan is back (hints on). Mail m-27 (Facilities changed the code, if
+  door_code_reported), m-28 (IT: door logs in the SIEM; kiosk USB is charge-only), m-29
+  (Priya's handover). Queue ALR-10511/10515 (noise). Intel `_since: 5`: the hotfix domain
+  (same registrant as the Northgate and summit domains), the hotfix file, 198.51.100.88.
+- ALR-10529, the server room door, two versions with the same id: with
+  door_code_reported it is Low (three wrong codes at 01:46, out by the loading bay; required
+  escalate); without it, Medium (the code works, an unmanaged device 10.20.0.199 talks to
+  FS-01, required escalate + isolate). Both: someone followed Dev in at 01:41.
+- ALR-10531 (High, TP, 02:41): Owen, on call, ran "KestrelHotfix_7402.exe" from a
+  look-alike Kestrel support domain at 02:24; it calls 198.51.100.77 (Friday's C2), dumps
+  lsass, runs nltest/net view. Stages, all stopped by isolate_host (labelled "Isolate the
+  affected devices" tonight): lateral 03:05, staging 03:25 (needs lateral), exfil 03:45
+  (needs staging), backups 04:10 (needs lateral), encrypt 04:25 (needs backups; critical).
+- ALR-10534 (Medium, BP, 04:52): Dev's phone on the kiosk's charge-only USB port.
+  Isolating the kiosk is harmful.
+- Case file: who got in first (Aisha, Thursday's fake invoice), what ties it together
+  (infrastructure: registrant, servers, drop domain), what they wanted (money).
+
 IPs are RFC 5737 documentation ranges; domain `haldenrowe.example`. Dates were checked:
 10 Dec 2026 is a Thursday (earlier mails had wrong weekdays; fixed in sprint 5).
 
@@ -291,7 +321,9 @@ IPs are RFC 5737 documentation ranges; domain `haldenrowe.example`. Dates were c
 A night passes with >= 50% of its points (Career.PASS_SCORE) unless a True Positive was
 closed as anything else or left open (`missed_attack`). Grades: >= 85% excellent, >= 65%
 good, else "scraped through". A failed night is a strike; strike 2 (STRIKES_TO_FIRE) =
-dismissed. Passing the last night = promoted. The owner said "2/3 strikes"; we chose 2 so
+dismissed. Passing the last night = promoted; failing it (e.g. a breach) without a 2nd
+strike = status "finished": the week is over, no promotion ("NOT THIS TIME" on the rota
+and the review). The owner said "2/3 strikes"; we chose 2 so
 the threshold matters over five nights; one constant to change. Week settings (username,
 difficulty, clock) are fixed until "Start a new week". Unfinished incidents at 08:30 score
 0 and count as wrong calls (finish_shift).
@@ -436,6 +468,12 @@ secondary content, fewer borders, hand-picked type sizes.
 - Dialogue option buttons linger a frame after replacement: use room.option_count() /
   _live_options(), not _dlg_options.get_child_count().
 - Export only after tests pass; the web build is ~38 MB wasm (too big for artifacts).
+- `close_dialog.choose()` (the tests' way to close) must reset Contain now mode: after
+  `contain_with`, it otherwise "contains" again instead of closing.
+- `TEST_ONLY=name godot --headless --path . -s res://tests/run_tests.gd` runs the tests
+  whose name contains `name` (no run.sh error grep: check the output yourself).
+- Every move between nights or weeks reloads the scene, so per-night state in main.gd
+  (like `_case_result`) starts fresh.
 
 ## Playtest feedback so far (from the owner)
 
@@ -466,6 +504,13 @@ stolen session, isolate a taken-over laptop). Threat intel covers 12 indicators.
 
 ## Next steps
 
+Release 1.0 is out. The owner is collecting playtest feedback from other analysts and will
+send it in one batch. After that, the agreed idea is relationships with visible
+consequences (owner's "gamify" question; options 1 and 2, the case board and the
+attacker's clock, went into release 1.0).
+
+Older notes:
+
 - Night 3 done (sprint 7). Nights 4-5 (owner agreed to the arc): 4 "alone" (Morgan off sick,
   night 2's consequences return: aisha_token_live / mei_not_warned; Warehouse Portal
   maintenance Sun 13 Dec 02:00-04:00, CHG-2201, is already in the data as a hook; Tom's
@@ -485,5 +530,5 @@ stolen session, isolate a taken-over laptop). Threat intel covers 12 indicators.
   room door as a physical clue; escalation decision; promotion review.
 - Next candidates: a playtest with people from the target audience; more inbox noise;
   the general scenario generator; accessibility; localisation.
-- Unverified: whether "Halden & Rowe" or "Nightjar SIEM" are real names; the MITRE IDs
-  in the design doc.
+- Unverified: whether "Halden & Rowe" or "Nightjar SIEM" are real names. The game's MITRE
+  IDs were verified in December 2026 (the design doc's were not checked).

@@ -43,7 +43,7 @@ We build in small steps and decide the next one after playing the last.
 - [x] Response actions at close; required/recommended/harmful per incident
 - [x] Debrief: response feedback, MITRE ATT&CK techniques; end-of-shift summary
 - [x] Office wallboard shows the live open-incident count
-- [ ] Verify MITRE technique IDs against attack.mitre.org
+- [x] Verify MITRE technique IDs against attack.mitre.org (all 20, December 2026)
 - [ ] Playtest
 
 ## Sprint 4: life on the night shift (current)
@@ -67,7 +67,7 @@ We build in small steps and decide the next one after playing the last.
 - [x] Night 2 "Quarter-end": Aisha's compromise (High) + Low alerts + the rule that wasn't tuned
 - [x] ChangeRequests table (IT change calendar); "Ask for the rule to be tuned" action
 - [x] Logs arrive as they happen; the day shift takes over at 08:30
-- [ ] Nights 3-5
+- [x] Nights 3-5
 - [ ] Playtest: is the pass mark (50%) fair? Is two strikes right?
 
 ## Sprint 6: look and feel (current)
@@ -85,7 +85,7 @@ We build in small steps and decide the next one after playing the last.
 - [x] A frightening High that's an approved archive job; isolating the server hurts
 - [x] A quiet Medium that's a real foothold on Jon's laptop; isolating it is required
 - [x] Night 2's consequences reach night 3 (the Northgate payment, Aisha's mailbox)
-- [ ] Nights 4 and 5
+- [x] Nights 4 and 5
 - [ ] Playtest: is evidence-light play failing night 3 fair?
 
 ## Sprint 8: in-game features (current)
@@ -114,8 +114,8 @@ Built from easiest to hardest, each in its own commit:
 - [x] Dawn through the window
 - [x] Playtest 1: slower drain, nods below 30%, sleep at 0%, no clock jumps (wait button), no yawn
 - [ ] Playtest 2: is the new curve right?
-- [ ] Later, with nights 4-5: a desk phone that rings, Dev visiting your desk, the server
-      room door, an evidence corkboard
+- [x] With nights 4-5: a desk phone that rings, the server room door, a case board
+- [ ] Dev visiting your desk
 
 ## Sprint 10: night 4, "Alone" (current)
 
@@ -125,7 +125,20 @@ Built from easiest to hardest, each in its own commit:
 - [x] The vendor's upgrade that looks like an intruder making an admin account
 - [x] Night 3's loose ends come back (Jon's session, the second lure)
 - [ ] Playtest night 4
-- [ ] Night 5: the big one, the server room door, the promotion review
+- [x] Night 5: the big one, the server room door, the promotion review (sprint 11)
+
+## Sprint 11: release 1.0, "The big one" (current)
+
+- [x] The attacker's clock: incidents with timed next steps, stopped by the right
+      response in time; *Contain now* takes actions without closing; a breach is a miss
+- [x] The case board: clues from evidence across the week, on the corkboard and the rota
+- [x] The case file: three questions at the end of the week, marked and explained
+- [x] Night 5: the server room door (held or opened, depending on night 4's call), a fake
+      vendor hotfix on the IT admin's laptop with five timed steps, a harmless USB alert
+- [x] The last night must pass for promotion; a new "finished" ending otherwise
+- [x] MITRE ATT&CK IDs verified; version number on the title screen
+- [ ] Playtest the whole week with other analysts (the owner is collecting feedback)
+- [ ] Balance: is night 5's clock fair (first step 24 game minutes after the alert)?
 
 ## Candidates for later (to discuss)
 

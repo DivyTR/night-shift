@@ -90,6 +90,9 @@ func _draw() -> void:
 	draw_texture(_bg, Vector2.ZERO)
 	_draw_life()
 	_draw_card()
+	# The build, small in the corner, so playtesters can say which one they played.
+	var version := "V" + str(ProjectSettings.get_setting("application/config/version", ""))
+	Sprites.text(self, version, Vector2(VIEW.x - 4 - Sprites.text_width(version), VIEW.y - 8), Style.FAINT)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Fade in from black at the start, out to black once clocked in.
 	var a := clampf(1.0 - _time / 0.8, 0.0, 1.0)
