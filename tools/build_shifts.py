@@ -2258,13 +2258,13 @@ def incident_door_held(ids):
         "truth": {
             "classification": "TruePositive",
             "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance. At 01:46 they tried "
-                       "the server room keypad three times with the old code, the one the fake Kestrel caller was after on "
-                       "Saturday, and left by the loading bay at 01:47. The code had been changed on Sunday because you "
+                       "the server room keypad three times with the old code, the one the fake Kestrel caller was after last "
+                       "night, and left by the loading bay at 01:47. The code had been changed on Sunday because you "
                        "reported the call, so the door held. An attempted break-in is still an attack: True Positive. "
                        "Nothing to contain on the network; escalate, and warn the night staff about tailgating.",
             "timeline": [
-                {"time": "2026-12-13T01:30:00Z", "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."},
-                {"time": "2026-12-13T10:05:00Z", "text": "Sunday: Facilities change the code after your report."},
+                {"time": "2026-12-13T01:30:00Z", "text": "A caller posing as Kestrel asks dispatch for the code."},
+                {"time": "2026-12-13T10:05:00Z", "text": "Facilities change the code after your report."},
                 {"time": "2026-12-14T01:41:05Z", "text": "Someone follows Dev in through the main entrance."},
                 {"time": "2026-12-14T01:46:12Z", "text": "Three wrong codes at the server room door."},
                 {"time": "2026-12-14T01:47:40Z", "text": "They leave by the loading bay."}],
@@ -2289,7 +2289,7 @@ def incident_door_held(ids):
             {"id": "cp_changed", "task": "Find out why the code didn't work",
              "finding": "Facilities changed the server room code on Sunday after the suspicious call you reported",
              "row_ids": ["m-27"],
-             "why": "Your report on Saturday is the only reason this door held.",
+             "why": "Your report last night is the only reason this door held.",
              "how_mail": "Mail: Facilities' note about the new server room code, on Sunday."},
         ],
         "responses": {
@@ -2300,7 +2300,7 @@ def incident_door_held(ids):
                     "notify_users": "Dev and Ellie should know someone is tailgating in tonight."},
         },
         "feedback": {
-            "TruePositive": "An attempted break-in, stopped by the code change you triggered on Saturday.",
+            "TruePositive": "An attempted break-in, stopped by the code change you triggered last night.",
             "BenignPositive": "Not legitimate: nobody with a reason to be there tries the old code three times at 2 am.",
             "FalsePositive": "The codes really were entered: True Positive, even though the door held.",
         },
@@ -2308,7 +2308,7 @@ def incident_door_held(ids):
             {"when": {"correct": False},
              "text": "{chosen}? Someone followed Dev in and tried the old server room code three times. That's an attempted break-in."},
             {"when": {"missed": "escalate"}, "text": "The door held, but an attempted break-in needs a call to me and to building security."},
-            {"when": {}, "text": "The door held because you reported that call on Saturday. That's what a good SOC does: one small report, one big save."},
+            {"when": {}, "text": "The door held because you reported that call last night. That's what a good SOC does: one small report, one big save."},
         ],
         "carry": [],
     }
@@ -2332,12 +2332,12 @@ def incident_door_open(ids):
         "truth": {
             "classification": "TruePositive",
             "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance and opened the server "
-                       "room with the keypad code: the code the fake Kestrel caller was after on Saturday, which nobody "
+                       "room with the keypad code: the code the fake Kestrel caller was after last night, which nobody "
                        "changed. At 01:55 a device nobody manages started talking to FS-01 from inside the server room, and "
                        "they left by the loading bay at 01:59. A physical break-in with a planted device: True Positive. "
                        "Isolate the server network device, escalate, and warn the night staff.",
             "timeline": [
-                {"time": "2026-12-13T01:30:00Z", "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."},
+                {"time": "2026-12-13T01:30:00Z", "text": "A caller posing as Kestrel asks dispatch for the code."},
                 {"time": "2026-12-14T01:41:05Z", "text": "Someone follows Dev in through the main entrance."},
                 {"time": "2026-12-14T01:46:12Z", "text": "The server room opens with the keypad code."},
                 {"time": "2026-12-14T01:55:20Z", "text": "An unmanaged device talks to FS-01."},
@@ -2375,15 +2375,15 @@ def incident_door_open(ids):
                     "notify_users": "Dev and Ellie should know someone is tailgating in tonight."},
         },
         "feedback": {
-            "TruePositive": "A break-in with the code from Saturday's call, and a device planted on the server network.",
+            "TruePositive": "A break-in with the code from last night's call, and a device planted on the server network.",
             "BenignPositive": "Not legitimate: nobody works in the server room at 2 am with a keypad code and an unknown device.",
             "FalsePositive": "The door really opened, and something really was plugged in: True Positive.",
         },
         "lead_reactions": [
             {"when": {"correct": False},
-             "text": "{chosen}? Someone followed Dev in, opened the server room with the code from Saturday's call and plugged something in."},
+             "text": "{chosen}? Someone followed Dev in, opened the server room with the code from last night's call and plugged something in."},
             {"when": {"missed": "isolate_host"}, "text": "You called it, but that device stayed on the server network all night."},
-            {"when": {}, "text": "A break-in with the code that caller was after. If that call had been reported on Saturday, the code would have been changed. Remember that."},
+            {"when": {}, "text": "A break-in with the code that caller was after. If that call had been reported last night, the code would have been changed. Remember that."},
         ],
         "carry": [],
     }
@@ -2640,7 +2640,7 @@ def night5_people():
                 {"label": "How's dispatch?", "unless": ["portal_upgrade_broken", "kestrel_locked_out"],
                  "text": "Back on the portal, thank goodness. The new version's faster."},
                 {"label": "How's dispatch?", "if_any": ["portal_upgrade_broken", "kestrel_locked_out"],
-                 "text": "Still on paper. The upgrade never finished after Saturday night, so Kestrel's finishing it later "
+                 "text": "Still on paper. The upgrade never finished last night, so Kestrel's finishing it later "
                          "today. Two nights of paper lists. My hand hurts."},
             ]),
             {"id": "ravi", "name": "Ravi Menon", "role": "Operations Manager", "status": "Asleep", "answers": False,
@@ -2693,7 +2693,7 @@ def night5_people():
                              "Breaking the Warehouse Portal",
                              "Testing our defences for a security vendor"],
                  "answer": 1,
-                 "explain": "Thursday's fake bank details, Sunday's price list and mail, and tonight's archive, upload and "
+                 "explain": "Friday's fake bank details, Sunday's price list and mail, and tonight's archive, upload and "
                             "encryption: steal, sell, extort."},
             ],
         },

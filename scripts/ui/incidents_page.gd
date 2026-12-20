@@ -298,6 +298,7 @@ func _build_detail() -> void:
 	head.add_child(Style.label(a.id, 14, Style.MUTED))
 	var title := Style.label(a.rule, 17, Style.TEXT, true)
 	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # A cut-off title shows it is cut.
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.tooltip_text = a.rule
 	title.mouse_filter = Control.MOUSE_FILTER_PASS

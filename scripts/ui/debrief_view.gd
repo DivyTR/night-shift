@@ -121,9 +121,12 @@ func show_report(d: Dictionary, last_one := false) -> void:
 	if not stages.is_empty():
 		t += "[b]The attacker's next steps[/b]\n"
 		for st: Dictionary in stages:
+			# Shown once the incident is closed: a step still to come can no longer be contained here.
+			var blocked: bool = st.get("blocked", false)
 			var mark := "[color=#%s]✗[/color]" % bad if st.state == "fired" else (
-				"[color=#%s]✓[/color]" % good if st.state == "stopped" else "[color=#%s]○[/color]" % muted)
-			var what := "happened" if st.state == "fired" else ("stopped in time" if st.state == "stopped" else "not yet: contain it to stop it")
+				"[color=#%s]✓[/color]" % good if blocked else "[color=#%s]○[/color]" % bad)
+			var what := "happened" if st.state == "fired" else ("stopped in time" if st.state == "stopped" else (
+				"won't happen: contained in time" if blocked else "still to come: nothing in place stops it"))
 			t += "%s  %s  [color=#%s](%s)[/color]\n" % [mark, Style.esc(st.text), muted, what]
 		t += "\n"
 	t += "[b]Your response[/b]\n"

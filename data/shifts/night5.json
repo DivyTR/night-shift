@@ -9819,15 +9819,15 @@
    },
    "truth": {
     "classification": "TruePositive",
-    "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance. At 01:46 they tried the server room keypad three times with the old code, the one the fake Kestrel caller was after on Saturday, and left by the loading bay at 01:47. The code had been changed on Sunday because you reported the call, so the door held. An attempted break-in is still an attack: True Positive. Nothing to contain on the network; escalate, and warn the night staff about tailgating.",
+    "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance. At 01:46 they tried the server room keypad three times with the old code, the one the fake Kestrel caller was after last night, and left by the loading bay at 01:47. The code had been changed on Sunday because you reported the call, so the door held. An attempted break-in is still an attack: True Positive. Nothing to contain on the network; escalate, and warn the night staff about tailgating.",
     "timeline": [
      {
       "time": "2026-12-13T01:30:00Z",
-      "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."
+      "text": "A caller posing as Kestrel asks dispatch for the code."
      },
      {
       "time": "2026-12-13T10:05:00Z",
-      "text": "Sunday: Facilities change the code after your report."
+      "text": "Facilities change the code after your report."
      },
      {
       "time": "2026-12-14T01:41:05Z",
@@ -9887,7 +9887,7 @@
      "row_ids": [
       "m-27"
      ],
-     "why": "Your report on Saturday is the only reason this door held.",
+     "why": "Your report last night is the only reason this door held.",
      "how_mail": "Mail: Facilities' note about the new server room code, on Sunday."
     }
    ],
@@ -9907,7 +9907,7 @@
     }
    },
    "feedback": {
-    "TruePositive": "An attempted break-in, stopped by the code change you triggered on Saturday.",
+    "TruePositive": "An attempted break-in, stopped by the code change you triggered last night.",
     "BenignPositive": "Not legitimate: nobody with a reason to be there tries the old code three times at 2 am.",
     "FalsePositive": "The codes really were entered: True Positive, even though the door held."
    },
@@ -9926,7 +9926,7 @@
     },
     {
      "when": {},
-     "text": "The door held because you reported that call on Saturday. That's what a good SOC does: one small report, one big save."
+     "text": "The door held because you reported that call last night. That's what a good SOC does: one small report, one big save."
     }
    ],
    "carry": []
@@ -9997,11 +9997,11 @@
    },
    "truth": {
     "classification": "TruePositive",
-    "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance and opened the server room with the keypad code: the code the fake Kestrel caller was after on Saturday, which nobody changed. At 01:55 a device nobody manages started talking to FS-01 from inside the server room, and they left by the loading bay at 01:59. A physical break-in with a planted device: True Positive. Isolate the server network device, escalate, and warn the night staff.",
+    "summary": "At 01:41 someone in a hi-vis vest followed Dev in through the main entrance and opened the server room with the keypad code: the code the fake Kestrel caller was after last night, which nobody changed. At 01:55 a device nobody manages started talking to FS-01 from inside the server room, and they left by the loading bay at 01:59. A physical break-in with a planted device: True Positive. Isolate the server network device, escalate, and warn the night staff.",
     "timeline": [
      {
       "time": "2026-12-13T01:30:00Z",
-      "text": "Saturday: a caller posing as Kestrel asks dispatch for the code."
+      "text": "A caller posing as Kestrel asks dispatch for the code."
      },
      {
       "time": "2026-12-14T01:41:05Z",
@@ -10090,7 +10090,7 @@
     }
    },
    "feedback": {
-    "TruePositive": "A break-in with the code from Saturday's call, and a device planted on the server network.",
+    "TruePositive": "A break-in with the code from last night's call, and a device planted on the server network.",
     "BenignPositive": "Not legitimate: nobody works in the server room at 2 am with a keypad code and an unknown device.",
     "FalsePositive": "The door really opened, and something really was plugged in: True Positive."
    },
@@ -10099,7 +10099,7 @@
      "when": {
       "correct": false
      },
-     "text": "{chosen}? Someone followed Dev in, opened the server room with the code from Saturday's call and plugged something in."
+     "text": "{chosen}? Someone followed Dev in, opened the server room with the code from last night's call and plugged something in."
     },
     {
      "when": {
@@ -10109,7 +10109,7 @@
     },
     {
      "when": {},
-     "text": "A break-in with the code that caller was after. If that call had been reported on Saturday, the code would have been changed. Remember that."
+     "text": "A break-in with the code that caller was after. If that call had been reported last night, the code would have been changed. Remember that."
     }
    ],
    "carry": []
@@ -10877,7 +10877,7 @@
       "portal_upgrade_broken",
       "kestrel_locked_out"
      ],
-     "text": "Still on paper. The upgrade never finished after Saturday night, so Kestrel's finishing it later today. Two nights of paper lists. My hand hurts."
+     "text": "Still on paper. The upgrade never finished last night, so Kestrel's finishing it later today. Two nights of paper lists. My hand hurts."
     }
    ],
    "voicemail": "Dispatch, Ellie Ward. I'm on the floor, leave a message."
@@ -10975,7 +10975,7 @@
      "Testing our defences for a security vendor"
     ],
     "answer": 1,
-    "explain": "Thursday's fake bank details, Sunday's price list and mail, and tonight's archive, upload and encryption: steal, sell, extort."
+    "explain": "Friday's fake bank details, Sunday's price list and mail, and tonight's archive, upload and encryption: steal, sell, extort."
    }
   ]
  }

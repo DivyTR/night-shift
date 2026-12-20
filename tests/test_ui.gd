@@ -709,6 +709,19 @@ func test_night_five_through_ui() -> void:
 	check(main.career.commendations.has("case_closed"), "and the case closed commendation")
 
 
+func test_the_attackers_next_step_is_announced() -> void:
+	_wipe_save()
+	_save_week(4)
+	await _load_main("", true, true)
+	main.begin_night()
+	main.login._on_start()
+	main.show_app("siem")
+	main.session.clock = float(Session.seconds_of_day("2026-12-14T03:05:08Z"))
+	main.session.advance(1.0)
+	check(main.session.stage_fired_named("ALR-10531:lateral"), "at 03:05 the attacker reaches the file server")
+	check(main._toast_label.text.begins_with("ALR-10531: "), "the red toast names the incident: %s" % main._toast_label.text)
+	check(main.chat.messages[-1].text.contains("file server"), "and Morgan says so in Chat")
+
 func test_a_lost_last_night_ends_the_week() -> void:
 	_wipe_save()
 	_save_week(4)

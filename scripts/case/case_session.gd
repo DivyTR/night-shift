@@ -482,13 +482,25 @@ func taken_actions(i := -1) -> Array:
 	return (_state[_idx(i)].contained as Array).map(func(c: Dictionary) -> String: return c.action)
 
 
-## The incident's stages so far: [{"id", "text", "critical", "state": "fired"|"stopped"|""}].
+## The incident's stages so far: [{"id", "text", "critical", "state": "fired"|"stopped"|"",
+## "blocked"}]. A step not yet due ("") is "blocked" when it can no longer happen: everything
+## that stops it was already done (actions can't be undone), or the step it needs is blocked.
 func stage_status(i := -1) -> Array:
 	var idx := _idx(i)
 	var out: Array = []
+	var by_id := {}
 	for st: Dictionary in incidents[idx].get("stages", []):
-		out.append({"id": st.id, "text": st.get("text", ""), "critical": st.get("critical", false),
-			"state": _stages.get("%s:%s" % [incidents[idx].id, st.id], "")})
+		var state: String = _stages.get("%s:%s" % [incidents[idx].id, st.id], "")
+		var blocked := state == "stopped"
+		if state == "":
+			var stoppers: Array = st.get("stopped_by", [])
+			var needed: Dictionary = by_id.get(str(st.get("needs", "")), {})
+			blocked = (not stoppers.is_empty() and contained_by(idx, stoppers, float(seconds_of_day(st.at)))) \
+				or bool(needed.get("blocked", false))
+		var item := {"id": st.id, "text": st.get("text", ""), "critical": st.get("critical", false),
+			"state": state, "blocked": blocked}
+		by_id[st.id] = item
+		out.append(item)
 	return out
 
 

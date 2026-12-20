@@ -531,7 +531,7 @@ func _build() -> void:
 		if debrief.visible:
 			tip("debrief"))
 	close_dialog.visibility_changed.connect(func() -> void:
-		if close_dialog.visible:
+		if close_dialog.visible and not close_dialog.containing:  # The tip is about classifying.
 			tip("close"))
 	pause_menu = PauseMenu.new()
 	pause_menu.setup()
@@ -864,7 +864,8 @@ func _on_close_confirmed(classification: String, comment: String, actions: Array
 	var d := session.close_case(classification, comment, actions)
 	debrief.show_report(d, session.all_closed())
 	_update_wait_button()
-	if session.can_fast_forward():
+	# Only when nothing that has come in is still open: the tip says the queue is clear.
+	if session.can_fast_forward() and session.arrived_indices().all(func(k: int) -> bool: return session.is_closed(k)):
 		tip("quiet")
 	chat.on_closed(d)
 	_update_wallboard()
@@ -925,12 +926,13 @@ func _on_desk_phone(id: String, state: String) -> void:
 func _on_stage_fired(incident_id: String, stage: Dictionary) -> void:
 	if night_over:
 		return
+	# Morgan's line first: its chat toast would otherwise replace the red one.
+	if str(stage.get("lead", "")) != "" and session.lead_on_call():
+		chat.say_lead(str(stage.lead))
 	Audio.play("alert_high" if stage.get("critical", false) else "alert")
 	toast("%s: %s" % [incident_id, str(stage.get("text", "The attacker moved on."))], Style.RED)
 	if room != null and is_in_room():
 		room.notify_alert(Style.RED)
-	if str(stage.get("lead", "")) != "" and session.lead_on_call():
-		chat.say_lead(str(stage.lead))
 
 
 ## Out of focus: you slept at the desk.

@@ -1031,7 +1031,10 @@ func test_the_fake_hotfix_runs_on_the_attackers_clock() -> void:
 	s.stage_fired.connect(func(_id: String, st: Dictionary) -> void: fired.append(st.id))
 	_arrive(s, "2026-12-14T03:06:00Z")
 	check_eq(fired, ["lateral"], "at 03:05 they reach the file server")
+	check(not (s.stage_status(i) as Array).any(func(st): return st.blocked), "nothing in the way yet")
 	s.contain_now(["isolate_host"], i)
+	var ahead: Array = (s.stage_status(i) as Array).filter(func(st): return st.state == "")
+	check(ahead.size() == 4 and ahead.all(func(st): return st.blocked), "once isolated, the steps ahead can't happen")
 	s.finish_shift()
 	check_eq(_stage_states(s, i), {"lateral": "fired", "staging": "stopped", "exfil": "stopped", "backups": "stopped",
 		"encrypt": "stopped"}, "isolated after the first step: the rest never happens")

@@ -89,6 +89,7 @@ func setup() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	Style.ink_scrollbar(scroll)
 	_body = Style.rich()
 	_body.add_theme_color_override("default_color", Style.INK)
 	_body.add_theme_constant_override("line_separation", 4)
