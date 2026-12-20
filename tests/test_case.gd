@@ -932,3 +932,48 @@ func test_night_three_unrevoked_sessions_are_remembered() -> void:
 	_pin_all_tasks(s2, i)
 	var d2: Dictionary = s2.close_case("TruePositive", "", ["isolate_host", "revoke_sessions"], i)
 	check(not d2.flags_set.has("jon_token_live"), "revoked: nothing to come back")
+
+
+
+# --- The attacker's clock ----------------------------------------------------------
+
+func _staged(s) -> void:
+	s.incidents[0]["stages"] = [
+		{"id": "s1", "at": "2026-12-10T02:45:00Z", "stopped_by": ["isolate_host"], "text": "Recon."},
+		{"id": "s2", "at": "2026-12-10T03:00:00Z", "stopped_by": ["isolate_host", "reset_password"], "text": "Encrypt.",
+		 "critical": true}]
+	s.tables.SigninLogs.rows.append({"_id": "si-999", "TimeGenerated": "2026-12-10T02:45:00Z", "_stage": "ALR-10442:s1"})
+
+
+func _visible(s, id: String) -> bool:
+	return (s.visible_tables().SigninLogs.rows as Array).any(func(r): return r._id == id)
+
+
+func test_the_attacker_moves_on_unless_contained() -> void:
+	var s = _session()
+	s.start("standard", true)
+	_staged(s)
+	var fired: Array = []
+	s.stage_fired.connect(func(id: String, st: Dictionary) -> void: fired.append(st.id))
+	s.clock = float(Session.seconds_of_day("2026-12-10T02:44:00Z"))
+	check(not _visible(s, "si-999"), "the next step's rows aren't there before it happens")
+	s.advance(2.0 * 60.0 / Session.TIME_SCALE)
+	check(fired == ["s1"] and _visible(s, "si-999"), "uncontained, the attacker moves on, and it shows in the logs")
+	s.contain_now(["isolate_host", "reset_password"], 0)
+	check_eq(s.taken_actions(0), ["isolate_host", "reset_password"], "Contain now records the actions")
+	s.advance(20.0 * 60.0 / Session.TIME_SCALE)
+	check(fired == ["s1"] and not s.breached(0), "contained in time: the critical step never happens")
+	_pin_all_tasks(s, 0)
+	var d: Dictionary = s.close_case("BenignPositive", "", [], 0)
+	check(d.picked_actions.has("isolate_host"), "actions taken earlier count when you close")
+
+
+func test_closing_without_containment_lets_the_attacker_finish() -> void:
+	var s = _session()
+	s.start("standard", true)
+	_staged(s)
+	s.close_case("TruePositive", "", [], 0)
+	s.close_case("FalsePositive", "", [], 1)
+	s.finish_shift()
+	check(s.breached(0), "after you've gone, the critical step goes ahead")
+	check(s.night_summary().missed_attack, "and a breach counts as a missed attack")

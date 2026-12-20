@@ -63,6 +63,11 @@ func ask_hint() -> bool:
 	return true
 
 
+## Morgan says something unprompted (an attacker's step she noticed).
+func say_lead(text: String) -> void:
+	_lead(_fill(text), replies)
+
+
 func mark_read() -> void:
 	if unread > 0:
 		unread = 0

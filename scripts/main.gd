@@ -450,6 +450,10 @@ func _build() -> void:
 	close_dialog = CloseDialog.new()
 	close_dialog.setup(session)
 	close_dialog.confirmed.connect(_on_close_confirmed)
+	close_dialog.contain_confirmed.connect(func(actions: Array) -> void:
+		if not actions.is_empty():
+			session.contain_now(actions)
+			toast("Done: %s." % ", ".join(actions.map(func(a: String) -> String: return session.action_label(a).to_lower())), Style.OK))
 	add_child(close_dialog)
 	debrief = DebriefView.new()
 	debrief.setup()
@@ -630,6 +634,8 @@ func _build_window() -> Control:
 	incidents.setup(session)
 	incidents.investigate_requested.connect(_on_investigate)
 	incidents.close_requested.connect(func() -> void: close_dialog.open())
+	incidents.contain_requested.connect(func() -> void: close_dialog.open(true))
+	session.stage_fired.connect(_on_stage_fired)
 	incidents.entity_selected.connect(func(e: Dictionary) -> void: entity_card.open(e, session.mode == "guided"))
 	stack.add_child(incidents)
 
@@ -893,6 +899,19 @@ func _on_desk_phone(id: String, state: String) -> void:
 			toast("Missed call from %s. Their voicemail is in Chat." % str(call.get("caller", "someone")), Style.AMBER)
 			if call.has("contact"):
 				phone.add_voicemail(str(call.contact), str(call.get("voicemail", "")))
+
+
+## The attacker took their next step: a new alert-like toast, the wallboard flashes, and
+## Morgan (if she's on) notices.
+func _on_stage_fired(incident_id: String, stage: Dictionary) -> void:
+	if night_over:
+		return
+	Audio.play("alert_high" if stage.get("critical", false) else "alert")
+	toast("%s: %s" % [incident_id, str(stage.get("text", "The attacker moved on."))], Style.RED)
+	if room != null and is_in_room():
+		room.notify_alert(Style.RED)
+	if str(stage.get("lead", "")) != "" and session.lead_on_call():
+		chat.say_lead(str(stage.lead))
 
 
 ## Out of focus: you slept at the desk.

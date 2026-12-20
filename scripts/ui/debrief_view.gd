@@ -117,6 +117,15 @@ func show_report(d: Dictionary, last_one := false) -> void:
 	var bad := Style.hex(Style.RED)
 	var t := ""
 	t += "%s\n\n" % Style.esc(d.feedback)
+	var stages: Array = d.get("stages", [])
+	if not stages.is_empty():
+		t += "[b]The attacker's next steps[/b]\n"
+		for st: Dictionary in stages:
+			var mark := "[color=#%s]✗[/color]" % bad if st.state == "fired" else (
+				"[color=#%s]✓[/color]" % good if st.state == "stopped" else "[color=#%s]○[/color]" % muted)
+			var what := "happened" if st.state == "fired" else ("stopped in time" if st.state == "stopped" else "not yet: contain it to stop it")
+			t += "%s  %s  [color=#%s](%s)[/color]\n" % [mark, Style.esc(st.text), muted, what]
+		t += "\n"
 	t += "[b]Your response[/b]\n"
 	if d.no_action:
 		t += "You took no action. %s\n" % ("None was needed." if d.none_needed else "")

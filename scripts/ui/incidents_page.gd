@@ -9,6 +9,7 @@ const CaseSession := preload("res://scripts/case/case_session.gd")
 signal investigate_requested(query: String)
 signal entity_selected(entity: Dictionary)
 signal close_requested
+signal contain_requested
 signal incident_opened
 
 var session: CaseSession
@@ -24,6 +25,7 @@ var _open_pill: PanelContainer
 var _status_slot: HBoxContainer
 var _assign_btn: Button
 var _close_btn: Button
+var _contain_btn: Button
 var _owner_value: Label
 var _sla_ack: Label
 var _sla_resolve: Label
@@ -309,6 +311,10 @@ func _build_detail() -> void:
 	var inv := Style.button("Open Logs")
 	inv.pressed.connect(func() -> void: investigate_requested.emit(""))
 	head.add_child(inv)
+	_contain_btn = Style.button("Contain now…")
+	_contain_btn.tooltip_text = "Take response actions now and keep investigating."
+	_contain_btn.pressed.connect(func() -> void: contain_requested.emit())
+	head.add_child(_contain_btn)
 	_close_btn = Style.button("Close incident…", true)
 	_close_btn.pressed.connect(func() -> void: close_requested.emit())
 	head.add_child(_close_btn)
@@ -434,6 +440,7 @@ func _refresh_status() -> void:
 	_status_slot.add_child(Style.pill(_status_text(), Style.MUTED if session.is_closed() else Style.AMBER))
 	_assign_btn.visible = not session.is_assigned() and not session.is_closed()
 	_close_btn.disabled = session.is_closed()
+	_contain_btn.visible = not session.is_closed()
 	_owner_value.text = _owner_text()
 	_owner_value.add_theme_color_override("font_color", Style.TEXT if session.is_assigned() else Style.AMBER)
 

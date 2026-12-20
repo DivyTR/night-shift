@@ -86,6 +86,8 @@ signal active_changed
 signal focus_changed
 signal shift_ended  ## The day shift took over with work still open (timed mode only).
 signal lights_changed(on: bool)  ## The office's motion-sensor lights went off or came back on.
+signal stage_fired(incident_id: String, stage: Dictionary)  ## An attacker's next step went ahead.
+signal contained(incident_id: String)  ## Response actions were taken before closing.
 signal desk_phone(call_id: String, state: String)  ## A desk call started "ringing", was "answered" or "missed".
 
 var data: Dictionary = {}
@@ -104,7 +106,8 @@ var jitters_until := -1.0  ## Shift clock until which your hands shake.
 var steady_until := -1.0  ## Shift clock until which a snack slows the drain.
 var last_motion := 0.0  ## Shift clock when you last walked around the office.
 var night_flags: Dictionary = {}  ## Learned tonight outside an incident (a phone call): flag -> note.
-var _desk: Dictionary = {}  # desk call id -> {"state": "ringing"|"answered"|"missed", "since": clock}
+var _desk: Dictionary = {}
+var _stages: Dictionary = {}  # "INCIDENT:stage" -> "fired" | "stopped"  # desk call id -> {"state": "ringing"|"answered"|"missed", "since": clock}
 var _lights_were_on := true
 var flags: Dictionary = {}  ## Carried over from earlier nights: name -> note.
 var shift_end := 0.0  ## Game seconds since midnight when the day shift takes over.
@@ -179,7 +182,8 @@ func load_from_dict(shift: Dictionary, p_flags: Dictionary = {}) -> String:
 	_state = []
 	for inc: Dictionary in incidents:
 		_state.append({"assigned_at": -1.0, "closed_at": -1.0, "pins": [], "playbook_checks": {},
-			"report": {}, "hints": [], "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
+			"report": {}, "hints": [], "contained": [], "arrived": float(seconds_of_day(inc.arrives_at)) <= clock})
+	_stages = {}
 	active = 0
 	focus = float(shift.get("start_focus", 100.0))
 	coffees = 0
@@ -286,6 +290,7 @@ func _pass_time(game_seconds: float) -> void:
 		_check_lights()
 	_check_arrivals()
 	_check_desk_calls()
+	_check_stages(clock)
 	if timed and not ended and clock >= shift_end:
 		ended = true
 		shift_ended.emit()
@@ -426,6 +431,67 @@ func line_on(item: Dictionary) -> bool:
 	if item.has("call_missed"):
 		return desk_call_state(item.call_missed) == "missed"
 	return true
+
+
+# --- The attacker's clock ----------------------------------------------------------
+
+## An incident's "stages" are the attacker's next steps: each goes ahead at its time ("at")
+## unless every action in its "stopped_by" was taken before then (Contain now, or when
+## closing). Its log rows ("_stage": "ALR-x:id") appear only if it went ahead. A
+## "critical" stage that goes ahead is a breach: the night counts it as a missed attack.
+func _check_stages(until: float) -> void:
+	for i in incidents.size():
+		if not _state[i].arrived:
+			continue
+		for st: Dictionary in incidents[i].get("stages", []):
+			var key := "%s:%s" % [incidents[i].id, st.id]
+			if _stages.has(key) or float(seconds_of_day(st.at)) > until:
+				continue
+			if contained_by(i, st.get("stopped_by", []), float(seconds_of_day(st.at))):
+				_stages[key] = "stopped"
+			else:
+				_stages[key] = "fired"
+				stage_fired.emit(incidents[i].id, st)
+
+
+func stage_fired_named(key: String) -> bool:
+	return _stages.get(key, "") == "fired"
+
+
+## Whether every one of `actions` was taken on incident i by game time `at`.
+func contained_by(i: int, actions: Array, at: float) -> bool:
+	for a: String in actions:
+		if not (_state[i].contained as Array).any(func(c: Dictionary) -> bool: return c.action == a and float(c.at) <= at):
+			return false
+	return true
+
+
+## Takes response actions now, before closing: they count from this moment against the
+## attacker's next steps, and are ticked for you when you close.
+func contain_now(actions: Array, i := -1) -> void:
+	var idx := _idx(i)
+	for a: String in actions:
+		if not taken_actions(idx).has(a):
+			(_state[idx].contained as Array).append({"action": a, "at": clock})
+	contained.emit(incident(idx).id)
+
+
+func taken_actions(i := -1) -> Array:
+	return (_state[_idx(i)].contained as Array).map(func(c: Dictionary) -> String: return c.action)
+
+
+## The incident's stages so far: [{"id", "text", "critical", "state": "fired"|"stopped"|""}].
+func stage_status(i := -1) -> Array:
+	var idx := _idx(i)
+	var out: Array = []
+	for st: Dictionary in incidents[idx].get("stages", []):
+		out.append({"id": st.id, "text": st.get("text", ""), "critical": st.get("critical", false),
+			"state": _stages.get("%s:%s" % [incidents[idx].id, st.id], "")})
+	return out
+
+
+func breached(i := -1) -> bool:
+	return stage_status(i).any(func(s: Dictionary) -> bool: return s.critical and s.state == "fired")
 
 
 # --- The desk phone ----------------------------------------------------------------
@@ -572,7 +638,8 @@ func visible_tables() -> Dictionary:
 			out[name] = t
 			continue
 		var copy := t.duplicate()
-		copy.rows = (t.rows as Array).filter(func(r: Dictionary) -> bool: return str(r.TimeGenerated) <= now)
+		copy.rows = (t.rows as Array).filter(func(r: Dictionary) -> bool:
+			return str(r.TimeGenerated) <= now and (not r.has("_stage") or stage_fired_named(r._stage)))
 		out[name] = copy
 	return out
 
@@ -823,6 +890,12 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 	var noise_count := 0
 	for n: Dictionary in noise:
 		noise_count += n.row_ids.size()
+	for a: String in taken_actions(idx):
+		if not actions.has(a):
+			actions = actions + [a]  # Taken earlier with Contain now.
+	for a: String in actions:
+		if not taken_actions(idx).has(a):
+			(st.contained as Array).append({"action": a, "at": clock})
 	var resp := _assess_responses(inc.responses, actions)
 	var hints := hints_used(idx)
 
@@ -874,6 +947,7 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 		"sla": sla_state,
 		"sla_breaches": breaches,
 		"hints": hints,
+		"stages": stage_status(idx),
 		"mode": mode,
 	}
 	_apply_outcome_rules(inc, st.report)
@@ -892,6 +966,7 @@ func close_case(classification: String, comment := "", actions: Array = [], i :=
 ## Ends the night: every incident not closed by now is handed over to the day shift
 ## unfinished. It scores nothing, and counts as a wrong call. Safe to call twice.
 func finish_shift() -> void:
+	_check_stages(shift_end)  # The attacker doesn't stop when you go home.
 	for i in incidents.size():
 		if is_closed(i):
 			continue
@@ -1028,7 +1103,9 @@ func night_summary() -> Dictionary:
 		totals.hints += r.get("hints", 0)
 		if r.get("unfinished", false):
 			totals.unfinished += 1
-		if r.truth == "TruePositive" and not r.correct:
+		r["stages"] = stage_status(i)
+		r["breach"] = breached(i)
+		if (r.truth == "TruePositive" and not r.correct) or r.breach:
 			missed_attack = true
 	var out := totals.duplicate()
 	out.merge({"incidents": rows, "max_stars": incidents.size() * 3, "missed_attack": missed_attack,

@@ -6,6 +6,7 @@ const Style := preload("res://scripts/ui/style.gd")
 const CaseSession := preload("res://scripts/case/case_session.gd")
 
 signal confirmed(classification: String, comment: String, actions: Array)
+signal contain_confirmed(actions: Array)  ## "Contain now": actions only, the incident stays open.
 
 const DESCRIPTIONS := {
 	"TruePositive": "The activity happened and it is malicious.",
@@ -21,6 +22,8 @@ var _comment: TextEdit
 var _summary: RichTextLabel
 var _confirm: Button
 var _title: Label
+var _left: Control
+var containing := false
 
 
 func setup(s: CaseSession) -> void:
@@ -54,6 +57,7 @@ func setup(s: CaseSession) -> void:
 	v.add_child(cols)
 
 	var left := Style.vbox(8)
+	_left = left
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left)
 	left.add_child(Style.heading("Classification"))
@@ -104,12 +108,17 @@ func setup(s: CaseSession) -> void:
 	v.add_child(buttons)
 
 
-func open() -> void:
-	_title.text = "Close incident %s" % session.incident().alert.id
+func open(contain := false) -> void:
+	containing = contain
+	_left.visible = not contain
+	_title.text = ("Contain now: %s" if contain else "Close incident %s") % session.incident().alert.id
+	_confirm.text = "Take these actions now" if contain else "Close incident"
 	for c: String in _choices:
 		_choices[c].button_pressed = false
+	var taken := session.taken_actions()
 	for a: String in _actions:
-		_actions[a].button_pressed = false
+		_actions[a].button_pressed = taken.has(a)
+		_actions[a].disabled = taken.has(a)  # Already done: it stays done.
 		_actions[a].text = session.action_label(a)
 	_comment.text = ""
 	var tasks := session.task_status()
@@ -123,9 +132,20 @@ func open() -> void:
 				Style.hex(Style.AMBER), tasks.size() - done, "" if tasks.size() - done == 1 else "s"]
 	if not session.is_assigned():
 		text += "\n[color=#%s]Closing assigns the incident to you.[/color]" % Style.hex(Style.MUTED)
+	if contain:
+		text = "[color=#%s]Actions you take now count from this moment: an attacker's next steps can still be stopped. The incident stays open.[/color]" % Style.hex(Style.MUTED)
 	_summary.text = text
 	_update_confirm()
 	visible = true
+
+
+## For tests: tick these actions and take them now.
+func contain_with(actions: Array) -> void:
+	open(true)
+	for a: String in _actions:
+		if actions.has(a):
+			_actions[a].button_pressed = true
+	_on_confirm()
 
 
 ## For tests and keyboard-free flows: choose and confirm in one call.
@@ -138,7 +158,7 @@ func choose(classification: String, comment := "", actions: Array = []) -> void:
 
 
 func _update_confirm() -> void:
-	_confirm.disabled = _selected() == ""
+	_confirm.disabled = _selected() == "" and not containing
 
 
 func _selected() -> String:
@@ -149,12 +169,16 @@ func _selected() -> String:
 
 
 func _on_confirm() -> void:
-	var c := _selected()
-	if c == "":
-		return
 	var chosen: Array = []
 	for a: String in _actions:
 		if _actions[a].button_pressed:
 			chosen.append(a)
+	if containing:
+		visible = false
+		contain_confirmed.emit(chosen)
+		return
+	var c := _selected()
+	if c == "":
+		return
 	visible = false
 	confirmed.emit(c, _comment.text.strip_edges(), chosen)

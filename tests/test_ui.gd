@@ -680,6 +680,18 @@ func test_night_four_through_ui() -> void:
 	check(main.review._body.text.contains("last night built"), "the review says so")
 
 
+func test_contain_now_from_the_incident() -> void:
+	await _load_main("standard", true)
+	main.incidents.open_incident(0)
+	main.close_dialog.contain_with(["isolate_host"])
+	check_eq(main.session.taken_actions(0), ["isolate_host"], "Contain now takes the action at once")
+	check(not main.session.is_closed(0), "and the incident stays open")
+	main.close_dialog.open()
+	check(main.close_dialog._actions["isolate_host"].button_pressed and main.close_dialog._actions["isolate_host"].disabled,
+		"closing later shows it as done")
+	main.close_dialog.visible = false
+
+
 func test_hint_from_chat() -> void:
 	await _load_main("standard", true)
 	main.show_app("chat")
