@@ -22,6 +22,8 @@ const LIST := [
 	 "desc": "Asked for a misfiring detection rule to be tuned."},
 	{"id": "caffeine", "name": "Caffeine-powered", "mark": "4C",
 	 "desc": "Four coffees in one night."},
+	{"id": "case_closed", "name": "Case closed", "mark": "CC",
+	 "desc": "Worked out how the week's attacks fit together."},
 	{"id": "tier_two", "name": "Tier 2", "mark": "T2",
 	 "desc": "Promoted at the end of the week."},
 ]
@@ -63,6 +65,9 @@ static func earned(summary: Dictionary, ctx: Dictionary = {}) -> Array:
 			out.append("by_the_book")
 	if int(ctx.get("coffees", 0)) >= 4:
 		out.append("caffeine")
+	var case: Dictionary = summary.get("case", {})
+	if int(case.get("of", 0)) > 0 and int(case.get("right", 0)) == int(case.of):
+		out.append("case_closed")
 	if bool(ctx.get("promoted", false)):
 		out.append("tier_two")
 	return out

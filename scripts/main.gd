@@ -16,6 +16,8 @@ const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
 const Eyelids := preload("res://scripts/ui/eyelids.gd")
+const CaseBoard := preload("res://scripts/ui/case_board.gd")
+const CaseFile := preload("res://scripts/ui/case_file.gd")
 const ChatScript := preload("res://scripts/case/chat_script.gd")
 const ChatApp := preload("res://scripts/ui/chat_app.gd")
 const Phone := preload("res://scripts/case/phone.gd")
@@ -68,6 +70,9 @@ var room: OfficeRoom
 var week: WeekView
 var review: NightReview
 var eyelids: Eyelids
+var case_board: CaseBoard
+var case_file: CaseFile
+var _case_result: Dictionary = {}
 var _wait_btn: Button
 var _ring_t := 0.0
 var _shake_t := 0.0
@@ -479,6 +484,8 @@ func _build() -> void:
 	room.night_label = "%s %d, %s" % ["Practice: night" if practice else "Night", int(session.data.get("night", 1)),
 		str(session.data.get("date_label", ""))]
 	room.laptop_opened.connect(_on_laptop_opened)
+	room.board_requested.connect(func() -> void: case_board.open(career.clue_list()))
+	room.board_cards = career.clues.size()
 	_update_wallboard.call_deferred()
 	add_child(room)
 
@@ -491,6 +498,7 @@ func _build() -> void:
 	week.setup(career)
 	week.start_requested.connect(begin_night)
 	week.settings_requested.connect(func() -> void: pause_menu.open_settings())
+	week.board_requested.connect(func() -> void: case_board.open(career.clue_list()))
 	week.practice_requested.connect(func(i: int) -> void:
 		practice_night = i
 		get_tree().reload_current_scene())
@@ -501,6 +509,15 @@ func _build() -> void:
 	tip_card = TipCard.new()
 	tip_card.setup()
 	add_child(tip_card)
+	case_board = CaseBoard.new()
+	case_board.setup()
+	add_child(case_board)
+	case_file = CaseFile.new()
+	case_file.setup()
+	case_file.finished.connect(func(result: Dictionary) -> void:
+		_case_result = result
+		end_night())
+	add_child(case_file)
 	eyelids = Eyelids.new()
 	eyelids.session = session
 	eyelids.nodded_off.connect(_on_nodded_off)
@@ -976,12 +993,22 @@ func _update_wallboard() -> void:
 func end_night() -> void:
 	if night_over or not started:
 		return
+	# The last night closes with the case file, before Morgan's review.
+	if session.data.has("case_file") and not practice and _case_result.is_empty():
+		if not case_file.visible:
+			session.fast_forward = false
+			session.paused = true  # Filling in the form takes no shift time.
+			case_file.open(session.data.case_file)
+		return
+	session.paused = false
 	night_over = true
 	session.fast_forward = false
 	if tip_card != null:
 		tip_card.visible = false  # Tips belong to the shift, not to Morgan's review.
 	session.finish_shift()
 	var summary := session.night_summary()
+	if not _case_result.is_empty():
+		summary["case"] = _case_result
 	var outcome: Dictionary
 	if practice:
 		outcome = career.practice_outcome(night_index, summary)

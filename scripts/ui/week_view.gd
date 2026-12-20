@@ -13,6 +13,7 @@ const Commendations := preload("res://scripts/case/commendations.gd")
 signal start_requested
 signal new_week_requested
 signal settings_requested
+signal board_requested
 signal practice_requested(night_index: int)
 
 const SHEET := Vector2(1040, 600)
@@ -77,6 +78,15 @@ func setup(c: Career) -> void:
 	settings.custom_minimum_size = Vector2(0, 46)
 	settings.pressed.connect(func() -> void: settings_requested.emit())
 	buttons.add_child(settings)
+	if not career.clues.is_empty():
+		var board := Style.paper_button("Case board")
+		for k: String in ["font_color", "font_hover_color"]:
+			board.add_theme_color_override(k, Style.PAPER)
+		board.add_theme_stylebox_override("normal", settings.get_theme_stylebox("normal"))
+		board.add_theme_stylebox_override("hover", settings.get_theme_stylebox("hover"))
+		board.custom_minimum_size = Vector2(0, 46)
+		board.pressed.connect(func() -> void: board_requested.emit())
+		buttons.add_child(board)
 	buttons.add_child(Style.spacer())
 	_new_week = Style.paper_button("Start a new week")
 	_new_week.add_theme_color_override("font_color", Style.PAPER)

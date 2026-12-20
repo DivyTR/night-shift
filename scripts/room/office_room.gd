@@ -11,6 +11,7 @@ const Audio := preload("res://scripts/audio/audio.gd")
 const DevNpc := preload("res://scripts/room/dev_npc.gd")
 
 signal laptop_opened
+signal board_requested  ## The case board by Morgan's door.
 signal message(text: String)
 
 const VIEW := Vector2i(320, 180)
@@ -22,7 +23,8 @@ const SPEED := Vector2(78, 46)
 const DESK_X := 310.0  ## Centre of the player's desk (world px).
 
 var session: CaseSession
-var shift_started := false  ## Signed in at the laptop: the clock runs, so fast-forward works.
+var shift_started := false
+var board_cards := 0  ## Clues pinned on the case board, drawn as little cards.  ## Signed in at the laptop: the clock runs, so fast-forward works.
 var dev := DevNpc.new()
 var player := Vector2(150, 150)
 var facing := 1.0
@@ -63,6 +65,7 @@ var spots := {
 	"wallboard": {"pos": Vector2(392, 128), "reach": Vector2(26, 8), "prompt": "Read the wallboard"},
 	"server": {"pos": Vector2(486, 130), "reach": Vector2(18, 16), "prompt": "Server room"},
 	"plant": {"pos": Vector2(526, 132), "reach": Vector2(10, 14), "prompt": "Check the plant"},
+	"board": {"pos": Vector2(552, 128), "reach": Vector2(11, 12), "prompt": "Look at the case board"},
 	"lead": {"pos": Vector2(586, 130), "reach": Vector2(18, 16), "prompt": "Shift lead's office"},
 }
 
@@ -140,6 +143,8 @@ func interact() -> String:
 			_talk_to_dev()
 		"deskphone":
 			_answer_phone()
+		"board":
+			board_requested.emit()
 		"window":
 			_say("", "The city is mostly asleep. Somewhere out there, someone is opening an email they shouldn't.")
 		"wallboard":
@@ -327,6 +332,15 @@ func _draw_dynamic() -> void:
 		if sin(_time * 0.6 + i * 1.7) > 0.2:
 			draw_rect(Rect2(x, y, 2, 2), Color("f2c66d"))
 	_draw_dev_desk()
+	# The case board: a card for every clue found, with a red thread joining them.
+	for k in mini(board_cards, 12):
+		var cx := 540 + (k % 4) * 6
+		var cy := 50 + int(k / 4) * 8
+		draw_rect(Rect2(cx, cy, 5, 6), Color("eee7d5"))
+		draw_rect(Rect2(cx + 2, cy, 1, 1), Color("c0392b"))
+	if board_cards > 1:
+		draw_line(Vector2(542, 51), Vector2(540 + (mini(board_cards, 12) - 1) % 4 * 6 + 2, 51 + int((mini(board_cards, 12) - 1) / 4) * 8),
+			Color("c0392b"), 1.0)
 	# The desk phone: its light blinks and the handset rattles while it rings.
 	if session and not session.ringing_call().is_empty() and fmod(_time, 0.5) < 0.3:
 		draw_rect(Rect2(PHONE_X + 3, 94, 1, 1), Color("e5534b"))
@@ -584,6 +598,9 @@ func _paint_background() -> Image:
 	_paint_desk(img, int(DESK_X), true)
 	_paint_wall_items(img)
 	_paint_doors(img)
+	# The case board by Morgan's door: cork in a frame.
+	img.fill_rect(Rect2i(536, 46, 30, 30), Sprites.PAL.frame)
+	img.fill_rect(Rect2i(538, 48, 26, 26), Color("9a6b43"))
 	# Light: the lamp over your desk and the kitchen strip light, dithered onto the floor.
 	_light_cone(img, Vector2i(int(DESK_X), 8), 70, Color("ffd98a"), 0.16)
 	_light_cone(img, Vector2i(40, 8), 46, Color("cfe8ff"), 0.10)

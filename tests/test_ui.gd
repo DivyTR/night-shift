@@ -692,6 +692,27 @@ func test_contain_now_from_the_incident() -> void:
 	main.close_dialog.visible = false
 
 
+func test_case_board_and_case_file() -> void:
+	await _load_main("standard", true)
+	main.close_laptop()
+	main.room.player = main.room.spots.board.pos
+	check_eq(main.room.interact(), "board", "the corkboard by Morgan's door")
+	check(main.case_board.visible, "opens the case board")
+	main.case_board.close_board()
+	main.session.data["case_file"] = {"intro": "x", "questions": [
+		{"id": "q1", "q": "One?", "options": ["a", "b"], "answer": 1, "explain": "b."},
+		{"id": "q2", "q": "Two?", "options": ["a", "b"], "answer": 0, "explain": "a."}]}
+	for i in main.session.incidents.size():
+		main.session.close_case(main.session.incident(i).truth.classification, "", [], i)
+	main.end_night()
+	check(main.case_file.visible and not main.is_review_visible(), "the last night ends with the case file")
+	main.case_file.answer([1, 1])
+	check(not main.is_review_visible(), "marked first, with explanations")
+	main.case_file._on_submit()
+	check(main.is_review_visible(), "then Morgan's review")
+	check_eq(main.review.last_outcome.case, {"right": 1, "of": 2}, "with the case file's result")
+
+
 func test_hint_from_chat() -> void:
 	await _load_main("standard", true)
 	main.show_app("chat")

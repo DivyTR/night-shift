@@ -33,6 +33,7 @@ var flags: Dictionary = {}  ## Carried over between nights: name -> note.
 var status := "active"  ## active | fired | promoted
 ## Earned on any week (kept when a new week starts): id -> night number it was earned on.
 var commendations: Dictionary = {}
+var clues: Dictionary = {}  ## Case board: clue id -> night number it was found on (this week).
 
 
 func _init(path := DEFAULT_SAVE) -> void:
@@ -73,6 +74,7 @@ func load_save() -> void:
 	flags = d.get("flags", {})
 	status = str(d.get("status", "active"))
 	commendations = d.get("commendations", {})
+	clues = d.get("clues", {})
 
 
 func save() -> bool:
@@ -88,7 +90,41 @@ func save() -> bool:
 func to_dict() -> Dictionary:
 	return {"version": SAVE_VERSION, "week_started": week_started, "username": username, "mode": mode,
 		"timed": timed, "current": current, "strikes": strikes, "results": results, "flags": flags,
-		"status": status, "commendations": commendations}
+		"status": status, "commendations": commendations, "clues": clues}
+
+
+## Every clue in the campaign, with "earned" (and "night") for the ones found this week.
+func clue_list() -> Array:
+	var out: Array = []
+	for c: Dictionary in campaign.get("clues", []):
+		var item := c.duplicate()
+		item["earned"] = clues.has(c.id)
+		item["found_on"] = int(clues.get(c.id, 0))
+		out.append(item)
+	return out
+
+
+## Clues found tonight: a clue comes from a task backed by evidence ("from":
+## "ALR-x/cp_y") or from something you learned or caused ("from": "flag:name").
+func _earn_clues(number: int, summary: Dictionary) -> Array:
+	var found: Array = []
+	for c: Dictionary in campaign.get("clues", []):
+		if clues.has(c.id):
+			continue
+		var src := str(c.get("from", ""))
+		var got := false
+		if src.begins_with("flag:"):
+			got = flags.has(src.substr(5))
+		else:
+			var inc_id := src.get_slice("/", 0)
+			var task_id := src.get_slice("/", 1)
+			for r: Dictionary in summary.get("incidents", []):
+				if r.get("incident_id", "") == inc_id:
+					got = (r.get("tasks", []) as Array).any(func(t: Dictionary) -> bool: return t.id == task_id and t.done)
+		if got:
+			clues[c.id] = number
+			found.append(c.id)
+	return found
 
 
 func has_week() -> bool:
@@ -122,6 +158,7 @@ func _reset_progress() -> void:
 	strikes = 0
 	results = []
 	flags = {}
+	clues = {}
 	status = "active"
 
 
@@ -234,6 +271,7 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 		status = "fired"
 	elif current >= nights.size():
 		status = "promoted"
+	var new_clues := _earn_clues(int(n.get("number", night_index + 1)), summary)
 	var context := ctx.duplicate()
 	context["promoted"] = status == "promoted"
 	var new_commendations: Array = []
@@ -245,7 +283,8 @@ func record_night(night_index: int, summary: Dictionary, ctx: Dictionary = {}) -
 	var out := verdict.duplicate()
 	out.merge({"night": n, "strike": strike, "strikes": strikes, "fired": status == "fired",
 		"promoted": status == "promoted", "flags_set": new_flags, "next_playable": is_playable(),
-		"waiting": waiting_for_content(), "new_commendations": new_commendations})
+		"waiting": waiting_for_content(), "new_commendations": new_commendations, "new_clues": new_clues,
+		"case": summary.get("case", {})})
 	return out
 
 

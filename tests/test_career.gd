@@ -3,6 +3,7 @@ extends "res://tests/test_base.gd"
 ## flags, and saving and loading progress.
 
 const Career := preload("res://scripts/case/career.gd")
+const Commendations := preload("res://scripts/case/commendations.gd")
 const Session := preload("res://scripts/case/case_session.gd")
 const SAVE := "user://test_career.json"
 
@@ -235,3 +236,32 @@ func test_things_learned_on_a_call_carry_over() -> void:
 	check(c.flags.has("door_code_call_known"), "a flag learned on the phone is kept for later nights")
 	check(out.flags_set.has("door_code_call_known"), "and shown in the review")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_career_learn.json"))
+
+
+func test_clues_go_up_on_the_board() -> void:
+	var c := Career.new("user://test_career_clues.json")
+	c.load_campaign()
+	c.campaign["clues"] = [
+		{"id": "a", "night": 1, "title": "A", "text": "x", "from": "ALR-1/cp_x"},
+		{"id": "b", "night": 1, "title": "B", "text": "y", "from": "flag:door_code_reported"},
+		{"id": "c", "night": 1, "title": "C", "text": "z", "from": "ALR-1/cp_y"}]
+	c.begin_week("sam", "standard", true)
+	var summary := {"score": 0.8, "missed_attack": false, "points": 80, "max_points": 100, "stars": 3, "max_stars": 3,
+		"sla_breaches": 0, "response_mistakes": 0, "unfinished": 0, "hints": 0,
+		"learned": {"door_code_reported": "x"},
+		"incidents": [{"incident_id": "ALR-1", "title": "t", "chosen": "TruePositive", "truth": "TruePositive", "correct": true,
+			"points": 80, "max_points": 100, "star_count": 3, "tasks": [{"id": "cp_x", "done": true}, {"id": "cp_y", "done": false}]}]}
+	var out: Dictionary = c.record_night(0, summary)
+	check_eq(out.new_clues, ["a", "b"], "a task with evidence and a learned fact each pin a clue")
+	var list := c.clue_list()
+	check(list[0].earned and list[1].earned and not list[2].earned, "the board shows what's found and what isn't")
+	c.new_week()
+	check(c.clues.is_empty(), "a new week starts a clean board")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_career_clues.json"))
+
+
+func test_case_closed_commendation() -> void:
+	var got := Commendations.earned({"stars": 0, "max_stars": 3, "incidents": [{"correct": false, "truth": "BenignPositive", "unfinished": true}], "case": {"right": 3, "of": 3}})
+	check(got.has("case_closed"), "every case question right earns Case closed")
+	var not_quite := Commendations.earned({"stars": 0, "max_stars": 3, "incidents": [{"correct": false, "truth": "BenignPositive", "unfinished": true}], "case": {"right": 2, "of": 3}})
+	check(not not_quite.has("case_closed"), "two out of three doesn't")
