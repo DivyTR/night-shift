@@ -106,12 +106,13 @@ static func mono(text: String, size := 0) -> String:
 ## form that scrolls must show that it does.
 static func ink_scrollbar(scroll: ScrollContainer) -> void:
 	var bar := scroll.get_v_scroll_bar()
-	var grab := box(Color(INK, 0.42), Color.TRANSPARENT, 3, 0)
-	var hot := box(Color(INK, 0.62), Color.TRANSPARENT, 3, 0)
+	# A scrollbar is as wide as its styleboxes' content margins: 3 px each side = 6 px.
+	var grab := box(Color(INK, 0.42), Color.TRANSPARENT, 3, 3)
+	var hot := box(Color(INK, 0.62), Color.TRANSPARENT, 3, 3)
 	bar.add_theme_stylebox_override("grabber", grab)
 	bar.add_theme_stylebox_override("grabber_highlight", hot)
 	bar.add_theme_stylebox_override("grabber_pressed", hot)
-	bar.add_theme_stylebox_override("scroll", box(Color(INK, 0.08), Color.TRANSPARENT, 3, 0))
+	bar.add_theme_stylebox_override("scroll", box(Color(INK, 0.08), Color.TRANSPARENT, 3, 3))
 
 
 static func box(bg: Color, border := Color.TRANSPARENT, radius := 6, margin := 10, border_width := 1) -> StyleBoxFlat:
