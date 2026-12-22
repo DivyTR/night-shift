@@ -15,6 +15,7 @@ const LoginScreen := preload("res://scripts/ui/login_screen.gd")
 const MailApp := preload("res://scripts/ui/mail_app.gd")
 const EntityCard := preload("res://scripts/ui/entity_card.gd")
 const OfficeRoom := preload("res://scripts/room/office_room.gd")
+const OfficeRoom3D := preload("res://scripts/room3d/office_room_3d.gd")
 const Eyelids := preload("res://scripts/ui/eyelids.gd")
 const CaseBoard := preload("res://scripts/ui/case_board.gd")
 const CaseFile := preload("res://scripts/ui/case_file.gd")
@@ -339,6 +340,8 @@ func is_in_room() -> bool:
 
 
 func close_laptop() -> void:
+	if DisplayServer.get_name() != "headless":
+		room.show_on_laptop(ImageTexture.create_from_image(get_viewport().get_texture().get_image()))
 	room.reset_after_laptop()
 	room.modulate.a = 1.0
 	room.visible = true
@@ -347,6 +350,7 @@ func close_laptop() -> void:
 
 func _on_laptop_opened() -> void:
 	var tw := create_tween()
+	tw.tween_interval(room.open_time())
 	tw.tween_property(room, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(func() -> void:
 		room.visible = false
@@ -479,7 +483,12 @@ func _build() -> void:
 	add_child(login)
 
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
-	room = OfficeRoom.new()
+	if Settings.look_3d:
+		var room_3d := OfficeRoom3D.new()
+		room_3d.behind = func() -> bool: return week.visible or review.visible or (title != null and is_instance_valid(title))
+		room = room_3d
+	else:
+		room = OfficeRoom.new()
 	room.setup(session)
 	room.night_label = "%s %d, %s" % ["Practice: night" if practice else "Night", int(session.data.get("night", 1)),
 		str(session.data.get("date_label", ""))]

@@ -34,6 +34,8 @@ func _save_week(current: int, strikes := 0, flags: Dictionary = {}, mode := "sta
 func _load_main(mode := "", timed := true, keep_save := false) -> void:
 	if not keep_save:
 		_wipe_save()
+	# LOOK=2d runs these on the pixel-art office (tests/run.sh does both).
+	preload("res://scripts/case/settings.gd").look_3d = OS.get_environment("LOOK") != "2d"
 	main = load("res://scenes/main.tscn").instantiate()
 	main.career_path = SAVE
 	main.show_title = false
@@ -162,7 +164,7 @@ func test_starts_in_the_office() -> void:
 	main.room.player = main.room.spots.laptop.pos
 	check(main.room.near_desk(), "now at the desk")
 	check_eq(main.room.interact(), "laptop", "laptop opens at the desk")
-	await tree.create_timer(0.8).timeout
+	await tree.create_timer(main.room.open_time() + 0.8).timeout
 	check(not main.is_in_room(), "room fades out after opening the laptop")
 	check(main.login.visible, "sign-in screen behind it")
 	main.close_laptop()

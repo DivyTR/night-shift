@@ -17,6 +17,7 @@ var _sliders := {}
 var _tips: CheckBox
 var _fullscreen: CheckBox
 var _effects: CheckBox
+var _look: CheckBox
 
 
 func setup() -> void:
@@ -100,6 +101,10 @@ func setup() -> void:
 	_effects.text = "Tiredness effects on screen (heavy eyelids, shaky hands)"
 	_effects.toggled.connect(func(on: bool) -> void: Settings.screen_effects = on)
 	_settings_page.add_child(_effects)
+	_look = CheckBox.new()
+	_look.text = "3D office (off: pixel art, for slower computers). Changes from the next night."
+	_look.toggled.connect(func(on: bool) -> void: Settings.look_3d = on)
+	_settings_page.add_child(_look)
 	var done := Style.button("Done", true)
 	done.custom_minimum_size = Vector2(0, 40)
 	done.pressed.connect(_settings_done)
@@ -150,6 +155,7 @@ func _show_settings() -> void:
 	_tips.set_pressed_no_signal(Settings.tips)
 	_fullscreen.set_pressed_no_signal(Settings.fullscreen)
 	_effects.set_pressed_no_signal(Settings.screen_effects)
+	_look.set_pressed_no_signal(Settings.look_3d)
 	_main_page.visible = false
 	_settings_page.visible = true
 

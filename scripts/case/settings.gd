@@ -12,6 +12,7 @@ static var ambience := 0.6
 static var tips := true
 static var fullscreen := false
 static var screen_effects := true  ## Tiredness on screen: heavy eyelids, the coffee shakes.
+static var look_3d := true  ## The office and the title in 3D; off is the pixel-art look.
 static var seen_tips: Array = []  ## Tips already shown once.
 static var _loaded := false
 
@@ -29,6 +30,7 @@ static func ensure_loaded() -> void:
 		tips = bool(cfg.get_value("game", "tips", tips))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
 		screen_effects = bool(cfg.get_value("display", "screen_effects", screen_effects))
+		look_3d = bool(cfg.get_value("display", "look_3d", look_3d))
 		seen_tips = cfg.get_value("game", "seen_tips", [])
 	apply()
 
@@ -65,6 +67,7 @@ static func save() -> void:
 	cfg.set_value("game", "seen_tips", seen_tips)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "screen_effects", screen_effects)
+	cfg.set_value("display", "look_3d", look_3d)
 	cfg.save(path)
 
 
@@ -87,4 +90,5 @@ static func reset() -> void:
 	tips = true
 	fullscreen = false
 	screen_effects = true
+	look_3d = true
 	seen_tips = []

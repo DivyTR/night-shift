@@ -52,6 +52,7 @@ var _alert_since := 0.0  # Shift clock when it came in: the wallboard beeps on s
 var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
 var _call: Dictionary = {}  # The desk call you picked up.
 var _call_asked: Array = []
+var _phone_spot := Vector2(PHONE_X, 132)  # Where you stand to pick up the desk phone.
 const PHONE_X := DESK_X - 19.0  ## The desk phone, left of the laptop.
 
 ## Interactable things: id -> {pos (feet, world px), reach, prompt}
@@ -78,12 +79,17 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
+	_setup_look()
+	_build_dialogue()
+	spots.dev.pos = dev.pos
+
+
+## What the office looks like: here, pixel art painted once (office_room_3d.gd has its own).
+func _setup_look() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var bg := _paint_background()
 	_bg = ImageTexture.create_from_image(bg)
 	_dawn = ImageTexture.create_from_image(_paint_dawn(bg))
-	_build_dialogue()
-	spots.dev.pos = dev.pos
 
 
 # --- Public API (also used by tests) -------------------------------------------------
@@ -226,6 +232,16 @@ func reset_after_laptop() -> void:
 	_opening = false
 
 
+## Seconds the room needs to show you sitting down before the desktop takes over.
+func open_time() -> float:
+	return 0.0
+
+
+## A picture of the desktop you just left, for the laptop's screen.
+func show_on_laptop(_desktop: Texture2D) -> void:
+	pass
+
+
 func is_talking() -> bool:
 	return _talking
 
@@ -239,7 +255,7 @@ func _process(delta: float) -> void:
 	dev.update(delta, session.clock if session else 0.0, _talking or paused)
 	spots.dev.pos = dev.pos if dev.present() else Vector2(-999, -999)
 	var ringing := session != null and not session.ringing_call().is_empty()
-	spots.deskphone.pos = Vector2(PHONE_X, 132) if ringing else Vector2(-999, -999)
+	spots.deskphone.pos = _phone_spot if ringing else Vector2(-999, -999)
 	if _talking and current_spot() == "dev" and not dev.seated():
 		dev.facing = signf(player.x - dev.pos.x)
 	if _alert_time >= 0.0 and not paused:
@@ -265,19 +281,24 @@ func _process(delta: float) -> void:
 			_lights_back = 0.0
 			Audio.play("click", 0.5)
 		session.motion()
-	if _moving:
-		if dir.x != 0:
-			facing = signf(dir.x)
-		player = (player + dir.normalized() * SPEED * delta).clamp(WALK_MIN, WALK_MAX)
-		_walk += delta * 8.0
-		_step_timer -= delta
-		if _step_timer <= 0.0:
-			_step_timer = 0.34
-			Audio.play("step", 1.0 if int(_walk) % 2 == 0 else 0.9)
-	else:
+	_move(dir.normalized(), delta)
+	queue_redraw()
+
+
+## Walks the player: `dir` is a unit vector, or zero when standing still.
+func _move(dir: Vector2, delta: float) -> void:
+	if not _moving:
 		_walk = 0.0
 		_step_timer = 0.0
-	queue_redraw()
+		return
+	if dir.x != 0:
+		facing = signf(dir.x)
+	player = (player + dir * SPEED * delta).clamp(WALK_MIN, WALK_MAX)
+	_walk += delta * 8.0
+	_step_timer -= delta
+	if _step_timer <= 0.0:
+		_step_timer = 0.34
+		Audio.play("step", 1.0 if int(_walk) % 2 == 0 else 0.9)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -302,6 +323,11 @@ func _cam_x() -> int:
 
 
 func _draw() -> void:
+	_draw_world()
+	_draw_hud()
+
+
+func _draw_world() -> void:
 	var k := size.x / float(VIEW.x)
 	var cam := _cam_x()
 	draw_set_transform(Vector2(-cam * k, 0), 0.0, Vector2(k, k))
@@ -310,7 +336,13 @@ func _draw() -> void:
 	_draw_people()
 	_draw_darkness()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_draw_hud(k, cam)
+
+
+## Where on screen the prompt for a spot points.
+func _prompt_anchor(id: String) -> Vector2:
+	var k := size.x / float(VIEW.x)
+	var lift := 52.0 if id == "dev" and dev.seated() else 44.0  # Above Dev's head at his desk.
+	return Vector2((spots[id].pos.x - _cam_x()) * k, (spots[id].pos.y - lift) * k)
 
 
 ## How far into sunrise the window's sky is, 0-1: from first light at about 06:40 to
@@ -424,7 +456,7 @@ func _draw_people() -> void:
 				draw_rect(Rect2(hand, feet.y - 12, 2, 3), Color("e9edf2"))
 
 
-func _draw_hud(k: float, cam: int) -> void:
+func _draw_hud() -> void:
 	var f := Style.font("ui_bold")
 	var fm := Style.font("mono_bold")
 	# Prompt above the thing you can use.
@@ -433,8 +465,7 @@ func _draw_hud(k: float, cam: int) -> void:
 		var s: Dictionary = spots[id]
 		var label := "E  " + str(s.prompt)
 		var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 22
-		var lift := 52.0 if id == "dev" and dev.seated() else 44.0  # Above Dev's head at his desk.
-		var anchor := Vector2((s.pos.x - cam) * k, (s.pos.y - lift) * k)
+		var anchor := _prompt_anchor(id)
 		var r := Rect2(anchor.x - w / 2, anchor.y - 34, w, 30)
 		r.position.x = clampf(r.position.x, 8, size.x - w - 8)
 		draw_rect(r, Color(Style.NIGHT, 0.95))
