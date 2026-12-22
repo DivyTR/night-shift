@@ -10,6 +10,7 @@ const Sprites := preload("res://scripts/room/pixel_sprites.gd")
 const Stamp := preload("res://scripts/ui/stamp.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
 const Commendations := preload("res://scripts/case/commendations.gd")
+const Settings := preload("res://scripts/case/settings.gd")
 
 signal continue_requested
 
@@ -59,8 +60,11 @@ func setup() -> void:
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", Style.box(Color("a9b5c4"), Color.WHITE, 1, 6, 4))
 	var portrait := TextureRect.new()
-	portrait.texture = Sprites.sprite_texture(Sprites.MORGAN, Sprites.MORGAN_PAL)
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if Settings.look_3d:
+		portrait.texture = load("res://assets/3d/morgan.png")
+	else:
+		portrait.texture = Sprites.sprite_texture(Sprites.MORGAN, Sprites.MORGAN_PAL)
+		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(60, 118)

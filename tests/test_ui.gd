@@ -114,7 +114,7 @@ func test_title_screen_clocks_in_to_the_rota() -> void:
 	key.pressed = true
 	main.title._gui_input(key)
 	check(main.title.is_clocking_in(), "Enter punches the time card")
-	await tree.create_timer(1.8).timeout
+	await tree.create_timer(main.title.leave_time() + 0.3).timeout
 	check(main.title == null, "after the stamp and the fade, the title screen is gone")
 	check(main.week.visible, "and the rota is shown")
 	check(MainScript.title_done, "the title isn't shown again this session")

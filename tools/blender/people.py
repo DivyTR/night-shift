@@ -175,6 +175,12 @@ def head_patch(k, keep, grow, col, thick=0.0, seg=48, gloss=0.0):
     k.put(bm, Matrix.Identity(4), col, gloss)
 
 
+def nape(az):
+    """How far a hairline has come down behind the ear: 0 at the ear, 1 across the neck."""
+    t = max(0.0, min(1.0, (az - 100) / 38))
+    return t * t * (3 - 2 * t)
+
+
 def on_head(az, el, grow=0.0):
     """Azimuth 0 is the face, 90 their left; elevation 90 the crown."""
     a, e = math.radians(az), math.radians(el)
@@ -371,7 +377,7 @@ def player(k, J):
     def cover(n):
         az = math.degrees(math.atan2(abs(n.x), -n.y))
         el = math.degrees(math.asin(max(-1, min(1, n.z))))
-        line = 36 if az < 48 else (36 - (az - 48) * 0.95 if az < 82 else (4 if az < 104 else 4 - (az - 104) * 0.66))
+        line = 36 if az < 48 else (36 - (az - 48) * 0.95 if az < 82 else 4 - nape(az) * 40)
         return (el - line) / 9.0
     head_patch(k, cover, 0.017, hair, gloss=0.16)
     rng = random.Random(4)
@@ -427,9 +433,9 @@ def dev(k, J):
     def cover(n):
         az = math.degrees(math.atan2(abs(n.x), -n.y))
         el = math.degrees(math.asin(max(-1, min(1, n.z))))
-        line = 37 if az < 50 else (37 - (az - 50) * 0.95 if az < 84 else (4 if az < 104 else 4 - (az - 104) * 0.6))
+        line = 37 if az < 50 else (37 - (az - 50) * 0.95 if az < 84 else 4 - nape(az) * 38)
         return (el - line) / 4.0
-    head_patch(k, cover, 0.0125, hair, gloss=0.1)
+    head_patch(k, cover, 0.0125, hair, seg=96, gloss=0.1)
     head_patch(k, lambda n: (cover(n) - 0.6) / 7.0, 0.023, hair, gloss=0.1)
     def beard(n):
         az = math.degrees(math.atan2(abs(n.x), -n.y))

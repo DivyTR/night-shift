@@ -31,9 +31,18 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
+	_setup_look()
+	grab_focus.call_deferred()
+
+
+func _setup_look() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_bg = ImageTexture.create_from_image(paint_scene(true))
-	grab_focus.call_deferred()
+
+
+## Seconds from the stamp to being gone.
+func leave_time() -> float:
+	return 1.5
 
 
 ## Clocks in: stamps the card, then fades out and emits clocked_in.
@@ -51,7 +60,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	if _stamped_at >= 0.0 and not _done and _time - _stamped_at > 1.5:
+	if _stamped_at >= 0.0 and not _done and _time - _stamped_at > leave_time():
 		_done = true
 		clocked_in.emit()
 	queue_redraw()
@@ -69,11 +78,15 @@ func _to_canvas(p: Vector2) -> Vector2:
 	return (p - _offset()) / _scale()
 
 
+func _over_card(p: Vector2) -> bool:
+	return Rect2(CARD).has_point(_to_canvas(p))
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_hover = Rect2(CARD).has_point(_to_canvas(event.position))
+		_hover = _over_card(event.position)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Rect2(CARD).has_point(_to_canvas(event.position)):
+		if _over_card(event.position):
 			clock_in()
 			accept_event()
 	elif event is InputEventKey and event.pressed and not event.echo \

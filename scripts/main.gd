@@ -26,6 +26,7 @@ const Career := preload("res://scripts/case/career.gd")
 const WeekView := preload("res://scripts/ui/week_view.gd")
 const NightReview := preload("res://scripts/ui/night_review.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
+const TitleScreen3D := preload("res://scripts/ui/title_screen_3d.gd")
 const DesktopIcon := preload("res://scripts/ui/desktop_icon.gd")
 const Audio := preload("res://scripts/audio/audio.gd")
 const Settings := preload("res://scripts/case/settings.gd")
@@ -385,12 +386,14 @@ func is_debrief_visible() -> bool:
 
 func _build() -> void:
 	# The company wallpaper: the building at night, from the title screen, dimmed.
-	var painter := TitleScreen.new()
-	var wall_img := painter.paint_scene(false)
-	painter.free()
 	var wallpaper := TextureRect.new()
-	wallpaper.texture = ImageTexture.create_from_image(wall_img)
-	wallpaper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if Settings.look_3d:
+		wallpaper.texture = load("res://assets/3d/wallpaper.png")
+	else:
+		var painter := TitleScreen.new()
+		wallpaper.texture = ImageTexture.create_from_image(painter.paint_scene(false))
+		wallpaper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		painter.free()
 	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	wallpaper.modulate = Color(0.62, 0.64, 0.72)
@@ -548,7 +551,7 @@ func _build() -> void:
 	pause_menu.leave_requested.connect(func() -> void: get_tree().reload_current_scene())
 	add_child(pause_menu)
 	if show_title and not title_done:
-		title = TitleScreen.new()
+		title = TitleScreen3D.new() if Settings.look_3d else TitleScreen.new()
 		title.status_line = _title_status()
 		title.clocked_in.connect(_on_clocked_in)
 		add_child(title)

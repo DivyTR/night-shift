@@ -6,7 +6,7 @@ extends "res://scripts/room/office_room.gd"
 ## Places are Vector2(x, z): x along the room, z towards the camera, the back wall at -6.4.
 
 const Stage := preload("res://scripts/room3d/office_stage.gd")
-const Lens := preload("res://scripts/room3d/shaders/lens.gdshader")
+const StageView := preload("res://scripts/room3d/stage_view.gd")
 
 const WALK := 2.45  ## Metres a second.
 const BODY := 0.24  ## Your radius.
@@ -34,15 +34,9 @@ const MARKS := {
 	"server": Vector3(6.75, 1.5, -6.4), "plant": Vector3(9.42, 1.15, -2.95), "board": Vector3(7.9, 1.62, -6.35),
 	"lead": Vector3(8.96, 1.55, -6.4), "dev": Vector3(-3.5, 1.35, -4.6),
 }
-## Render quality steps for slow machines: scale, anti-aliasing.
-const QUALITY := [[1.0, Viewport.MSAA_4X], [0.85, Viewport.MSAA_2X], [0.7, Viewport.MSAA_2X], [0.55, Viewport.MSAA_DISABLED]]
-
-static var quality := 0  ## Index into QUALITY; drops when frames are slow and stays down.
-static var auto_quality := true
-
 var behind := Callable()  ## Says whether something covers the whole room (then it isn't drawn).
 var stage: Stage
-var _view: TextureRect
+var _view: StageView
 var _vel := Vector2.ZERO
 var _seated := false
 var _shown := START  # Where you're drawn: eases into and out of the chair.
@@ -55,8 +49,6 @@ var _mug_left := 0.0
 var _voice := 0.0
 var _speaker := ""
 var _steps := 0
-var _slow := 0.0
-var _frames := 0
 var _warm := 0
 
 
@@ -86,22 +78,19 @@ func _init() -> void:
 func _setup_look() -> void:
 	stage = Stage.new()
 	add_child(stage)
-	_view = TextureRect.new()
-	_view.texture = stage.get_texture()
-	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_view.stretch_mode = TextureRect.STRETCH_SCALE
-	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_view.show_behind_parent = true  # The prompts and the clock are drawn by the room itself.
-	var m := ShaderMaterial.new()
-	m.shader = Lens
-	_view.material = m
+	_view = StageView.new(stage)  # The prompts and the clock are drawn by the room itself.
 	add_child(_view)
 
 
 ## Nothing to paint: the stage's picture is already behind the room.
 func _draw_world() -> void:
 	pass
+
+
+## No prompts or clock while the camera is on its way in or out of the laptop.
+func _draw_hud() -> void:
+	if stage.diving() < 0.05:
+		super()
 
 
 func open_time() -> float:
@@ -207,13 +196,13 @@ func _process(delta: float) -> void:
 	super(delta)
 	if not on or stage == null:
 		return
-	_fit(delta)
+	_view.fit(delta)
 	_show_you(delta)
 	_show_dev(delta)
 	_show_room(delta)
 	_aim_camera()
 	# The corners stay dark only while there's a room to look at, not over the desktop.
-	(_view.material as ShaderMaterial).set_shader_parameter("vignette", 0.42 * (1.0 - stage.diving()))
+	_view.vignette(0.42 * (1.0 - stage.diving()))
 
 
 # --- Showing it --------------------------------------------------------------------------
@@ -382,22 +371,3 @@ func _prompt_anchor(id: String) -> Vector2:
 	return stage.on_screen(at) * size
 
 
-## The picture has as many pixels as the window shows (up to 1080p), fewer when this
-## machine can't keep up.
-func _fit(delta: float) -> void:
-	if auto_quality and delta > 0.0:
-		_slow += delta
-		_frames += 1
-		if _slow > 2.5:
-			if _frames / _slow < 38.0 and quality < QUALITY.size() - 1 and _frames > 8:
-				quality += 1
-			_slow = 0.0
-			_frames = 0
-	var k: float = get_viewport().get_stretch_transform().get_scale().x if get_viewport() is Window else 1.0
-	var px := size * k
-	px *= minf(1.0, 1920.0 / maxf(px.x, 1.0)) * float(QUALITY[quality][0])
-	var want := Vector2i(px.round()).max(Vector2i(64, 36))
-	if (want - stage.size).length() > 3.0:
-		stage.size = want
-	if stage.msaa_3d != QUALITY[quality][1]:
-		stage.msaa_3d = QUALITY[quality][1]
