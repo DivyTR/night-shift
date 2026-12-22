@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _setup_look() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_bg = ImageTexture.create_from_image(paint_scene(true))
+	_bg = ImageTexture.create_from_image(paint_scene())
 
 
 ## Seconds from the stamp to being gone.
@@ -232,8 +232,8 @@ func _draw_stamp(o: Vector2) -> void:
 
 # --- Background painting (once) -------------------------------------------------------
 
-## Paints the street scene. Without the title it doubles as the workstation's wallpaper.
-func paint_scene(with_title := true) -> Image:
+## Paints the street scene.
+func paint_scene() -> Image:
 	_rng.seed = 1210  # The same city every time.
 	_stars.clear()
 	var img := Image.create(VIEW.x, VIEW.y, false, Image.FORMAT_RGBA8)
@@ -244,8 +244,6 @@ func paint_scene(with_title := true) -> Image:
 	_paint_office(img)
 	_paint_warehouse(img)
 	_paint_street(img)
-	if not with_title:
-		return img
 	# Title: paper-white letters with a warm shadow, and the tagline.
 	var title := "NIGHT SHIFT"
 	var tw := Sprites.big_width(title, 2)

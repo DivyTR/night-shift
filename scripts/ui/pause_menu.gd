@@ -102,7 +102,7 @@ func setup() -> void:
 	_effects.toggled.connect(func(on: bool) -> void: Settings.screen_effects = on)
 	_settings_page.add_child(_effects)
 	_look = CheckBox.new()
-	_look.text = "3D office (off: pixel art, for slower computers). Changes from the next night."
+	_look.text = "Detailed graphics (off: a simpler pixel look, for slower computers). Changes from the next night."
 	_look.toggled.connect(func(on: bool) -> void: Settings.look_3d = on)
 	_settings_page.add_child(_look)
 	var done := Style.button("Done", true)

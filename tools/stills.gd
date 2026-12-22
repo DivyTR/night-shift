@@ -1,21 +1,12 @@
 extends SceneTree
-## Renders the pictures taken from the 3D models: the desktop's wallpaper and Morgan's photo.
+## Renders Morgan's photo for the review form from the 3D model.
 ##   godot --rendering-driver opengl3 --path . -s tools/stills.gd   (needs a display)
 
-const Street := preload("res://scripts/room3d/street_stage.gd")
 const Person := preload("res://scripts/room3d/person.gd")
 const OUT := "res://assets/3d/"
 
 
 func _initialize() -> void:
-	var street := Street.new()
-	street.size = Vector2i(1600, 900)
-	root.add_child(street)
-	await process_frame
-	street.time = 11.0
-	await _save(street, "wallpaper.png")
-	street.queue_free()
-
 	var photo := SubViewport.new()
 	photo.own_world_3d = true
 	photo.msaa_3d = Viewport.MSAA_4X

@@ -401,18 +401,11 @@ func is_debrief_visible() -> bool:
 # --- Layout ------------------------------------------------------------------------
 
 func _build() -> void:
-	# The company wallpaper: the building at night, from the title screen, dimmed.
+	# The laptop's wallpaper: something generic, from tools/wallpaper.py.
 	var wallpaper := TextureRect.new()
-	if Settings.look_3d:
-		wallpaper.texture = load("res://assets/3d/wallpaper.png")
-	else:
-		var painter := TitleScreen.new()
-		wallpaper.texture = ImageTexture.create_from_image(painter.paint_scene(false))
-		wallpaper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		painter.free()
+	wallpaper.texture = preload("res://assets/ui/wallpaper.png")
 	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	wallpaper.modulate = Color(0.62, 0.64, 0.72)
 	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(wallpaper)
 

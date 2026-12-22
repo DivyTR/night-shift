@@ -153,7 +153,7 @@ func interact() -> String:
 		"board":
 			board_requested.emit()
 		"window":
-			_say("", "The city is mostly asleep. Somewhere out there, someone is opening an email they shouldn't.")
+			_say("", _view_outside())
 		"wallboard":
 			_say("", "Open incidents: %d." % open_incidents if open_incidents > 0 else "Open incidents: none. Enjoy it while it lasts.")
 		"server":
@@ -344,6 +344,16 @@ func _prompt_anchor(id: String) -> Vector2:
 	var k := size.x / float(VIEW.x)
 	var lift := 52.0 if id == "dev" and dev.seated() else 44.0  # Above Dev's head at his desk.
 	return Vector2((spots[id].pos.x - _cam_x()) * k, (spots[id].pos.y - lift) * k)
+
+
+## What you see from the window, by the sky it's showing.
+func _view_outside() -> String:
+	var dawn := dawn_amount()
+	if dawn > 0.5:
+		return "The sun is coming up over the city. People are waking up and reaching for their inboxes. Nearly time to hand over."
+	if dawn > 0.0:
+		return "First light over the rooftops. Lights are coming on, one kitchen at a time, and the early buses are out."
+	return "The city is mostly asleep. Somewhere out there, someone is opening an email they shouldn't."
 
 
 ## How far into sunrise the window's sky is, 0-1: from first light at about 06:40 to

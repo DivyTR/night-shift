@@ -37,7 +37,7 @@ tuned stops firing, and a colleague you lock out remembers it the next night. Yo
 username, difficulty and clock are fixed for the week; *Start a new week* on the rota
 resets everything.
 
-1. **The office** (in 3D, or pixel art if you prefer: Settings, "3D office"): walk with WASD or the arrow keys and press **E** to use
+1. **The office** (in 3D, or pixel art if you turn off "Detailed graphics" in Settings): walk with WASD or the arrow keys and press **E** to use
    things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor (he
    works at the desk by the window, wanders off for coffee, and goes down for the 4 am
    trucks), the doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard

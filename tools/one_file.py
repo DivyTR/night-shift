@@ -18,7 +18,7 @@ PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Night Shift 3D preview</title>
+<title>Night Shift</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 html,body{margin:0;height:100%;background:#0b0e18;color:#efe7d3;font:17px/1.5 system-ui,sans-serif;overflow:hidden}
@@ -34,8 +34,8 @@ button:focus-visible{outline:3px solid #efe7d3;outline-offset:3px}
 <body>
 <canvas id="canvas" tabindex="0">Your browser does not support the canvas tag.</canvas>
 <div id="cover">
-  <h1>Night Shift, in 3D</h1>
-  <p>Walk with WASD or the arrow keys, press E to use things, Esc to pause. To compare with the pixel-art look, open Settings and turn "3D office" off; the change shows from the next night. Your save here is separate from the live game's.</p>
+  <h1>Night Shift</h1>
+  <p>Walk with WASD or the arrow keys, press E to use things, Esc to pause. Your save here is separate from the live game's.</p>
   <button id="play" disabled>Unpacking</button>
   <p id="note" role="status"></p>
 </div>
@@ -96,7 +96,7 @@ button:focus-visible{outline:3px solid #efe7d3;outline-offset:3px}
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "night-shift.html"
     street = io.BytesIO()
-    Image.open(ROOT / "assets/3d/wallpaper.png").convert("RGB").save(street, "JPEG", quality=84)
+    Image.open(ROOT / "assets/ui/wallpaper.png").convert("RGB").save(street, "JPEG", quality=84)
     names = ["index.wasm", "index.pck", "index.audio.worklet.js", "index.audio.position.worklet.js"]
     data = "\n".join('<script type="text/plain" id="file:%s">%s</script>' % (n, base64.b64encode(gzip.compress((WEB / n).read_bytes(), 9)).decode()) for n in names)
     engine = (WEB / "index.js").read_text().replace("</script", "<\\/script")

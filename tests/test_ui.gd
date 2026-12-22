@@ -658,8 +658,12 @@ func test_heavy_eyelids_and_nodding_off() -> void:
 func test_dawn_through_the_window() -> void:
 	await _load_main("standard", true)
 	check_eq(main.room.dawn_amount(), 0.0, "night at half two")
+	check(main.room._view_outside().contains("asleep"), "the city sleeps")
+	main.session.clock = 7.0 * 3600.0
+	check(main.room._view_outside().contains("First light"), "first light at seven")
 	main.session.clock = 8.3 * 3600.0
 	check(main.room.dawn_amount() > 0.8, "sunrise by twenty past eight")
+	check(main.room._view_outside().contains("sun is coming up"), "and the view says so")
 	main.room.queue_redraw()
 	await tree.process_frame
 

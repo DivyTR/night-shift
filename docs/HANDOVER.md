@@ -1,9 +1,8 @@
 # Handover: project state and memory
 
-Last updated: 22 Dec 2026. Release 1.0 (sprint 11: night 5, the attacker's clock, Contain now,
-the case board and case file, the "finished" ending, MITRE IDs verified) is on `main` and live.
-**The branch `3d-look` is a trial of a 3D office and title** ("The 3D look" below): the owner
-plays it, then it's either merged and tagged v1.0.0 or thrown away.
+Last updated: 22 Dec 2026, release 1.0.0: all five nights (sprint 11: night 5, the attacker's
+clock, Contain now, the case board and case file, the "finished" ending, MITRE IDs verified)
+and the 3D office and title, which the owner tried on a branch and kept.
 
 ## What this is
 
@@ -143,10 +142,10 @@ Pattern: UI is built in code, not `.tscn` files. Each UI script exposes small pu
 methods used by tests (`main.run_query`, `main.close_with`, `main.login.start_with`,
 `logs.pin_result_row`, `mail.open_message`, ...).
 
-### The 3D look (branch `3d-look`, a trial)
+### The 3D look
 
-Same game, same room logic, other picture. Settings, "3D office" (`Settings.look_3d`, default
-on) switches between this and the pixel art; both are complete and both are tested. The SIEM,
+Same game, same room logic, other picture. Settings, "Detailed graphics" (`Settings.look_3d`, default
+on; the owner wants no mention of "3D" inside the game) switches between this and the pixel art; both are complete and both are tested. The SIEM,
 mail, chat and paperwork stay flat on purpose: they're for reading.
 
 ```
@@ -161,7 +160,8 @@ scripts/room3d/shaders/           Light, film curve, room, people, screens, glas
 tools/blender/                    The models, made entirely by scripts with Blender 5.x as a Python module
                                   (`pip install bpy`): office.py, people.py, street.py, kit.py, props.py,
                                   lightbake.py. `office.py bake 2048 24` takes about 5 minutes on 4 cores.
-tools/stills.gd                   Renders the wallpaper and Morgan's photo from the models.
+tools/stills.gd                   Renders Morgan's photo from the model.
+tools/wallpaper.py                Paints the laptop's wallpaper (both looks): generic waves, not the title's street.
 tools/one_file.py                 Packs build/web into one HTML file that plays by double-clicking.
 assets/3d/                        What the scripts above produce. Rebake after changing a model's shape.
 ```

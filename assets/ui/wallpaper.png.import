@@ -2,28 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwip512kdkdrr"
-path="res://.godot/imported/wallpaper.png-22fba56ce1d0e3188c3fd10d45460d02.ctex"
+uid="uid://bvx17vd6g5vmu"
+path="res://.godot/imported/wallpaper.png-7dade60712dfd4eef46b66734c7ebb58.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/3d/wallpaper.png"
-dest_files=["res://.godot/imported/wallpaper.png-22fba56ce1d0e3188c3fd10d45460d02.ctex"]
+source_file="res://assets/ui/wallpaper.png"
+dest_files=["res://.godot/imported/wallpaper.png-7dade60712dfd4eef46b66734c7ebb58.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.88
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
