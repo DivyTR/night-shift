@@ -1,7 +1,9 @@
 # Handover: project state and memory
 
-Last updated: 20 Dec 2026, release 1.0 (sprint 11: night 5, the attacker's clock, Contain now,
-the case board and case file, the "finished" ending, MITRE IDs verified).
+Last updated: 22 Dec 2026. Release 1.0 (sprint 11: night 5, the attacker's clock, Contain now,
+the case board and case file, the "finished" ending, MITRE IDs verified) is on `main` and live.
+**The branch `3d-look` is a trial of a 3D office and title** ("The 3D look" below): the owner
+plays it, then it's either merged and tagged v1.0.0 or thrown away.
 
 ## What this is
 
@@ -140,6 +142,41 @@ tests/                          Own runner (no GUT); run via tests/run.sh
 Pattern: UI is built in code, not `.tscn` files. Each UI script exposes small public
 methods used by tests (`main.run_query`, `main.close_with`, `main.login.start_with`,
 `logs.pin_result_row`, `mail.open_message`, ...).
+
+### The 3D look (branch `3d-look`, a trial)
+
+Same game, same room logic, other picture. Settings, "3D office" (`Settings.look_3d`, default
+on) switches between this and the pixel art; both are complete and both are tested. The SIEM,
+mail, chat and paperwork stay flat on purpose: they're for reading.
+
+```
+scripts/room3d/office_room_3d.gd  The office: extends office_room.gd, works in metres (Vector2(x, z);
+                                  back wall z = -6.4), collisions, who does what, where the camera looks.
+scripts/room3d/office_stage.gd    The SubViewport: model, lamps, sky, doors, camera, the zoom into the laptop.
+scripts/room3d/office_screens.gd  Wallboard, clock, laptop and Dev's monitor, drawn into one live texture.
+scripts/room3d/person.gd          Animates a character in code: walking, sitting, typing, sipping, phoning.
+scripts/room3d/street_stage.gd    The title's street; scripts/ui/title_screen_3d.gd puts the title over it.
+scripts/room3d/stage_view.gd      Shows a stage full size; lowers resolution and smoothing if frames are slow.
+scripts/room3d/shaders/           Light, film curve, room, people, screens, glass, sky, wet road.
+tools/blender/                    The models, made entirely by scripts with Blender 5.x as a Python module
+                                  (`pip install bpy`): office.py, people.py, street.py, kit.py, props.py,
+                                  lightbake.py. `office.py bake 2048 24` takes about 5 minutes on 4 cores.
+tools/stills.gd                   Renders the wallpaper and Morgan's photo from the models.
+tools/one_file.py                 Packs build/web into one HTML file that plays by double-clicking.
+assets/3d/                        What the scripts above produce. Rebake after changing a model's shape.
+```
+
+- Light is baked per source into layers and mixed live, so lamps, dawn, the servers and alerts can
+  change without any real-time lights or shadows on the room. People are lit in their shader.
+- The Compatibility renderer crushes values under about 4% grey: shaders apply their own film curve
+  (`film.gdshaderinc`) and vertex colours are stored gamma-encoded.
+- Import settings matter for the download: textures lossy without mipmaps, models without LODs,
+  tangents or shadow meshes. The whole look adds about 4.5 MB to the 2 MB pack.
+- `main.gd` `_skip_covered()` stops drawing whatever the title or the office fully covers.
+- Keep `build/.gdignore` locally, or Godot imports the exported PNGs and ships them again.
+- **Not verified:** frame rate on a real graphics card (there is none in the cloud: Chromium's
+  software renderer gave 12.5 fps on the title at 1280x720, where the pixel title of 1.0 gave 11),
+  Safari and Firefox, phones.
 
 ### NQL (Night Shift Query Language)
 

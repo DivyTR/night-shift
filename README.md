@@ -37,7 +37,7 @@ tuned stops firing, and a colleague you lock out remembers it the next night. Yo
 username, difficulty and clock are fixed for the week; *Start a new week* on the rota
 resets everything.
 
-1. **The office** (pixel art): walk with WASD or the arrow keys and press **E** to use
+1. **The office** (in 3D, or pixel art if you prefer: Settings, "3D office"): walk with WASD or the arrow keys and press **E** to use
    things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor (he
    works at the desk by the window, wanders off for coffee, and goes down for the 4 am
    trucks), the doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard
@@ -193,6 +193,8 @@ add `| where Column == value` to the query, or press P to pin the row as evidenc
 
 ```
 scenes/main.tscn            Main scene (the desktop is built in scripts/main.gd)
+scripts/room3d/              3D office, title street, people and shaders
+tools/blender/               Scripts that model and light the 3D scenes
 scripts/room/                Pixel-art office (office_room.gd) and its sprites and pixel font
 scripts/ui/                 SIEM pages (incidents, logs, close dialog, debrief), the rota, Morgan's
                             review, the case board and case file, style
