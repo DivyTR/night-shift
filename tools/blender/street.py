@@ -386,7 +386,6 @@ def make(px=0, samples=24):
     for n in LOOSE:
         obs[n].data.materials.append(bpy.data.materials.new(n))
         obs[n].hide_render = True
-    export([ob] + [obs[n] for n in LOOSE], OUT / "street.glb")
     if px:
         setup_cycles(samples)
         img = denoise(bake(ob, px, lights())["light"])
@@ -394,6 +393,13 @@ def make(px=0, samples=24):
         tmp.mkdir(parents=True, exist_ok=True)
         np.save(tmp / "street.npy", img)
         pack(OUT / "street_light.png", img)
+    # The ground is its own mesh: the mirrored street under it doesn't need one.
+    activate(ob)
+    bpy.ops.mesh.separate(type="MATERIAL")
+    parts = list(bpy.context.selected_objects)
+    for p in parts:
+        p.name = p.data.name = p.data.materials[0].name if len(p.data.materials) == 1 else p.material_slots[p.data.polygons[0].material_index].material.name
+    export(parts + [obs[n] for n in LOOSE], OUT / "street.glb")
 
 
 if __name__ == "__main__":

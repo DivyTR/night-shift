@@ -11,8 +11,11 @@ static var quality := 0  ## Index into QUALITY; drops when frames are slow and s
 static var auto_quality := true
 
 var stage: SubViewport
-var _slow := 0.0
+var _time := 0.0  # The stretch of frames being judged: how long, how many, how many too slow.
 var _frames := 0
+var _late := 0
+var _rate_before := 0.0  # Frames per second before the last step down, 0 when there wasn't one.
+var _step := 0
 
 
 func _init(p_stage: SubViewport) -> void:
@@ -34,14 +37,7 @@ func vignette(v: float) -> void:
 
 ## Call every frame it's seen: matches the picture to the window, and the quality to the speed.
 func fit(delta: float) -> void:
-	if auto_quality and delta > 0.0:
-		_slow += delta
-		_frames += 1
-		if _slow > 2.5:
-			if _frames / _slow < 38.0 and quality < QUALITY.size() - 1 and _frames > 8:
-				quality += 1
-			_slow = 0.0
-			_frames = 0
+	_judge(delta)
 	var k: float = get_viewport().get_stretch_transform().get_scale().x if get_viewport() is Window else 1.0
 	var px := (get_parent() as Control).size * k
 	px *= minf(1.0, WIDEST / maxf(px.x, 1.0)) * float(QUALITY[quality][0])
@@ -50,3 +46,31 @@ func fit(delta: float) -> void:
 		stage.size = want
 	if stage.msaa_3d != QUALITY[quality][1]:
 		stage.msaa_3d = QUALITY[quality][1]
+
+
+## Every few seconds, steps the quality down if most frames were slow: a hiccup while loading
+## doesn't count. If that didn't help (a screen that only runs at 30 a second, say), it goes
+## back up and leaves it there.
+func _judge(delta: float) -> void:
+	if not auto_quality or delta <= 0.0:
+		return
+	_time += delta
+	_frames += 1
+	if delta > 1.0 / 38.0:
+		_late += 1
+	if _time < 2.5 or _frames < 5:
+		return
+	var rate := _frames / _time
+	var slow := _late > _frames * 0.6
+	_time = 0.0
+	_frames = 0
+	_late = 0
+	if _rate_before > 0.0 and slow and rate < _rate_before * 1.1:
+		quality -= _step
+		auto_quality = false
+		return
+	_rate_before = 0.0
+	if slow and quality < QUALITY.size() - 1:
+		_step = mini(1 if rate > 20.0 else 2, QUALITY.size() - 1 - quality)
+		_rate_before = rate
+		quality += _step

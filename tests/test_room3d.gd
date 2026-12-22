@@ -2,6 +2,7 @@ extends "res://tests/test_base.gd"
 ## The 3D office: you can walk to everything in it, furniture stops you, and people go
 ## round things rather than through them.
 
+const StageView := preload("res://scripts/room3d/stage_view.gd")
 const Room := preload("res://scripts/room3d/office_room_3d.gd")
 const Person := preload("res://scripts/room3d/person.gd")
 const STEP := 0.12
@@ -128,3 +129,28 @@ func test_feet_stay_on_the_floor() -> void:
 	check(low > 0.05, "ankles stay above the floor: %.3f" % low)
 	check(slid < 0.012, "a planted foot moves less than 12 mm a frame: %.4f" % slid)
 	p.queue_free()
+
+
+## Runs a view at the given frame times, over and over, and returns the quality step it ends on.
+func _quality_after(secs: float, frame: Callable) -> int:
+	StageView.quality = 0
+	StageView.auto_quality = true
+	var view := StageView.new(SubViewport.new())
+	var t := 0.0
+	while t < secs:
+		var d: float = frame.call(t)
+		view._judge(d)
+		t += d
+	var got := StageView.quality
+	view.stage.free()
+	view.free()
+	StageView.quality = 0
+	StageView.auto_quality = true
+	return got
+
+
+func test_quality_follows_the_machine() -> void:
+	check_eq(_quality_after(20.0, func(_t: float) -> float: return 0.016), 0, "a fast computer keeps full quality")
+	check_eq(_quality_after(20.0, func(t: float) -> float: return 1.8 if t < 0.5 else 0.016), 0, "a hiccup while loading doesn't lower it")
+	check_eq(_quality_after(20.0, func(_t: float) -> float: return 0.033), 0, "a 30 Hz screen gets it back, since lowering didn't help")
+	check(_quality_after(20.0, func(_t: float) -> float: return 0.2 / (1.0 + StageView.quality)) == 3, "a slow computer goes to the lowest step")

@@ -120,6 +120,25 @@ func test_title_screen_clocks_in_to_the_rota() -> void:
 	check(MainScript.title_done, "the title isn't shown again this session")
 
 
+func test_no_walking_behind_the_rota() -> void:
+	await _load_main()
+	var from: Vector2 = main.room.player
+	var key := InputEventKey.new()
+	key.keycode = KEY_D
+	key.physical_keycode = KEY_D
+	key.pressed = true
+	Input.parse_input_event(key)
+	await tree.create_timer(0.3).timeout
+	check_eq(main.room.player, from, "keys pressed on the rota don't move you in the office behind it")
+	main.begin_night()
+	await tree.create_timer(0.3).timeout
+	check(main.room.player.x > from.x, "and they do once you're in it")
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await tree.process_frame
+
+
 func test_starts_with_the_rota() -> void:
 	await _load_main()
 	check(main.week.visible, "the night rota is shown first")

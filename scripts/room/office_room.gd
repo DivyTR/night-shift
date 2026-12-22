@@ -35,6 +35,7 @@ var _walk := 0.0
 var _moving := false
 var _step_timer := 0.0
 var paused := false  ## The pause menu is open: nobody moves.
+var covered := Callable()  ## Says whether another screen (the rota, the case board) has the keys.
 var _time := 0.0
 var _opening := false
 var _bg: ImageTexture
@@ -265,7 +266,7 @@ func _process(delta: float) -> void:
 			_alert_beeps = due
 			Audio.play("beep", 1.3)
 	var dir := Vector2.ZERO
-	if not _opening and not _talking and not paused:
+	if not _opening and not _talking and not paused and not (covered.is_valid() and covered.call()):
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 			dir.x -= 1
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):

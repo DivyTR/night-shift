@@ -69,6 +69,7 @@ var phone := Phone.new()
 var chat_app: ChatApp
 var entity_card: EntityCard
 var room: OfficeRoom
+var _covered := 0  # How many of the first children aren't drawn: see _skip_covered.
 var week: WeekView
 var review: NightReview
 var eyelids: Eyelids
@@ -150,6 +151,7 @@ func _night_to_load() -> int:
 
 
 func _process(delta: float) -> void:
+	_skip_covered()
 	if not started:
 		return
 	session.advance(delta)
@@ -178,6 +180,20 @@ func _process(delta: float) -> void:
 			Style.RED if session.is_tired() else (Style.AMBER if session.focus < 50 else Style.MUTED))
 		if session.focus < 50:
 			tip("focus")
+
+
+## Doesn't draw what the title screen or the office covers completely: with the whole desktop
+## under them, that's most of the work on a weak graphics card. Nothing's `visible` changes.
+func _skip_covered() -> void:
+	var top: Control = title if title != null and is_instance_valid(title) else room
+	var below := top.get_index() if top.visible and top.modulate.a >= 1.0 else 0
+	if below == _covered:
+		return
+	_covered = below
+	for i in get_child_count():
+		var c := get_child(i) as Control
+		if c:
+			RenderingServer.canvas_item_set_visible(c.get_canvas_item(), c.visible and i >= below)
 
 
 # --- Public API (used by tests) ---------------------------------------------------
@@ -492,6 +508,8 @@ func _build() -> void:
 		room = room_3d
 	else:
 		room = OfficeRoom.new()
+	room.covered = func() -> bool: return week.visible or review.visible or case_board.visible or case_file.visible \
+		or (title != null and is_instance_valid(title))
 	room.setup(session)
 	room.night_label = "%s %d, %s" % ["Practice: night" if practice else "Night", int(session.data.get("night", 1)),
 		str(session.data.get("date_label", ""))]

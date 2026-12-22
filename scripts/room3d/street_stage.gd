@@ -65,21 +65,19 @@ func _ready() -> void:
 		if flip:  # What the puddles show.
 			model.transform = Transform3D(Basis.from_scale(Vector3(1, -1, 1)), Vector3(0, -0.2, 0))
 		add_child(model)
-		var street := model.get_node("street") as MeshInstance3D
-		for i in street.mesh.get_surface_count():
-			var kind := str(street.mesh.surface_get_material(i).resource_name)
+		for kind: String in ["static", "brick", "floor"]:
+			var mesh := model.get_node("street_" + kind) as MeshInstance3D
+			if kind == "floor" and flip:
+				mesh.queue_free()
+				continue
 			var m := ShaderMaterial.new()
-			if kind.ends_with("floor"):
-				m.shader = RoadShader
-				if not flip:
-					_road = m
-			else:
-				m.shader = StreetShader
-				m.set_shader_parameter("surface", 1 if kind.ends_with("brick") else 0)
+			m.shader = RoadShader if kind == "floor" else StreetShader
 			m.set_shader_parameter("t_light", light)
-			street.set_surface_override_material(i, m)
-		if flip:
-			_hide_floor(street)
+			if kind == "floor":
+				_road = m
+			else:
+				m.set_shader_parameter("surface", 1 if kind == "brick" else 0)
+			mesh.material_override = m
 		for part: Array in [["glow_lamps", _lamp_glow], ["glow_sign", _sign], ["glow_rooms", rooms], ["car", metal], ["truck", metal], ["car_glow", tail], ["truck_glow", tail]]:
 			(model.get_node(part[0]) as MeshInstance3D).material_override = part[1]
 		for id: String in ["car", "truck"]:
@@ -93,16 +91,6 @@ func _ready() -> void:
 	_halo(Vector3(12.7, 2.2, -2.6), Vector2(9.0, 7.0), Vector2(0.3, 0.3), Color(1.0, 0.7, 0.4) * 0.09)
 	_make_you()
 	_move()
-
-
-## The mirrored copy needs no ground of its own.
-func _hide_floor(street: MeshInstance3D) -> void:
-	var none := ShaderMaterial.new()
-	none.shader = Shader.new()
-	none.shader.code = "shader_type spatial;\nrender_mode unshaded;\nvoid fragment() { discard; }"
-	for i in street.mesh.get_surface_count():
-		if str(street.mesh.surface_get_material(i).resource_name).ends_with("floor"):
-			street.set_surface_override_material(i, none)
 
 
 func _glow(power: float) -> ShaderMaterial:
