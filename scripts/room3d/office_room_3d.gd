@@ -3,10 +3,16 @@ extends "res://scripts/room/office_room.gd"
 ## alerts, Dev's night) is the base room's; this moves people around a real floor, in
 ## metres, and shows it through a stage (office_stage.gd) with a camera that follows you.
 ##
+## In first person (Settings) the same room is seen through your own eyes: first_person.gd
+## has the view, and you use what you're facing. Then the half of the room behind the other
+## camera is there too, as far as the lift at z = 2.4.
+##
 ## Places are Vector2(x, z): x along the room, z towards the camera, the back wall at -6.4.
 
 const Stage := preload("res://scripts/room3d/office_stage.gd")
 const StageView := preload("res://scripts/room3d/stage_view.gd")
+const Eyes := preload("res://scripts/room3d/first_person.gd")
+const Settings := preload("res://scripts/case/settings.gd")
 
 const WALK := 2.45  ## Metres a second.
 const BODY := 0.24  ## Your radius.
@@ -15,6 +21,8 @@ const SEAT := Vector2(0.7, -3.86)
 const DEV_SEAT := Vector2(-3.565, -4.6)
 const DEV_FACES := 1.186  ## His chair's turn: towards his desk, half to the camera.
 const FLOOR := Rect2(-9.62, -6.05, 19.24, 6.9)
+const WHOLE_FLOOR := Rect2(-9.62, -6.05, 19.24, 8.15)  ## In first person: up to the front wall.
+const LIFT := Vector2(-0.6, 1.35)  ## In first person you start here, just out of the lift.
 ## Furniture you walk around: middle, half size, turn in degrees (or a radius).
 const BLOCKS := [
 	[Vector2(0.7, -4.5), Vector2(0.9, 0.41), 0.0], [Vector2(0.7, -3.86), 0.27],
@@ -26,15 +34,32 @@ const BLOCKS := [
 	[Vector2(9.42, -2.95), 0.24], [Vector2(-1.65, -5.5), Vector2(0.27, 0.22), 8.0], [Vector2(-1.18, -5.65), Vector2(0.18, 0.18), 0.0],
 	[Vector2(-4.6, -0.42), Vector2(1.0, 0.44), 0.0], [Vector2(-4.45, -1.58), 0.42], [Vector2(7.5, -0.6), Vector2(0.66, 0.55), -7.0],
 	[Vector2(1.88, -4.65), 0.13], [Vector2(6.4, -2.45), 0.13], [Vector2(-3.65, -6.3), Vector2(1.9, 0.16), 0.0],
+	# By the front wall: the drinks machine, lockers, shelf, plant, bin and boxes.
+	[Vector2(3.1, 1.97), Vector2(0.49, 0.41), 0.0], [Vector2(6.33, 2.15), Vector2(1.45, 0.27), 0.0],
+	[Vector2(-8.0, 2.22), Vector2(0.87, 0.19), 0.0], [Vector2(4.22, 2.04), 0.2], [Vector2(1.95, 2.2), 0.17],
+	[Vector2(9.35, 1.85), Vector2(0.27, 0.25), -8.0],
 ]
+## In first person your chair is square, so walking up to it stops you there, facing the laptop,
+## instead of sending you round it.
+const CHAIR := [Vector2(0.7, -3.75), Vector2(0.36, 0.4), 0.0]
 ## Where each prompt points, and where you look while using the thing.
 const MARKS := {
 	"coffee": Vector3(-9.6, 1.35, -6.1), "fridge": Vector3(-6.95, 1.35, -5.75), "window": Vector3(-4.9, 1.75, -6.4),
 	"laptop": Vector3(0.7, 1.08, -4.5), "deskphone": Vector3(0.13, 0.86, -4.55), "wallboard": Vector3(2.72, 2.2, -6.3),
 	"server": Vector3(6.75, 1.5, -6.4), "plant": Vector3(9.42, 1.15, -2.95), "board": Vector3(7.9, 1.62, -6.35),
 	"lead": Vector3(8.96, 1.55, -6.4), "dev": Vector3(-3.5, 1.35, -4.6),
+	"lift": Vector3(-0.6, 1.4, 2.4), "drinks": Vector3(3.1, 1.25, 1.6), "whiteboard": Vector3(-4.2, 1.6, 2.4),
+}
+## What's in the half of the room you only see in first person.
+const FRONT_SPOTS := {
+	"lift": {"pos": Vector2(-0.6, 1.6), "reach": Vector2(0.6, 0.6), "prompt": "Call the lift"},
+	"drinks": {"pos": Vector2(3.1, 1.1), "reach": Vector2(0.6, 0.5), "prompt": "Buy a drink"},
+	"whiteboard": {"pos": Vector2(-4.2, 1.3), "reach": Vector2(1.0, 0.8), "prompt": "Read the whiteboard"},
 }
 var behind := Callable()  ## Says whether something covers the whole room (then it isn't drawn).
+var before_use := Callable()  ## Returns true if E or a click did something else first (put a tip away).
+var eyes := Eyes.new()
+var first_person := false
 var stage: Stage
 var _view: StageView
 var _vel := Vector2.ZERO
@@ -68,7 +93,7 @@ func _init() -> void:
 		"board": {"pos": Vector2(7.85, -5.8), "reach": Vector2(0.5, 0.5), "prompt": "Look at the case board"},
 		"lead": {"pos": Vector2(8.95, -5.7), "reach": Vector2(0.55, 0.6), "prompt": "Shift lead's office"},
 	}
-	dev.places = {"desk": DEV_SEAT, "coffee": Vector2(-8.9, -5.45), "window": Vector2(-5.0, -5.75), "exit": Vector2(-10.9, -2.15)}
+	dev.places = {"desk": DEV_SEAT, "coffee": Vector2(-8.9, -5.45), "window": Vector2(-5.0, -5.75), "exit": Vector2(-11.9, -2.15)}  # Out on the landing, behind the doors.
 	dev.speed = 1.25
 	dev.via = Vector2(-4.25, -3.7)
 	dev.pos = DEV_SEAT
@@ -80,6 +105,65 @@ func _setup_look() -> void:
 	add_child(stage)
 	_view = StageView.new(stage)  # The prompts and the clock are drawn by the room itself.
 	add_child(_view)
+	if Settings.first_person:
+		player = LIFT
+		_shown = LIFT
+		_see_through_eyes(true)
+		eyes.face(_eye(), Vector3(0.9, 1.15, -6.4))
+
+
+## Changes between your own eyes and the camera that follows you, wherever you are.
+func _see_through_eyes(on: bool) -> void:
+	first_person = on
+	stage.look_through_eyes(on)
+	for id: String in FRONT_SPOTS:
+		if on:
+			spots[id] = (FRONT_SPOTS[id] as Dictionary).duplicate()
+		else:
+			spots.erase(id)
+	if on:
+		eyes.yaw = wrapf(_heading - PI, -PI, PI)
+		eyes.pitch = -0.05
+	else:
+		player = _keep_clear(player)
+		eyes.hold_pointer(false)
+
+
+## Where your eyes are.
+func _eye() -> Vector3:
+	var ahead := eyes.way(Vector2.UP) * 0.07
+	return Vector3(_shown.x + ahead.x, eyes.height, _shown.y + ahead.y)
+
+
+## Puts you by a spot, looking at it (tests).
+func stand_at(id: String) -> void:
+	if not first_person:
+		super(id)
+		return
+	_show_dev(0.0)  # In case nobody has drawn a frame yet.
+	player = _keep_clear((spots[id].pos as Vector2) + (Vector2(-0.45, 0.75) if id == "dev" else Vector2.ZERO))
+	_shown = player
+	_seated = false
+	eyes.height = Eyes.STANDING
+	eyes.face(_eye(), _mark(id))
+	eyes.face(_eye(), _mark(id))  # Again: turning moves your eyes a little.
+
+
+func _mark(id: String) -> Vector3:
+	if id == "dev":
+		return stage.dev.head_position()
+	return Vector3(-4.6, 1.45, -6.4) if id == "window" else MARKS[id] as Vector3
+
+
+## In first person, what you're facing and can reach.
+func current_spot() -> String:
+	if not first_person:
+		return super()
+	var things := {}
+	for id: String in spots:
+		if (spots[id].pos as Vector2).x > -900.0:
+			things[id] = _mark(id)
+	return eyes.target(_eye(), things)
 
 
 ## Nothing to paint: the stage's picture is already behind the room.
@@ -89,8 +173,26 @@ func _draw_world() -> void:
 
 ## No prompts or clock while the camera is on its way in or out of the laptop.
 func _draw_hud() -> void:
-	if stage.diving() < 0.05:
-		super()
+	if stage.diving() >= 0.05:
+		return
+	super()
+	if not first_person or _talking or _opening:
+		return
+	var c := (size / 2.0).round()
+	if current_spot() != "":
+		draw_arc(c, 7.0, 0.0, TAU, 32, Color(Style.SODIUM, 0.95), 2.0, true)
+	draw_circle(c, 2.4, Color(0, 0, 0, 0.45))
+	draw_circle(c, 1.6, Color(1, 1, 1, 0.9))
+	if _free() and not eyes.has_pointer() and DisplayServer.get_name() != "headless":
+		var f := Style.font("ui_bold")
+		var t := "Click to look around with the mouse"
+		draw_string(f, Vector2(0, size.y - 128), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color(1, 1, 1, 0.85))
+
+
+func _how_to_move() -> String:
+	if not first_person:
+		return super()
+	return "WASD to walk, mouse or left and right arrows to look.   E or click to use what you're facing."
 
 
 func open_time() -> float:
@@ -110,6 +212,8 @@ func reset_after_laptop() -> void:
 	_using = ""
 	player = spots.laptop.pos
 	_shown = SEAT
+	eyes.height = Eyes.SITTING
+	eyes.face(Vector3(SEAT.x, Eyes.SITTING, SEAT.y), Vector3(0.7, 1.16, -4.9))
 	stage.pull_back(1.25)
 
 
@@ -118,7 +222,16 @@ func show_on_laptop(desktop: Texture2D) -> void:
 
 
 func interact() -> String:
+	if first_person and not _opening and not _talking and before_use.is_valid() and before_use.call():
+		return ""
 	var id := super()
+	match id:
+		"lift":
+			_say("", "It's on its way down with nobody in it. You're here until half past eight.")
+		"drinks":
+			_say("", "It takes exact change. You have a badge, a pen and a bus ticket.")
+		"whiteboard":
+			_say("", "The evening shift's handover. Someone has drawn the network from memory, and given up in the middle.")
 	if id == "" or id == "laptop":
 		return id
 	_using = id
@@ -152,17 +265,59 @@ func _move(dir: Vector2, delta: float) -> void:
 	if _moving:
 		_seated = false
 		_using = ""
+	if first_person:
+		dir = eyes.way(dir)
 	_vel = _vel.lerp(dir * WALK, 1.0 - exp(-14.0 * delta))
 	if _vel.length() < 0.05:
 		_vel = Vector2.ZERO
 		return
-	player = _keep_clear(player + _vel * delta)
+	# In small steps, or a slow computer walks you into things and out of their far side.
+	var steps := ceili(_vel.length() * delta / 0.06)
+	for i in steps:
+		var to := _keep_clear(player + _vel * delta / steps)
+		if first_person and _against_chair(to) and absf(_vel.x) < -0.5 * _vel.y:
+			to.x = player.x  # Head-on into your own chair: stop, don't slide along it.
+		player = to
+
+
+func _against_chair(p: Vector2) -> bool:
+	var q := p - (CHAIR[0] as Vector2)
+	var h := (CHAIR[1] as Vector2) + Vector2(BODY, BODY)
+	return absf(q.x) < h.x and absf(q.y - h.y) < 0.01
+
+
+## In first person the left and right arrows turn you instead.
+func _walk_keys(delta: float) -> Vector2:
+	if not first_person:
+		return super(delta)
+	var held := func(k: Key) -> float: return 1.0 if Input.is_key_pressed(k) else 0.0
+	eyes.turn_by_keys(held.call(KEY_RIGHT) - held.call(KEY_LEFT), delta)
+	return Vector2(held.call(KEY_D) - held.call(KEY_A),
+		maxf(held.call(KEY_S), held.call(KEY_DOWN)) - maxf(held.call(KEY_W), held.call(KEY_UP)))
+
+
+func _input(event: InputEvent) -> void:
+	if not first_person or not is_visible_in_tree() or not _free() or not eyes.has_pointer():
+		return
+	if event is InputEventMouseMotion:
+		eyes.mouse_moved(event.screen_relative)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			interact()
+		get_viewport().set_input_as_handled()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if first_person and _free() and event is InputEventMouseButton and event.pressed:
+		eyes.grab()
+	super(event)
 
 
 ## Pushes a place out of the furniture and back inside the walls, so you slide along things.
 func _keep_clear(p: Vector2) -> Vector2:
 	for i in 2:
-		for b: Array in BLOCKS:
+		for b: Array in (BLOCKS + [CHAIR] if first_person else BLOCKS):
 			if b[1] is Vector2:
 				var a := deg_to_rad(-b[2])  # The plan is mirrored: z runs the other way.
 				var q := (p - (b[0] as Vector2)).rotated(-a)
@@ -177,7 +332,8 @@ func _keep_clear(p: Vector2) -> Vector2:
 				p = _keep_off(p, b[0], float(b[1]) + BODY)
 		if dev.present() and not dev.seated():
 			p = _keep_off(p, dev.pos, 0.46)
-		p = p.clamp(FLOOR.position, FLOOR.end)
+		var room := WHOLE_FLOOR if first_person else FLOOR
+		p = p.clamp(room.position, room.end)
 	return p
 
 
@@ -193,7 +349,11 @@ func _process(delta: float) -> void:
 	if stage:
 		stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		stage.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	if stage and Settings.first_person != first_person:
+		_see_through_eyes(Settings.first_person)
 	super(delta)
+	if first_person and eyes.hold_pointer(is_visible_in_tree() and _free()):
+		pause_wanted.emit()
 	if not on or stage == null:
 		return
 	_view.fit(delta)
@@ -201,6 +361,8 @@ func _process(delta: float) -> void:
 	_show_dev(delta)
 	_show_room(delta)
 	_aim_camera()
+	if first_person:
+		_look(delta)
 	# The corners stay dark only while there's a room to look at, not over the desktop.
 	_view.vignette(0.42 * (1.0 - stage.diving()))
 
@@ -249,6 +411,10 @@ func _show_you(delta: float) -> void:
 	stage.show_mug("player", _mug_left > 0.0 and _act_left <= 0.0 and not _seated and _using != "deskphone")
 	stage.phone_held = _using == "deskphone" and _talking
 	p.talking = false
+	if first_person and not _seated:
+		turn = eyes.yaw + PI
+		_heading = turn
+		p.look = null
 	_heading = lerp_angle(_heading, turn, 1.0 - exp(-11.0 * delta))
 	p.rotation.y = _heading
 	if p.steps != _steps:
@@ -266,7 +432,9 @@ func _show_dev(delta: float) -> void:
 	_voice = maxf(_voice - delta, 0.0)
 	stage.show_mug("dev", dev.carrying_mug and dev.present())
 	stage.show_mug("dev_desk", dev.mug_on_desk)
-	stage.doors = lerpf(stage.doors, 1.0 if dev.present() and dev.pos.x < -8.6 and absf(dev.pos.y + 2.15) < 0.6 else 0.0, 1.0 - exp(-5.0 * delta))
+	# The warehouse doors open for him and are shut again before he's gone from the landing.
+	var in_doorway := dev.present() and dev.pos.x < -8.6 and dev.pos.x > -10.9 and absf(dev.pos.y + 2.15) < 0.6
+	stage.doors = lerpf(stage.doors, 1.0 if in_doorway else 0.0, 1.0 - exp(-5.0 * delta))
 	if not dev.present():
 		_dev_shown = dev.pos
 		return
@@ -362,7 +530,21 @@ func _aim_camera() -> void:
 		stage.aim_from = Vector3(clampf(mid.x, -8.4, 8.4), 2.5, mid.z + 5.2)
 
 
+## Your own view: it turns to whoever or whatever you're dealing with, and it's yours
+## again as soon as that's over.
+func _look(delta: float) -> void:
+	if _talking and _using != "" and _using != "deskphone":
+		eyes.ease_to(_eye(), _mark(_using), 0.16)
+	elif not _talking:
+		eyes.let_go()
+	eyes.update(delta, _seated)
+	stage.eye = Transform3D(eyes.basis(), _eye())
+	stage.eye_fov = Settings.fov
+
+
 func _prompt_anchor(id: String) -> Vector2:
+	if first_person:
+		return size / 2.0 + Vector2(0, 62)
 	var at: Vector3 = MARKS[id] + Vector3(0, 0.12, 0)
 	if id == "dev":
 		at = stage.dev.head_position() + Vector3(0, 0.3, 0)

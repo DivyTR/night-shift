@@ -2,6 +2,8 @@
 
     python office.py build        geometry only -> assets/3d/office.glb
     python office.py bake [px] [samples]   also bakes the light layers
+                                          (always all of them: the unwrap comes out different
+                                          every time, so old layers never fit a new model)
     python office.py preview out.png       a quick Cycles render from the game camera
 
 Needs Blender's Python module (pip install bpy numpy pillow). The light is baked in
@@ -18,6 +20,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import front as F  # noqa: E402
 import props as P  # noqa: E402
 from kit import Kit, activate, reset, weighted_normals  # noqa: E402
 from lightbake import bake, cull, denoise, export, pack, unwrap  # noqa: E402
@@ -473,6 +476,7 @@ def build(k):
     dev_desk(k)
     day_desk(k)
     corners(k)
+    F.build(k, H)
     with k.at(DESK[0], DESK[1] - 0.25, 2.32):
         P.pendant(k, 3.0, "#c9822e")
     with k.at(DEV_DESK[0] + 0.1, DEV_DESK[1] - 0.1, 2.36):
@@ -566,6 +570,9 @@ def lights():
             point("doors", (7.3, 4.1, 2.44), 46, soft),
             area("strip", (-8.65, BACK - 0.2, 1.6), (2.4, 0.04), 16, cool),
             area("fill", (0.0, -1.6, 5.2), (17.0, 2.0), 150, (0.82, 0.86, 1.0), (38, 0, 0)),
+            point("lobby", (F.LIFT[0], -1.35, 2.9), 48, soft),
+            area("fill_front", (0.0, 2.4, 5.2), (18.0, 2.0), 95, (1.0, 0.9, 0.78), (-42, 0, 0)),
+            point("landing", (-11.6, 2.15, 2.5), 22, soft, 0.15),
             spot("desklamp", (x + 0.74 - 0.155, y + 0.22, 0.75 + 0.385), 5, warm, 120, 0.8, 0.03, (0, 22, 0)),
         ],
         "laptop": [area("lap", (x, y + 0.055, 0.89), (0.32, 0.19), 3.2, white, (72, 0, 0))],
@@ -576,7 +583,9 @@ def lights():
         "dawn": [area("dsky", (wx, BACK + 0.6, wz + 0.4), (5.0, 2.6), 110, white, (72, 0, 0)),
                  spot("sun", (wx + 5.4, BACK + 9.0, 4.4), 26000, white, 34, 0.25, 0.14, (0, 0, 0))],
         "servers": [area("racks", ((SERVER[0] + SERVER[1]) / 2, BACK + SERVER_DEEP - 1.02, 1.1), (1.9, 1.8), 14, white, (90, 0, 0)),
-                    area("top", ((SERVER[0] + SERVER[1]) / 2, BACK + 1.0, 2.8), (1.2, 0.5), 12, white, (0, 0, 0))],
+                    area("top", ((SERVER[0] + SERVER[1]) / 2, BACK + 1.0, 2.8), (1.2, 0.5), 12, white, (0, 0, 0)),
+                    # The drinks machine never sleeps either.
+                    area("drinks", (F.MACHINE[0] + 0.1, F.FRONT + 0.86, 1.1), (0.7, 1.3), 6, white, (-90, 0, 0))],
     }
     from mathutils import Matrix, Vector
     a = math.radians(DEV_DESK[2])
@@ -635,9 +644,10 @@ def setup_cycles(samples):
 
 
 MERGED = ("static", "floor", "water")  # One mesh, one atlas; a material slot each.
-MOVING = ("glass", "glow_lamps", "glow_always", "glow_text", "handset", "leaf_0", "leaf_1")
+MOVING = ("glass", "glow_lamps", "glow_always", "glow_text", "glow_front", "glow_front_lamps", "handset", "leaf_0", "leaf_1")
 SOLID = ("handset", "leaf_0", "leaf_1")
-LAYERS = MERGED + MOVING
+FRONT = ("front", "ceiling")  # The half behind the wide view's camera: a mesh and an atlas of its own.
+LAYERS = MERGED + FRONT + MOVING
 
 
 def make_objects():
@@ -647,24 +657,43 @@ def make_objects():
     obs = {}
     for name in LAYERS:
         obs[name] = k.build(name)
-        if name in ("static", "water") + SOLID:
+        if name in ("static", "water") + FRONT + SOLID:
             weighted_normals(obs[name])
     return k, obs
 
 
-def merge(obs, mat_for):
-    """Joins the lightmapped layers into one object with a material per layer."""
-    for n in MERGED:
+def merge(obs, mat_for, layers=MERGED, name="office"):
+    """Joins lightmapped layers into one object with a material per layer."""
+    for n in layers:
         obs[n].data.materials.append(mat_for(n))
-    activate(obs["static"])
-    for n in MERGED:
+    activate(obs[layers[0]])
+    for n in layers:
         obs[n].select_set(True)
     bpy.ops.object.join()
-    ob = obs["static"]
-    ob.name = ob.data.name = "office"
-    for n in MERGED[1:]:
+    ob = obs[layers[0]]
+    ob.name = ob.data.name = name
+    for n in layers[1:]:
         obs.pop(n)
     return ob
+
+
+def split_ceiling(ob):
+    """The ceiling as an object again, sharing the front's atlas: the fill light comes in
+    from above it, so it mustn't cast shadows."""
+    activate(ob)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.context.scene.tool_settings.mesh_select_mode = (False, False, True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for f in ob.data.polygons:
+        f.select = f.material_index == 1
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.separate(type="SELECTED")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    top = next(o for o in bpy.context.selected_objects if o != ob)
+    top.name = top.data.name = "ceiling"
+    top.visible_shadow = False
+    return top
 
 
 def preview(path, group=None, samples=48, w=960, h=540, cam=((0.7, -6.6, 4.9), (0.7, 3.4, 0.95)), fov=34):
@@ -675,7 +704,8 @@ def preview(path, group=None, samples=48, w=960, h=540, cam=((0.7, -6.6, 4.9), (
     mat = bake_material()
     for n, o in obs.items():
         o.data.materials.append(mat)
-    for n in ("glass", "glow_lamps", "glow_always", "glow_text"):
+    obs["ceiling"].visible_shadow = False
+    for n in ("glass", "glow_lamps", "glow_always", "glow_text", "glow_front_lamps"):
         obs[n].hide_render = True  # Bulbs would shade their own light.
     groups = lights()
     tint = {"laptop": (0.45, 0.8, 0.85), "wallboard": (0.5, 0.75, 0.8), "devscreen": (0.4, 0.75, 0.95), "night": (0.45, 0.58, 1.0),
@@ -709,7 +739,15 @@ def game_cameras():
     return cams
 
 
-def make(px=0, samples=32, only=None):
+def eyes():
+    """Where your eyes can be in first person: standing about the room, and in your chair."""
+    cams = [(x, y, 1.62) for x in (-9.4, -8.2, -6.6, -5.2, -4.0, -2.2, -0.8, 0.7, 2.2, 3.6, 5.2, 6.6, 8.0, 9.3) for y in (-1.9, -0.4, 1.3, 2.7, 3.9, 5.6)]
+    cams += [(DESK[0] + x, 3.75, 1.2) for x in (-0.12, 0.12)] + [(DESK[0], 4.05, 1.05)]
+    cams += [(x, y, 1.62) for x, y in ((-3.3, 5.6), (-2.2, 5.0), (-4.3, 4.6), (-1.0, 4.6), (2.0, 5.3), (4.0, 5.6), (6.4, 5.95), (8.9, 5.9), (4.2, 3.4), (6.3, 3.2), (0.7, 5.4))]
+    return cams
+
+
+def make(px=0, samples=32):
     """Builds, unwraps and exports the office; with px, bakes the light layers too."""
     _, obs = make_objects()
 
@@ -718,8 +756,12 @@ def make(px=0, samples=32, only=None):
         m.name = "office_" + n
         return m
     office = merge(obs, mat)
-    cull(office, game_cameras())
+    cull(office, game_cameras() + eyes())
     unwrap(office)
+    front = merge(obs, mat, FRONT, "front")
+    cull(front, eyes() + [(-10.6, y, 1.6) for y in (1.7, 2.6)])
+    unwrap(front, 1024)
+    top = split_ceiling(front)
     for n in MOVING:
         m = bpy.data.materials.new(n)
         obs[n].data.materials.append(m)
@@ -728,24 +770,25 @@ def make(px=0, samples=32, only=None):
     for q in quads:
         q.data.materials.append(bpy.data.materials.new(q.name))
         q.hide_render = True
-    export([office] + [obs[n] for n in MOVING] + quads, OUT / "office.glb")
+    export([office, front, top] + [obs[n] for n in MOVING] + quads, OUT / "office.glb")
     if not px:
         return
     setup_cycles(samples)
-    baked = bake(office, px, lights(), only)
     tmp = OUT.parent.parent / "build" / "bake"
     tmp.mkdir(parents=True, exist_ok=True)
-    for n, a in baked.items():
-        np.save(tmp / (n + ".npy"), denoise(a))
-    pack_layers(tmp)
+    groups = lights()
+    for ob, size, name in (([front, top], px // 2, "front"), ([office], px, "office")):
+        for n, a in bake(ob, size, groups).items():
+            np.save(tmp / ("%s_%s.npy" % (name, n)), denoise(a))
+        pack_layers(tmp, name)
 
 
-def pack_layers(tmp):
+def pack_layers(tmp, of="office"):
     """lamps.png in colour; layers_a (laptop, wallboard, Dev's screen) and layers_b
     (night, dawn, servers) with one light per channel."""
-    get = lambda n: np.load(tmp / (n + ".npy"))  # noqa: E731
-    pack(OUT / "office_lamps.png", get("lamps"))
-    for name, chans in (("office_layers_a", ("laptop", "wallboard", "devscreen")), ("office_layers_b", ("night", "dawn", "servers"))):
+    get = lambda n: np.load(tmp / ("%s_%s.npy" % (of, n)))  # noqa: E731
+    pack(OUT / (of + "_lamps.png"), get("lamps"))
+    for name, chans in ((of + "_layers_a", ("laptop", "wallboard", "devscreen")), (of + "_layers_b", ("night", "dawn", "servers"))):
         pack(OUT / (name + ".png"), np.stack([get(c).mean(axis=2) for c in chans], axis=2))
 
 
@@ -755,9 +798,11 @@ if __name__ == "__main__":
     if mode == "preview":
         cams = {"mid": ((0.7, -6.6, 4.9), (0.7, 3.4, 0.95)), "left": ((-6.0, -6.6, 4.9), (-6.0, 3.4, 0.95)),
                 "right": ((6.0, -6.6, 4.9), (6.0, 3.4, 0.95)), "desk": ((1.6, 2.6, 2.0), (0.7, 4.6, 0.8)), "all": ((0, -12.5, 7.2), (0, 3.4, 0.9)),
-                "dev": ((-1.2, 1.4, 2.0), (-3.2, 4.5, 0.9))}
+                "dev": ((-1.2, 1.4, 2.0), (-3.2, 4.5, 0.9)),
+                "lift": ((0.2, 2.6, 1.62), (-0.2, -2.4, 1.4)), "lockers": ((3.0, 2.2, 1.62), (6.6, -2.4, 1.2)), "whiteboard": ((-3.6, 1.6, 1.62), (-5.0, -2.4, 1.3)),
+                "logo": ((4.6, 0.6, 1.62), (10.0, 1.2, 1.6))}
         which = sys.argv[3] if len(sys.argv) > 3 else "mid"
-        preview(sys.argv[2], cam=cams[which], samples=int(sys.argv[4]) if len(sys.argv) > 4 else 48)
+        preview(sys.argv[2], cam=cams[which], fov=60 if which in ("lift", "lockers", "whiteboard", "logo") else 34, samples=int(sys.argv[4]) if len(sys.argv) > 4 else 48)
     elif mode == "build":
         make()
     elif mode == "bake":

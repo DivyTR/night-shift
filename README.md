@@ -37,8 +37,9 @@ tuned stops firing, and a colleague you lock out remembers it the next night. Yo
 username, difficulty and clock are fixed for the week; *Start a new week* on the rota
 resets everything.
 
-1. **The office** (in 3D, or pixel art if you turn off "Detailed graphics" in Settings): walk with WASD or the arrow keys and press **E** to use
-   things: your laptop, the coffee machine, the fridge, Dev the warehouse supervisor (he
+1. **The office** (in 3D, or pixel art if you turn off "Detailed graphics" in Settings): walk with WASD, look round with the
+   mouse (or turn with the left and right arrow keys) and press **E** or click to use what you're facing
+   (Settings can switch to a camera that follows you; there you walk with WASD or the arrow keys): your laptop, the coffee machine, the fridge, Dev the warehouse supervisor (he
    works at the desk by the window, wanders off for coffee, and goes down for the 4 am
    trucks), the doors. *Close laptop* on the taskbar takes you back. New alerts flash the wallboard
    while you're away from the desk.
@@ -223,7 +224,7 @@ Tests cover the query language and autocomplete, a consistency check of every ni
 in every variant that carried-over flags can produce (every task's evidence exists, is
 logged before its alert and is found by its hint query; decoys never overlap evidence),
 scoring and stars, the career rules (strikes, dismissal, promotion, saving), and UI
-tests that play whole nights end to end. `tests/run.sh`
+tests that play whole nights end to end, once for each way of seeing the office. `tests/run.sh`
 also fails if the engine logs any script error, which GDScript otherwise swallows. CI runs them on every push and
 also checks that `data/` matches the output of its generator.
 

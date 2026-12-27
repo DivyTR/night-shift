@@ -6,6 +6,7 @@ const Style := preload("res://scripts/ui/style.gd")
 const Settings := preload("res://scripts/case/settings.gd")
 
 var _text: Label
+var _ok: Button
 var current := ""
 
 
@@ -42,10 +43,16 @@ func setup() -> void:
 	v.add_child(_text)
 	var row := Style.hbox(8)
 	row.add_child(Style.spacer())
-	var ok := Style.button("Got it")
-	ok.pressed.connect(func() -> void: visible = false)
-	row.add_child(ok)
+	_ok = Style.button("Got it")
+	_ok.pressed.connect(func() -> void: visible = false)
+	row.add_child(_ok)
 	v.add_child(row)
+
+
+func _process(_delta: float) -> void:
+	# While the mouse is turning your head, E or a click anywhere puts the tip away.
+	if visible:
+		_ok.text = "Got it (E)" if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "Got it"
 
 
 ## Shows tip `id` unless it has been seen before or tips are off. Returns true if shown.

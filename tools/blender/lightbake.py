@@ -144,12 +144,15 @@ def unwrap(ob, px=2048, pad=2):
     print("atlas: %d islands, %.0f%% used, %.0f m2, %.0f texels/m at density 1" % (n_isl, used * 100, areas.sum(), scale))
 
 
-def bake(ob, px, groups, only=None, margin=6):
-    """Bakes each group of lights into a float image; returns name -> (px, px, 3)."""
+def bake(obs, px, groups, only=None, margin=6):
+    """Bakes each group of lights into a float image that these objects share; returns
+    name -> (px, px, 3)."""
+    if len(obs) > 1:
+        margin = 2  # Blender widens one object's islands straight over the next one's: stay within `pad`.
     sc = bpy.context.scene
     img = bpy.data.images.new("bake", px, px, float_buffer=True, alpha=False)
     img.colorspace_settings.name = "Non-Color"
-    for m in ob.data.materials:
+    for m in {m for ob in obs for m in ob.data.materials}:
         t = m.node_tree.nodes.new("ShaderNodeTexImage")
         t.image = img
         m.node_tree.nodes.active = t
@@ -160,7 +163,9 @@ def bake(ob, px, groups, only=None, margin=6):
         for g in groups.values():
             for li in g:
                 li.hide_render = li not in ls
-        activate(ob)
+        activate(obs[0])
+        for ob in obs:
+            ob.select_set(True)
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=margin, margin_type="EXTEND", use_clear=True)
         a = np.empty(px * px * 4, np.float32)
         img.pixels.foreach_get(a)

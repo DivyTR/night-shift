@@ -388,7 +388,7 @@ def make(px=0, samples=24):
         obs[n].hide_render = True
     if px:
         setup_cycles(samples)
-        img = denoise(bake(ob, px, lights())["light"])
+        img = denoise(bake([ob], px, lights())["light"])
         tmp = OUT.parent.parent / "build" / "bake"
         tmp.mkdir(parents=True, exist_ok=True)
         np.save(tmp / "street.npy", img)

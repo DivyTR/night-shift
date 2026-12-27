@@ -13,6 +13,7 @@ const DevNpc := preload("res://scripts/room/dev_npc.gd")
 signal laptop_opened
 signal board_requested  ## The case board by Morgan's door.
 signal message(text: String)
+signal pause_wanted  ## The browser took Esc for itself, to let go of the mouse.
 
 const VIEW := Vector2i(320, 180)
 const WORLD_W := 640
@@ -103,6 +104,11 @@ func near(id: String) -> bool:
 
 func near_desk() -> bool:
 	return near("laptop")
+
+
+## Puts you where you can use a spot (tests).
+func stand_at(id: String) -> void:
+	player = spots[id].pos
 
 
 ## The interactable the player is next to, or "".
@@ -265,16 +271,7 @@ func _process(delta: float) -> void:
 		if due > _alert_beeps:
 			_alert_beeps = due
 			Audio.play("beep", 1.3)
-	var dir := Vector2.ZERO
-	if not _opening and not _talking and not paused and not (covered.is_valid() and covered.call()):
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			dir.x -= 1
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			dir.x += 1
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			dir.y -= 1
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			dir.y += 1
+	var dir := _walk_keys(delta) if _free() else Vector2.ZERO
 	_moving = dir != Vector2.ZERO
 	_lights_back += delta
 	if _moving and session:
@@ -284,6 +281,25 @@ func _process(delta: float) -> void:
 		session.motion()
 	_move(dir.normalized(), delta)
 	queue_redraw()
+
+
+## Whether you can walk about just now.
+func _free() -> bool:
+	return not _opening and not _talking and not paused and not (covered.is_valid() and covered.call())
+
+
+## Which way the keys held down say to walk.
+func _walk_keys(_delta: float) -> Vector2:
+	var dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		dir.x -= 1
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		dir.x += 1
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		dir.y -= 1
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		dir.y += 1
+	return dir
 
 
 ## Walks the player: `dir` is a unit vector, or zero when standing still.
@@ -501,16 +517,21 @@ func _draw_hud() -> void:
 		draw_string(f, o + Vector2(216, 46), "jittery", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e0a43a"))
 	elif session != null and session.is_steady():
 		draw_string(f, o + Vector2(216, 46), "steady", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("3fb68b"))
-	var help := "Move with WASD or the arrow keys.   Press E to use things.   Esc pauses."
+	var how := _how_to_move()
+	var help := how + "   Esc pauses."
 	var help_color := Color(0.75, 0.78, 0.82, 0.8)
 	if not shift_started:
-		help = "Move with WASD or the arrow keys.   Press E to use things.   Your shift starts when you sign in at your laptop."
+		help = how + "   Your shift starts when you sign in at your laptop."
 	elif session and session.fast_forward:
 		help = "Fast-forwarding: the clock runs %dx.   Press F for normal speed." % int(CaseSession.FAST_FORWARD)
 		help_color = Style.SODIUM
 	elif session and session.can_fast_forward():
-		help = "Move with WASD or the arrow keys.   E to use things.   F to fast-forward.   Esc pauses."
+		help = how + "   F to fast-forward.   Esc pauses."
 	draw_string(Style.font("ui"), Vector2(20, size.y - 18), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, help_color)
+
+
+func _how_to_move() -> String:
+	return "Move with WASD or the arrow keys.   Press E to use things."
 
 
 # --- Dialogue ------------------------------------------------------------------------

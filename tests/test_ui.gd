@@ -34,8 +34,9 @@ func _save_week(current: int, strikes := 0, flags: Dictionary = {}, mode := "sta
 func _load_main(mode := "", timed := true, keep_save := false) -> void:
 	if not keep_save:
 		_wipe_save()
-	# LOOK=2d runs these on the pixel-art office (tests/run.sh does both).
+	# LOOK=2d runs these on the pixel-art office, LOOK=eyes in first person (tests/run.sh does all three).
 	preload("res://scripts/case/settings.gd").look_3d = OS.get_environment("LOOK") != "2d"
+	preload("res://scripts/case/settings.gd").first_person = OS.get_environment("LOOK") == "eyes"
 	main = load("res://scenes/main.tscn").instantiate()
 	main.career_path = SAVE
 	main.show_title = false
@@ -180,7 +181,7 @@ func test_starts_in_the_office() -> void:
 	check(main.is_in_room(), "the game starts in the office")
 	check(not main.room.near_desk(), "the player starts away from the desk")
 	check_eq(main.room.interact(), "", "nothing to use from where you start... or at least not the laptop")
-	main.room.player = main.room.spots.laptop.pos
+	main.room.stand_at("laptop")
 	check(main.room.near_desk(), "now at the desk")
 	check_eq(main.room.interact(), "laptop", "laptop opens at the desk")
 	await tree.create_timer(main.room.open_time() + 0.8).timeout
@@ -194,24 +195,24 @@ func test_office_interactions() -> void:
 	await _load_main("standard", true)
 	main.close_laptop()
 	var room = main.room
-	room.player = room.spots.server.pos
+	room.stand_at("server")
 	check_eq(room.interact(), "server", "server room door")
 	check(room.is_talking(), "a message box is shown")
 	room.close_dialogue()
 	main.session.focus = 40.0
 	var before: float = main.session.clock
-	room.player = room.spots.coffee.pos
+	room.stand_at("coffee")
 	check_eq(room.interact(), "coffee", "coffee machine")
 	check(main.session.focus > 75.0, "coffee restores focus")
 	room.close_dialogue()
-	room.player = room.spots.fridge.pos
+	room.stand_at("fridge")
 	check_eq(room.interact(), "fridge", "the fridge")
 	check_eq(room.option_count(), 2, "offers your snack")
 	room.choose_option(1)
 	check_eq(main.session.snacks, 1, "and you eat it")
 	check(main.session.clock > before, "and takes shift time")
 	room.close_dialogue()
-	room.player = room.spots.dev.pos
+	room.stand_at("dev")
 	check(room.dev.seated(), "Dev is at his desk")
 	check_eq(room.interact(), "dev", "talk to Dev")
 	var options: int = room.option_count()
@@ -224,7 +225,7 @@ func test_dev_knows_about_the_internet_drop() -> void:
 	await _load_main("standard", false)
 	var room = main.room
 	var labels := func() -> Array: return room._dlg_options.get_children().map(func(b): return b.text)
-	room.player = room.spots.dev.pos
+	room.stand_at("dev")
 	room.interact()
 	check(not labels.call().any(func(t): return t.contains("internet")), "no clue before the alert")
 	room.close_dialogue()
@@ -594,7 +595,7 @@ func test_answering_the_desk_phone_in_the_office() -> void:
 	var room = main.room
 	main.session.advance(10.0 * 60.0 / Session.TIME_SCALE)
 	room._process(0.01)
-	room.player = room.spots.deskphone.pos
+	room.stand_at("deskphone")
 	check_eq(room.current_spot(), "deskphone", "the ringing phone is what you reach for")
 	check_eq(room.interact(), "deskphone", "you pick it up")
 	check(room.is_talking() and main.session.desk_call_state("test_call") == "answered", "and talk")
@@ -622,7 +623,7 @@ func test_alert_heard_from_the_office() -> void:
 	main.session.clock = float(Session.seconds_of_day(main.session.incidents[1].arrives_at)) - 1.0
 	main.session.advance(1.0)
 	check(main.room.has_alert(), "a new alert while you're in the office flashes in the room")
-	main.room.player = main.room.spots.laptop.pos
+	main.room.stand_at("laptop")
 	check_eq(main.room.interact(), "laptop", "back to the laptop")
 	check(not main.room.has_alert(), "which clears it")
 
@@ -688,7 +689,7 @@ func test_night_four_through_ui() -> void:
 	check(not main.session.ringing_call().is_empty(), "Ellie rings the desk phone")
 	main.close_laptop()
 	main.room._process(0.01)
-	main.room.player = main.room.spots.deskphone.pos
+	main.room.stand_at("deskphone")
 	check_eq(main.room.interact(), "deskphone", "you pick up")
 	main.room.choose_option(3)
 	check(main.session.night_flags.has("door_code_reported"), "and get the door code changed")
@@ -786,7 +787,7 @@ func test_contain_now_from_the_incident() -> void:
 func test_case_board_and_case_file() -> void:
 	await _load_main("standard", true)
 	main.close_laptop()
-	main.room.player = main.room.spots.board.pos
+	main.room.stand_at("board")
 	check_eq(main.room.interact(), "board", "the corkboard by Morgan's door")
 	check(main.case_board.visible, "opens the case board")
 	main.case_board.close_board()

@@ -497,6 +497,13 @@ func _build() -> void:
 	# The office comes first: walk to the desk and open the laptop to reach the desktop.
 	if Settings.look_3d:
 		var room_3d := OfficeRoom3D.new()
+		room_3d.before_use = func() -> bool:
+			# The mouse is turning your head, so it can't click "Got it".
+			var tip_open: bool = tip_card != null and tip_card.visible and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			if tip_open:
+				tip_card.visible = false
+			return tip_open
+		room_3d.pause_wanted.connect(pause)
 		room_3d.behind = func() -> bool: return week.visible or review.visible or (title != null and is_instance_valid(title))
 		room = room_3d
 	else:

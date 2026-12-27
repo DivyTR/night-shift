@@ -159,7 +159,7 @@ scripts/room3d/stage_view.gd      Shows a stage full size; lowers resolution and
 scripts/room3d/shaders/           Light, film curve, room, people, screens, glass, sky, wet road.
 tools/blender/                    The models, made entirely by scripts with Blender 5.x as a Python module
                                   (`pip install bpy`): office.py, people.py, street.py, kit.py, props.py,
-                                  lightbake.py. `office.py bake 2048 24` takes about 5 minutes on 4 cores.
+                                  lightbake.py. `office.py bake 2048 24` takes about 15 minutes on 4 cores.
 tools/stills.gd                   Renders Morgan's photo from the model.
 tools/wallpaper.py                Paints the laptop's wallpaper (both looks): generic waves, not the title's street.
 tools/one_file.py                 Packs build/web into one HTML file that plays by double-clicking.
@@ -177,6 +177,34 @@ assets/3d/                        What the scripts above produce. Rebake after c
 - **Not verified:** frame rate on a real graphics card (there is none in the cloud: Chromium's
   software renderer gave 12.5 fps on the title at 1280x720, where the pixel title of 1.0 gave 11),
   Safari and Firefox, phones.
+
+### First person (trial, branch `first-person`)
+
+Two of the three playtesters asked for it. The branch adds it to the detailed office as a setting,
+"See the office through your own eyes" (`Settings.first_person`, on by default there), which can be
+changed at any time, so testers can play night 1 each way. No gameplay changes. If it wins, the
+following camera goes and so does the setting; the pixel look stays for slow computers.
+
+```
+scripts/room3d/first_person.gd    Your eyes: view, mouse capture, and which thing you're facing (REACH).
+tools/blender/front.py            The half of the room behind the other camera: lift, drinks machine,
+                                  lockers, whiteboard, side walls, ceiling, landing behind the doors.
+```
+
+- `office_room_3d.gd` keeps one set of rules for both views. In first person you start at the lift,
+  the floor reaches the front wall (`WHOLE_FLOOR`), `current_spot()` is what you face rather than
+  what's nearest, and three things to look at are added (`FRONT_SPOTS`, one line of text each).
+- Height counts for less than direction when aiming (`TOO_HIGH`), because the arrow keys can't look down,
+  and your own chair stops you head-on, so walking straight on from the lift ends at the laptop.
+- The front half has its own 1024 px light atlas (`front_*.png`), and is hidden in the other view.
+- Mouse: captured while you walk about, let go for conversations, menus and the laptop (a tip goes away
+  with E or a click instead). Browsers only allow it after a click or a key, and take Esc for
+  themselves: losing the pointer means pause.
+  Everything also works with the keyboard alone (left and right arrows turn).
+- `office.py bake` always redoes every layer: the unwrap differs from run to run, so light baked
+  for one export doesn't fit the next.
+- `room.stand_at(id)` puts you at a thing, facing it (for tests).
+- **Not verified:** how it feels on a real graphics card, motion comfort, Safari and Firefox.
 
 ### NQL (Night Shift Query Language)
 
@@ -545,6 +573,12 @@ Release 1.0 is out. The owner is collecting playtest feedback from other analyst
 send it in one batch. After that, the agreed idea is relationships with visible
 consequences (owner's "gamify" question; options 1 and 2, the case board and the
 attacker's clock, went into release 1.0).
+
+Feedback after 1.0 (three testers): one reached night 3 and said "it's fine"; one from
+cybersecurity enjoyed it and wouldn't change the nights; one from outside it got a bit bored,
+because the subject didn't interest them. The last two both suggested first person. Owner's
+decision: try first person on a branch, then, if it stays, add things to do away from the
+logs (physical clues: a door, a badge that doesn't match a face, a note that contradicts a log).
 
 Older notes:
 

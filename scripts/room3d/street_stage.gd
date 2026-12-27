@@ -179,6 +179,8 @@ func _make_sky() -> void:
 	sky.shader = SkyShader
 	sky.set_shader_parameter("span", Vector2(280, 90))
 	sky.set_shader_parameter("horizon", 12.0)
+	sky.set_shader_parameter("sky_top", 78.0)
+	sky.set_shader_parameter("streets", 0.0)
 	sky.set_shader_parameter("grain_scale", 4.2)
 	sky.set_shader_parameter("moon_at", Vector2(9.0, 38.5))
 	sky.set_shader_parameter("moon_size", 3.1)

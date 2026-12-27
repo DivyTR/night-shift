@@ -13,6 +13,9 @@ static var tips := true
 static var fullscreen := false
 static var screen_effects := true  ## Tiredness on screen: heavy eyelids, the coffee shakes.
 static var look_3d := true  ## The office and the title in 3D; off is the pixel-art look.
+static var first_person := true  ## The office through your own eyes; off, the camera stands back.
+static var look_speed := 1.0  ## Mouse sensitivity.
+static var fov := 58.0  ## Field of view in first person, top to bottom, in degrees.
 static var seen_tips: Array = []  ## Tips already shown once.
 static var _loaded := false
 
@@ -31,6 +34,9 @@ static func ensure_loaded() -> void:
 		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
 		screen_effects = bool(cfg.get_value("display", "screen_effects", screen_effects))
 		look_3d = bool(cfg.get_value("display", "look_3d", look_3d))
+		first_person = bool(cfg.get_value("display", "first_person", first_person))
+		look_speed = clampf(float(cfg.get_value("controls", "look_speed", look_speed)), 0.2, 3.0)
+		fov = clampf(float(cfg.get_value("display", "fov", fov)), 45.0, 75.0)
 		seen_tips = cfg.get_value("game", "seen_tips", [])
 	apply()
 
@@ -68,6 +74,9 @@ static func save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "screen_effects", screen_effects)
 	cfg.set_value("display", "look_3d", look_3d)
+	cfg.set_value("display", "first_person", first_person)
+	cfg.set_value("controls", "look_speed", look_speed)
+	cfg.set_value("display", "fov", fov)
 	cfg.save(path)
 
 
@@ -91,4 +100,7 @@ static func reset() -> void:
 	fullscreen = false
 	screen_effects = true
 	look_3d = true
+	first_person = true
+	look_speed = 1.0
+	fov = 58.0
 	seen_tips = []

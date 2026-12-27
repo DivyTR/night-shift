@@ -8,6 +8,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, f
 uniform float dawn = 0.0;
 uniform vec2 span = vec2(40.0, 16.0);  // The quad's size in metres.
 uniform float horizon = 2.0;           // Metres from its bottom edge to street level.
+uniform float sky_top = 14.0;          // Metres from street level to the top of the sky's colours.
+uniform float streets = 1.0;           // The glow of the streets, seen from above (the office window).
 
 uniform float grain_scale = 1.0;       // How much bigger buildings and stars are drawn.
 uniform vec2 moon_at = vec2(-2.6, 5.35);
@@ -48,7 +50,7 @@ vec4 row(vec2 p, float wide, float low, float high, float seed, vec3 wall, float
 
 void fragment() {
 	vec2 p = vec2((UV.x - 0.5) * span.x, (1.0 - UV.y) * span.y - horizon);
-	float up = clamp(p.y / (span.y - horizon), 0.0, 1.0);
+	float up = clamp(p.y / sky_top, 0.0, 1.0);
 	vec3 night = mix(vec3(0.055, 0.058, 0.09), vec3(0.010, 0.016, 0.042), pow(up, 0.6));
 	vec3 morning = mix(vec3(1.0, 0.50, 0.24), mix(vec3(0.62, 0.42, 0.45), vec3(0.16, 0.26, 0.48), smoothstep(0.25, 1.0, up)), smoothstep(0.0, 0.42, up));
 	vec3 c = mix(night, morning, dawn);
@@ -69,5 +71,8 @@ void fragment() {
 	c = mix(c, far.rgb, far.a);
 	c = mix(c, mid.rgb, mid.a);
 	c = mix(c, near.rgb, near.a);
+	// Down between the buildings: darker, over the glow of the streets.
+	float down = smoothstep(0.6, -6.0, p.y);
+	c = mix(c, vec3(0.085, 0.045, 0.02) * (1.0 - 0.6 * dawn) + vec3(0.10, 0.08, 0.09) * dawn, down * 0.96 * streets);
 	ALBEDO = finish(c);
 }

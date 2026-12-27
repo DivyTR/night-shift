@@ -26,6 +26,7 @@ var phase := 0.0
 var steps := 0  ## Footfalls so far, for the sound of them.
 var held: Node3D  ## What's in the right hand, kept upright.
 var height := 1.72
+var through_eyes := false  ## You're looking out of this head: it isn't drawn, the rest is.
 
 var _rest: Array[Transform3D] = []
 var _at: Array[Transform3D] = []
@@ -222,6 +223,7 @@ func update(delta: float) -> void:
 		skel.set_bone_pose_rotation(b, l.basis.get_rotation_quaternion())
 	skel.set_bone_pose_scale(_id.eyes, Vector3(1.0, open, 1.0))
 	skel.set_bone_pose_scale(_id.mouth, Vector3(1.0 - 0.3 * _mouth, 1.0 + 2.1 * _mouth, 1.0 + 0.4 * _mouth))
+	skel.set_bone_pose_scale(_id.head, Vector3.ONE * (0.001 if through_eyes else 1.0))
 	_carry()
 	_fresh = false
 

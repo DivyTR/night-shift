@@ -38,6 +38,9 @@ var screens: Screens
 var camera: Camera3D
 var lit := 1.0  ## The lamps, 0-1.
 var dawn := 0.0
+var first_person := false  ## The camera is your eyes (`eye`, `eye_fov`) rather than following you.
+var eye := Transform3D.IDENTITY
+var eye_fov := 58.0
 var board_color := Color(0.45, 0.75, 0.85)
 var alert := 0.0  ## 0-1: the wallboard and laptop flash in alert_color.
 var alert_color := Color.WHITE
@@ -117,11 +120,14 @@ func _make_extras() -> void:
 	_sky = ShaderMaterial.new()
 	_sky.shader = SkyShader
 	var quad := QuadMesh.new()
-	quad.size = Vector2(40, 16)
+	quad.size = Vector2(170, 44)  # From right up against the glass you see a long way round.
+	_sky.set_shader_parameter("span", quad.size)
+	_sky.set_shader_parameter("horizon", 18.0)
+	_sky.set_shader_parameter("sky_top", 14.0)
 	var city := MeshInstance3D.new()
 	city.mesh = quad
 	city.material_override = _sky
-	city.position = Vector3(-4.2, 1.2, -24.0)
+	city.position = Vector3(-4.2, -0.8, -24.0)
 	add_child(city)
 	_cards = Node3D.new()
 	add_child(_cards)
@@ -219,21 +225,25 @@ func _slab(st: SurfaceTool, c: Vector3, s: Vector2, turn: float, col: Color) -> 
 
 ## Gives each part of the model its material.
 func _dress() -> void:
-	var office := model.get_node("office") as MeshInstance3D
-	for i in office.mesh.get_surface_count():
-		var m := _shared(RoomShader)
-		m.set_shader_parameter("t_lamps", load("res://assets/3d/office_lamps.png"))
-		m.set_shader_parameter("t_a", load("res://assets/3d/office_layers_a.png"))
-		m.set_shader_parameter("t_b", load("res://assets/3d/office_layers_b.png"))
-		var kind := str(office.mesh.surface_get_material(i).resource_name)
-		m.set_shader_parameter("surface", 1 if kind.ends_with("floor") else (2 if kind.ends_with("water") else 0))
-		m.set_shader_parameter("back_z", BACK_Z)
-		office.set_surface_override_material(i, m)
-	_mesh("handset").material_override = _shared(PersonShader)
+	for part: String in ["office", "front", "ceiling"]:
+		var mi := _mesh(part)
+		var light := "office" if part == "office" else "front"
+		for i in mi.mesh.get_surface_count():
+			var m := _shared(RoomShader)
+			m.set_shader_parameter("t_lamps", load("res://assets/3d/%s_lamps.png" % light))
+			m.set_shader_parameter("t_a", load("res://assets/3d/%s_layers_a.png" % light))
+			m.set_shader_parameter("t_b", load("res://assets/3d/%s_layers_b.png" % light))
+			var kind := str(mi.mesh.surface_get_material(i).resource_name)
+			m.set_shader_parameter("surface", 1 if kind.ends_with("floor") else (2 if kind.ends_with("water") else 0))
+			m.set_shader_parameter("back_z", BACK_Z)
+			mi.set_surface_override_material(i, m)
+	for id: String in ["handset", "leaf_0", "leaf_1"]:  # Things that move: lit as people are.
+		_mesh(id).material_override = _shared(PersonShader)
 	_lamp_glow = ShaderMaterial.new()
 	_lamp_glow.shader = GlowShader
 	_mesh("glow_lamps").material_override = _lamp_glow
-	for id: String in ["glow_always", "glow_text"]:
+	_mesh("glow_front_lamps").material_override = _lamp_glow
+	for id: String in ["glow_always", "glow_text", "glow_front"]:
 		var m := ShaderMaterial.new()
 		m.shader = GlowShader
 		m.set_shader_parameter("power", Vector3.ONE * (1.7 if id == "glow_always" else 1.0))
@@ -249,6 +259,17 @@ func _dress() -> void:
 		m.set_shader_parameter("region", Screens.region(id))
 		_mesh("screen_" + id).material_override = m
 		_screen_mats[id] = m
+
+
+## Looks out of your eyes, or from the camera that follows you: then the front wall and the
+## ceiling, which would be in its way, aren't there.
+func look_through_eyes(on: bool) -> void:
+	first_person = on
+	player.through_eyes = on
+	player.visible = true
+	for id: String in ["front", "ceiling", "glow_front", "glow_front_lamps"]:
+		_mesh(id).visible = on
+	cut()
 
 
 func _mesh(id: String) -> MeshInstance3D:
@@ -318,7 +339,8 @@ func _move_camera(delta: float) -> void:
 	_cam_fresh = false
 	_cam_from = _cam_from.lerp(aim_from, k)
 	_cam_at = _cam_at.lerp(aim_at, k)
-	var room := Transform3D(Basis.IDENTITY, _cam_from).looking_at(_cam_at)
+	var room := eye if first_person else Transform3D(Basis.IDENTITY, _cam_from).looking_at(_cam_at)
+	camera.fov = eye_fov if first_person else FOV
 	_dive = move_toward(_dive, _dive_to, delta / _dive_time)
 	if _dive <= 0.0:
 		camera.transform = room
@@ -332,8 +354,11 @@ func _move_camera(delta: float) -> void:
 	# Over your right shoulder on the way.
 	var over := _screen.origin + Vector3(0.66, 0.85, 1.45)
 	var p := room.origin.lerp(over, e).lerp(over.lerp(end.origin, e), e)
+	if first_person:  # Just leaning in.
+		p = room.origin.lerp(end.origin, e)
+		camera.fov = lerpf(eye_fov, FOV, e)
 	camera.transform = Transform3D(Basis(room.basis.get_rotation_quaternion().slerp(end.basis.get_rotation_quaternion(), smoothstep(0.05, 0.95, e))), p)
-	player.visible = p.distance_to(player.head_position()) > 0.62 and _dive < 0.86
+	player.visible = _dive < 0.5 if first_person else p.distance_to(player.head_position()) > 0.62 and _dive < 0.86
 
 
 ## A point of the room on the picture, 0-1 each way.
