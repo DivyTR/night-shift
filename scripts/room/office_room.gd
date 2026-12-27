@@ -49,8 +49,6 @@ var _dlg_options: VBoxContainer
 var _talking := false
 var _alert_time := -1.0  # Real seconds since an alert came in while you were away from the laptop.
 var _alert_color := Color.WHITE
-var _alert_beeps := 0
-var _alert_since := 0.0  # Shift clock when it came in: the wallboard beeps on shift time.
 var _lights_back := 9.0  # Real seconds since the lights came back on (they flicker first).
 var _call: Dictionary = {}  # The desk call you picked up.
 var _call_asked: Array = []
@@ -171,14 +169,11 @@ func interact() -> String:
 	return id
 
 
-## A new alert came in while you're in the office: the wallboard and your laptop flash in
-## its severity's colour, and the wallboard beeps every 3 minutes of shift time (every
-## couple of seconds when fast-forwarding) until you open the laptop.
+## A new alert came in while you're in the office: the wallboard flashes in its severity's
+## colour until you open the laptop. (Its one sound is played by main.gd as it comes in.)
 func notify_alert(color: Color) -> void:
 	_alert_time = 0.0
 	_alert_color = color
-	_alert_beeps = 0
-	_alert_since = session.clock if session else 0.0
 
 
 func has_alert() -> bool:
@@ -267,10 +262,6 @@ func _process(delta: float) -> void:
 		dev.facing = signf(player.x - dev.pos.x)
 	if _alert_time >= 0.0 and not paused:
 		_alert_time += delta
-		var due := int(((session.clock if session else 0.0) - _alert_since) / 180.0)
-		if due > _alert_beeps:
-			_alert_beeps = due
-			Audio.play("beep", 1.3)
 	var dir := _walk_keys(delta) if _free() else Vector2.ZERO
 	_moving = dir != Vector2.ZERO
 	_lights_back += delta
@@ -418,10 +409,9 @@ func _draw_dynamic() -> void:
 	for i in 3:
 		var sy := 88 - int(fmod(_time * 6.0 + i * 3.0, 9.0))
 		draw_rect(Rect2(DESK_X + 20 + (i % 2), sy, 1, 1), Color(1, 1, 1, 0.35))
-	# A new alert you haven't seen: the wallboard frame and your laptop screen flash.
+	# A new alert you haven't seen: the wallboard's frame flashes.
 	if _alert_time >= 0.0 and fmod(_alert_time, 1.0) < 0.55:
 		draw_rect(Rect2(366, 36, 52, 32), _alert_color, false, 2.0)
-		draw_rect(Rect2(DESK_X - 8, 88, 16, 8), Color(_alert_color, 0.85))
 	# Wallboard count and the wall clock's digits.
 	var sev: Color = Style.SEVERITY_COLORS.get(worst_severity, Style.ACCENT) if open_incidents > 0 else Style.ACCENT
 	Sprites.text(self, "OPEN", Vector2(372, 42), Color("8b949e"))

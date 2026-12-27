@@ -623,6 +623,13 @@ func test_alert_heard_from_the_office() -> void:
 	main.session.clock = float(Session.seconds_of_day(main.session.incidents[1].arrives_at)) - 1.0
 	main.session.advance(1.0)
 	check(main.room.has_alert(), "a new alert while you're in the office flashes in the room")
+	var Audio := preload("res://scripts/audio/audio.gd")
+	var played: int = Audio._next
+	for i in 10:
+		main.session.clock += 120.0
+		main.room._process(0.016)
+	check(main.room.has_alert(), "the wallboard keeps flashing until you've seen it")
+	check_eq(Audio._next, played, "but it makes one sound when it comes in, and no more")
 	main.room.stand_at("laptop")
 	check_eq(main.room.interact(), "laptop", "back to the laptop")
 	check(not main.room.has_alert(), "which clears it")

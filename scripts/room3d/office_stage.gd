@@ -42,7 +42,7 @@ var first_person := false  ## The camera is your eyes (`eye`, `eye_fov`) rather 
 var eye := Transform3D.IDENTITY
 var eye_fov := 58.0
 var board_color := Color(0.45, 0.75, 0.85)
-var alert := 0.0  ## 0-1: the wallboard and laptop flash in alert_color.
+var alert := 0.0  ## 0-1: the wallboard flashes in alert_color.
 var alert_color := Color.WHITE
 var dev_screen := 1.0
 var time := 0.0
@@ -410,7 +410,7 @@ func _apply_light() -> void:
 	var night := 1.0 - dawn
 	var k := {
 		"k_lamps": Vector3.ONE * lit * lerpf(1.0, 0.75, dawn),
-		"k_laptop": _v(LAPTOP_TINT.lerp(alert_color, flash), 0.8 + 1.6 * flash),
+		"k_laptop": _v(LAPTOP_TINT, 0.8),
 		"k_board": _v(board_color.lerp(alert_color, flash), 0.55 + 1.2 * flash),
 		"k_dev": _v(DEV_TINT, 0.9 * dev_screen),
 		"k_night": _v(NIGHT_TINT, 1.1 * night),
@@ -452,7 +452,6 @@ func _apply_light() -> void:
 	_screen_mats.wallboard.set_shader_parameter("wash", _v(alert_color, 0.5 * flash))
 	_screen_mats.laptop.set_shader_parameter("power", lerpf(1.6, 1.0, _dive))
 	_screen_mats.laptop.set_shader_parameter("edge", lerpf(0.14, 0.0, _dive))
-	_screen_mats.laptop.set_shader_parameter("wash", _v(alert_color, 1.1 * flash))
 	_screen_mats.clock.set_shader_parameter("power", 1.8)
 	_screen_mats.dev.set_shader_parameter("power", 1.5 * dev_screen)
 

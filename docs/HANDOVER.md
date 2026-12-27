@@ -411,8 +411,9 @@ the first version, not 25%: base 0.57 with the original BODY_CLOCK (x1.3 / x1.6 
 Modelled night 1 ~49/34/19, night 2 needs 1-2 breaks at typical pace, night 3 ~32/13/-10.
 Fast-forward is now the player's: available any time the clock runs (FAST_FORWARD 20x,
 taskbar "Fast-forward"/"Normal speed", F in the office), never stops on an alert (only at
-the shift's end or when you fall asleep). No office banner (owner: flashing wallboard and
-laptop are enough); wallboard beeps every 3 game minutes (every ~2 s at 20x). F does
+the shift's end or when you fall asleep). No office banner. An alert that comes in while
+you're away from the laptop makes one sound and flashes the wallboard until you open the laptop
+(owner, after playtests: no repeating beep and no flashing laptop). F does
 nothing before sign-in (room.shift_started); start_shift clears fast_forward.
 
 First retune after playtest: "dropped too quickly", the clock jump after closing felt wrong,
@@ -579,6 +580,9 @@ cybersecurity enjoyed it and wouldn't change the nights; one from outside it got
 because the subject didn't interest them. The last two both suggested first person. Owner's
 decision: try first person on a branch, then, if it stays, add things to do away from the
 logs (physical clues: a door, a badge that doesn't match a face, a note that contradicts a log).
+
+First person was then shown to people and got good feedback; the only change asked for was one
+sound per alert and no flashing laptop (done).
 
 Older notes:
 

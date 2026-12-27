@@ -107,7 +107,7 @@ Built from easiest to hardest, each in its own commit:
 ## Sprint 9: life off the laptop (current)
 
 - [x] Focus rebalance: body clock, no free waits, nights start more tired
-- [x] Alerts you can hear from the office (wallboard, banner, beeps)
+- [x] Alerts you can hear from the office (one sound, flashing wallboard)
 - [x] Heavy eyelids, yawns, nodding off (with a Settings switch for the effects)
 - [x] Coffee jitters after a 4th cup; snacks from the fridge
 - [x] Motion-sensor lights
