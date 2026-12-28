@@ -1,6 +1,6 @@
 # Handover: project state and memory
 
-Last updated: 22 Dec 2026, release 1.0.0: all five nights (sprint 11: night 5, the attacker's
+Last updated: 28 Dec 2026, first person is live. Release 1.0.0: all five nights (sprint 11: night 5, the attacker's
 clock, Contain now, the case board and case file, the "finished" ending, MITRE IDs verified)
 and the 3D office and title, which the owner tried on a branch and kept.
 
@@ -178,12 +178,12 @@ assets/3d/                        What the scripts above produce. Rebake after c
   software renderer gave 12.5 fps on the title at 1280x720, where the pixel title of 1.0 gave 11),
   Safari and Firefox, phones.
 
-### First person (trial, branch `first-person`)
+### First person
 
-Two of the three playtesters asked for it. The branch adds it to the detailed office as a setting,
-"See the office through your own eyes" (`Settings.first_person`, on by default there), which can be
-changed at any time, so testers can play night 1 each way. No gameplay changes. If it wins, the
-following camera goes and so does the setting; the pixel look stays for slow computers.
+The default way to see the detailed office since 28 Dec 2026: two of the three playtesters asked for
+it, and it got good feedback on a trial branch. The setting "See the office through your own eyes"
+(`Settings.first_person`) brings back the camera that follows you, at any time; drop that camera and
+the setting if nobody uses them. No gameplay changes. The pixel look stays for slow computers.
 
 ```
 scripts/room3d/first_person.gd    Your eyes: view, mouse capture, and which thing you're facing (REACH).
